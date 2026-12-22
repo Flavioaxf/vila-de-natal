@@ -8,6 +8,8 @@
 //          mão = [x, y] a partir do chão, ou null para deixar solta
 //   solta  desenha o que sai do boneco (confete, notas...)
 
+import { UTENSILIOS, ehUtensilio, desenharConfete } from './utensilios.js';
+
 const { sin, cos, abs, PI } = Math;
 const CORES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a', '#ff9ad5'];
 
@@ -89,6 +91,7 @@ export function soltarEmote(c, emote) {
 export function criarPlateia(canvas, desenharAvatar) {
   const VIDA = 3400; let reacoes = [], vez = 0;
   return {
+    // nome: um emote ou um utensílio
     reagir(p, nome) {
       reacoes = reacoes.filter((r) => r.p !== p); // cada um aparece uma vez só
       reacoes.push({ p, nome, t0: performance.now(), vaga: vez++ });
@@ -107,7 +110,9 @@ export function criarPlateia(canvas, desenharAvatar) {
         const q = (agora - r.t0) / VIDA, lado = r.vaga % 2, coluna = (r.vaga >> 1) % colunas, dentro = margem + coluna * 96 * k;
         c.save(); c.globalAlpha = Math.min(1, q * 12, (1 - q) * 5);
         c.translate(lado ? l - dentro : dentro, a * 0.84 - (1 - (1 - q) ** 2) * a * 0.34 - ((r.vaga >> 2) % 3) * 46 * k); c.scale(k, k);
-        desenharAvatar(c, r.p.avatar, 0, 0, { escala: k * d, t: agora, dir: lado ? -1 : 1, emote: { nome: r.nome, ms: (agora - r.t0) % EMOTES[r.nome].dura } });
+        const ms = agora - r.t0, dir = lado ? -1 : 1, usando = ehUtensilio(r.nome);
+        desenharAvatar(c, r.p.avatar, 0, 0, { escala: k * d, t: agora, dir, ...(usando ? { item: r.nome, uso: ms < UTENSILIOS[r.nome].dura ? ms : -1 } : { item: r.p.item, emote: { nome: r.nome, ms: ms % EMOTES[r.nome].dura } }) });
+        if (r.nome === 'confete') { const a0 = c.globalAlpha; for (const chao of [true, false]) desenharConfete(c, dir, ms - 260, chao); c.globalAlpha = a0; }
         c.font = '700 15px "DM Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
         const w = Math.min(120, c.measureText(r.p.nome).width + 14); c.fillStyle = 'rgba(18,56,41,.9)'; c.beginPath(); c.roundRect(-w / 2, 8, w, 22, 8); c.fill(); c.fillStyle = '#f6ecd8'; c.fillText(r.p.nome, 0, 19.5, 108);
         c.restore();
@@ -117,25 +122,33 @@ export function criarPlateia(canvas, desenharAvatar) {
 }
 
 // ---------- menu ----------
-// Cada botão mostra o SEU boneco fazendo o gesto. A animação só roda aberta.
-export function criarMenu({ avatar, escolher, ficarAberto, desenharAvatar, preparar }) {
+// Duas fileiras: emotes e utensílios. Cada botão mostra o SEU boneco fazendo
+// aquilo. A animação só roda com o menu aberto.
+export function criarMenu({ avatar, item, escolher, pegar, ficarAberto, desenharAvatar, preparar }) {
   const botao = document.getElementById('abrir-emotes'), menu = document.getElementById('emotes');
-  const telas = Object.entries(EMOTES).map(([id, e], i) => {
+  let tecla = 0;
+  const criar = (lista, clicar, posePara) => Object.entries(lista).map(([id, e]) => {
     const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span');
-    b.type = 'button'; nome.textContent = e.nome; b.title = `${e.nome} (tecla ${i + 1})`; b.append(cv, nome);
-    b.onclick = () => { escolher(id); if (!ficarAberto()) abrir(false); };
-    return { id, b, cv, dura: e.dura };
+    b.type = 'button'; nome.textContent = e.nome; b.title = `${e.nome} (tecla ${++tecla})`; b.append(cv, nome);
+    b.onclick = () => clicar(id);
+    return { id, b, cv, nome, e, posePara };
   });
-  menu.replaceChildren(...telas.map((t) => t.b));
+  const gestos = criar(EMOTES, (id) => { escolher(id); if (!ficarAberto()) abrir(false); }, (id, ms) => ({ emote: { nome: id, ms: ms % EMOTES[id].dura } }));
+  const objetos = criar(UTENSILIOS, (id) => { pegar(item() === id ? null : id); abrir(false); }, (id, ms) => { const k = ms % (UTENSILIOS[id].dura + 900); return { item: id, uso: k < UTENSILIOS[id].dura ? k : -1 }; });
+  const telas = [...gestos, ...objetos];
+  const fileira = (titulo, lista) => { const h = document.createElement('h3'), div = document.createElement('div'); h.textContent = titulo; div.append(...lista.map((t) => t.b)); return [h, div]; };
+  menu.replaceChildren(...fileira('Emotes', gestos), ...fileira('Para segurar', objetos));
+
   function abrir(sim) {
     menu.hidden = !sim; botao.setAttribute('aria-expanded', sim);
     if (!sim) return;
+    for (const t of objetos) { const meu = item() === t.id; t.b.setAttribute('aria-pressed', meu); t.nome.textContent = meu ? 'Guardar' : t.e.nome; }
     const inicio = performance.now(), prontas = telas.map((t) => ({ ...t, c: preparar(t.cv, 64, 72) }));
     const quadro = (agora) => {
       if (menu.hidden) return;
-      for (const { id, c, dura } of prontas) {
+      for (const { id, c, posePara } of prontas) {
         c.clearRect(0, 0, 64, 72); c.save(); c.translate(32, 66); c.scale(0.46, 0.46);
-        desenharAvatar(c, avatar(), 0, 0, { escala: 1, t: agora, emote: { nome: id, ms: Math.max(0, agora - inicio) % dura } }); c.restore();
+        desenharAvatar(c, avatar(), 0, 0, { escala: 1, t: agora, ...posePara(id, Math.max(0, agora - inicio)) }); c.restore();
       }
       requestAnimationFrame(quadro);
     };
@@ -148,7 +161,7 @@ export function criarMenu({ avatar, escolher, ficarAberto, desenharAvatar, prepa
     // teclas 1, 2, 3...: só quando não se está escrevendo nem com janela aberta
     if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || ev.target.closest?.('input, textarea, select, dialog') || document.querySelector('dialog[open]')) return;
     const t = telas[Number(ev.key) - 1];
-    if (t) escolher(t.id);
+    if (t && gestos.includes(t)) escolher(t.id); else if (t) t.b.click();
   });
   return { fechar: () => abrir(false) };
 }

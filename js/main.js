@@ -13,6 +13,7 @@ import { abrirBancada, fecharBancada } from './bancada.js';
 import { abrirInventario } from './inventario.js';
 import { ATRACOES } from './atracoes.js';
 import { ehEmote, criarMenu, criarPlateia } from './emotes.js';
+import { UTENSILIOS, ehUtensilio, ALCANCE } from './utensilios.js';
 import { criarNoite } from './noite.js';
 
 const $ = (id) => document.getElementById(id);
@@ -141,6 +142,7 @@ async function carregarInventario() {
 // Muda o que estou segurando e conta para todos, que veem a mesma vasculhada.
 function segurar(mao, arvore = false) {
   vila.mundo.vasculhar(vila.eu, mao);
+  atualizarUsar(); // com o presente na mão, o utensílio é guardado
   vila.orcamento.gastar(-99);
   vila.rede.enviar('mao', { id: sessao.eu.id, mao, arvore });
 }
@@ -319,7 +321,7 @@ async function fecharVila() {
   vila = null;
   fecharBancada();
   $('inventario').close();
-  menuEmotes.fechar(); plateia.limpar();
+  menuEmotes.fechar(); plateia.limpar(); atualizarUsar();
   clearInterval(relogio); clearTimeout(respostaMarcada); cancelAnimationFrame(quadro);
   await rede.sair();
 }
@@ -330,7 +332,8 @@ function minhaRota() {
   vila.mundo.avancar();
   return [vila.eu, ...vila.eu.caminho].map((p) => [Math.round(p.x), Math.round(p.y)]);
 }
-const meuEstado = () => ({ ...cartao(), p: minhaRota(), l: vila.eu.local, mao: vila.eu.mao });
+const meuEstado = () => ({ ...cartao(), p: minhaRota(), l: vila.eu.local, mao: vila.eu.mao, i: vila.eu.item });
+const lerItem = (i) => (ehUtensilio(String(i)) ? String(i) : null);
 const lerMao = (m) => (m ? normalizarEmbrulho(m) : null);
 
 function mandarMovimento() {
@@ -360,7 +363,7 @@ function receber(tipo, d) {
   vila.vistoEm.set(id, performance.now());
   let p = mundo.pessoas.get(id);
 
-  if (tipo === 'oi' || tipo === 'estado' || tipo === 'andar' || tipo === 'gesto') {
+  if (tipo === 'oi' || tipo === 'estado' || tipo === 'andar' || tipo === 'gesto' || tipo === 'usar') {
     const rota = lerRota(d.p), local = Number(d.l) || 0;
     if (!rota) return;
     if (!p) {
@@ -374,9 +377,19 @@ function receber(tipo, d) {
     mundo.seguir(p, rota);
     if (d.avatar) p.avatar = normalizarAvatar(d.avatar);
     if (tipo === 'oi') responderOi();
+    if (tipo === 'estado') p.item = lerItem(d.i);
+    if (tipo === 'usar' && lerItem(d.i)) {
+      const item = lerItem(d.i), ate = item === 'neve' ? lerRota([d.a])?.[0] : null;
+      if (item === 'neve' && (!ate || Math.hypot(ate.x - p.x, ate.y - p.y) > ALCANCE * 2)) return;
+      if (p.item !== item) mundo.pegar(p, item);
+      mundo.usar(p, ate);
+      if (!$('palco').hidden && item !== 'neve') plateia.reagir(p, item);
+    }
     if (tipo === 'gesto' && ehEmote(String(d.e))) mostrarEmote(p, String(d.e));
   } else if (tipo === 'visual' && p) {
     p.avatar = normalizarAvatar(d.avatar);
+  } else if (tipo === 'item' && p) {
+    mundo.pegar(p, lerItem(d.i));
   } else if (tipo === 'mao' && p) {
     if (d.arvore) { p.mao = null; atualizarArvore(); vila.noite.atualizar(); } else mundo.vasculhar(p, lerMao(d.mao));
   } else if (tipo === 'fala' && p) {
@@ -448,12 +461,21 @@ $('tela').addEventListener('pointerdown', (ev) => {
 $('tela').addEventListener('pointermove', (ev) => {
   if (!vila?.tela.camera || ev.pointerType !== 'mouse') return;
   const caixa = vila.tela.canvas.getBoundingClientRect();
-  const alvo = oQueHaEm(vila.tela.paraMundo(ev.clientX - caixa.left, ev.clientY - caixa.top));
+  const ponto = vila.tela.paraMundo(ev.clientX - caixa.left, ev.clientY - caixa.top);
+  if (vila.eu.item === 'neve' && quemEstaEm(ponto)) { vila.tela.canvas.style.cursor = 'crosshair'; return; }
+  const alvo = oQueHaEm(ponto);
   vila.tela.canvas.style.cursor = alvo.aoChegar ? 'pointer' : '';
 });
 
+// Quem foi clicado, para jogar a bola de neve. A pessoa da frente ganha.
+function quemEstaEm({ x, y }) {
+  const { eu, mundo } = vila;
+  return [...mundo.pessoas.values()].filter((p) => p !== eu && p.local === eu.local && !p.voo && Math.abs(p.x - x) < 34 && y > p.y - 108 && y < p.y + 30).sort((a, b) => b.y - a.y)[0];
+}
+
 function irPara(ponto) {
   if (vila.eu.voo) return; // no trenó, só aproveitar a vista
+  if (vila.eu.item === 'neve') { const alvo = quemEstaEm(ponto); if (alvo) { usarItem(alvo); return; } }
   const { destino, aoChegar } = oQueHaEm(ponto);
   andarAte(destino, aoChegar);
 }
@@ -471,9 +493,9 @@ function mexer(nome) {
 // ---------- emotes ----------
 const plateia = criarPlateia($('plateia'), desenharAvatar);
 const menuEmotes = criarMenu({
-  avatar: () => sessao.eu.avatar, desenharAvatar, preparar: prepararCanvas,
+  avatar: () => sessao.eu.avatar, item: () => vila?.eu.item, desenharAvatar, preparar: prepararCanvas,
   ficarAberto: () => !$('palco').hidden, // no discurso, aplaudir várias vezes seguidas
-  escolher: fazerEmote,
+  escolher: fazerEmote, pegar: pegarItem,
 });
 let ultimoEmote = 0;
 function fazerEmote(nome) {
@@ -494,6 +516,53 @@ function fazerEmote(nome) {
 function mostrarEmote(p, nome) {
   vila.mundo.gesticular(p, nome);
   if (!$('palco').hidden) plateia.reagir(p, nome);
+}
+// ---------- utensílios ----------
+function pegarItem(item) {
+  if (!vila || $('vila').hidden || vila.tela.foco) return;
+  if (item && vila.eu.mao) { avisar('Suas mãos estão com o presente. Guarde-o no armário primeiro.'); return; }
+  if (!$('estado').hidden) { avisar('Sem conexão. Espere voltar.'); return; }
+  if (!vila.orcamento.gastar()) { avisar('Calma! Espere um pouquinho.'); return; }
+  avisar(item === 'neve' ? 'Clique em alguém para jogar a bola de neve.' : '');
+  vila.mundo.pegar(vila.eu, item);
+  atualizarUsar();
+  vila.rede.enviar('item', { id: sessao.eu.id, i: item });
+}
+// O botão de usar só existe enquanto há algo na mão.
+function atualizarUsar() {
+  const item = vila?.eu.item;
+  $('usar-item').hidden = !item;
+  if (item) $('usar-item').textContent = UTENSILIOS[item].verbo;
+}
+$('usar-item').onclick = () => usarItem();
+addEventListener('keydown', (ev) => {
+  if (ev.key !== ' ' || !vila?.eu.item || ev.target.closest?.('input, textarea, select, button, summary, dialog') || document.querySelector('dialog[open]')) return;
+  ev.preventDefault();
+  if (!ev.repeat) usarItem();
+});
+
+// alvo: em quem jogar a neve. Sem alvo, vai em quem estiver mais perto.
+function usarItem(alvo = null) {
+  if (!vila?.eu.item || $('vila').hidden || vila.tela.foco) return;
+  const { eu, mundo } = vila, item = eu.item, noPalco = !$('palco').hidden;
+  if (eu.uso && performance.now() - eu.uso.t0 < UTENSILIOS[item].dura) return; // termina um antes do outro
+  if (!$('estado').hidden) { avisar('Sem conexão. Espere voltar.'); return; }
+  let ate = null;
+  if (item === 'neve') {
+    if (noPalco || eu.voo) { avisar(noPalco ? 'Na plateia não! Guarde a neve para a vila.' : 'Do trenó não dá para mirar.'); return; }
+    mundo.avancar();
+    const longe = (p) => Math.hypot(p.x - eu.x, p.y - eu.y);
+    alvo ??= [...mundo.pessoas.values()].filter((p) => p !== eu && p.local === eu.local && !p.voo && longe(p) < ALCANCE).sort((a, b) => longe(a) - longe(b))[0];
+    if (alvo && longe(alvo) > ALCANCE) { avisar('Longe demais. Chegue mais perto.'); return; }
+    ate = alvo ? mundo.mirar(eu, alvo) : { x: eu.x + eu.dir * 260, y: eu.y };
+    ate = { x: Math.round(Math.min(MUNDO.largura, Math.max(0, ate.x))), y: Math.round(ate.y) };
+  }
+  if (!vila.orcamento.gastar()) { avisar('Calma! Espere um pouquinho.'); return; }
+  avisar('');
+  mundo.usar(eu, ate);
+  if (noPalco) plateia.reagir(eu, item);
+  vila.movimentoPendente = false; // a rota já vai neste recado
+  vila.rede.enviar('usar', { id: sessao.eu.id, i: item, a: ate && [ate.x, ate.y], p: minhaRota(), l: eu.local });
 }
 const virarPara = (x) => { if (x !== vila.eu.x) vila.eu.dir = x > vila.eu.x ? 1 : -1; };
 

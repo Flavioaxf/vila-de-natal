@@ -5,6 +5,7 @@ import { criarNevasca } from './cenario.js';
 import { noGelo } from './mapa.js';
 import { rotaDoTreno } from './atracoes.js';
 import { emoteDe } from './emotes.js';
+import { usoDe, criarEfeito, desenharEfeitos, chegadaDaBola } from './utensilios.js';
 
 export const VELOCIDADE = 200; // pixels do mundo por segundo
 const PEGADA = 3500; // quanto tempo uma marca dura na neve
@@ -19,16 +20,17 @@ export class Mundo {
   pessoas = new Map();
   pegadas = []; // marcas na neve, que somem sozinhas
   riscos = []; // riscos de patins no gelo: { x0, y0, x1, y1, t }
+  efeitos = []; // confete e bolas de neve no ar (ver utensilios.js)
   #relogio = performance.now();
 
   // local: 0 = na vila; outro número = dentro da casa da pessoa com esse id
   // mao: o embrulho que está segurando, ou null
-  por(id, { nome, avatar, x, y, local = 0, mao = null }) {
+  por(id, { nome, avatar, x, y, local = 0, mao = null, item = null }) {
     const p = { id, nome, avatar, x, y, local, mao, gesto: null, caminho: [], vel: VELOCIDADE, dir: 1, fase: 0, balao: null,
       // só aparência, cada navegador calcula a sua: passada (0 parado, 1 andando), giro (virando de lado) e inclinação
       passada: 0, giro: 1, inclina: 0, balanco: 0, patina: 0, risco: null,
       // acao: o que faz parado (assar marshmallow); fila: vai fazer quando chegar; voo: passeio de trenó
-      acao: null, fila: null, voo: null, alto: 0, nevadoEm: -1e9, semente: ((Number(id) || 1) * 2.4) % 6.28 };
+      acao: null, fila: null, voo: null, alto: 0, nevadoEm: -1e9, item, uso: null, sustoEm: -1e9, semente: ((Number(id) || 1) * 2.4) % 6.28 };
     this.pessoas.set(id, p);
     return p;
   }
@@ -49,6 +51,7 @@ export class Mundo {
       }
       this.#animar(p, dt, agora);
     }
+    this.#efeitos(agora);
     while (this.riscos.length && agora - this.riscos[0].t > RISCO) this.riscos.shift();
     while (this.pegadas.length && agora - this.pegadas[0].t > PEGADA) this.pegadas.shift();
   }
@@ -77,6 +80,47 @@ export class Mundo {
   gesticular(p, nome) {
     const acao = { tipo: 'emote', nome };
     if (p.voo) p.acao = { ...acao, t0: performance.now() }; else p.fila = acao;
+  }
+
+  // ---------- utensílios ----------
+  pegar(p, item) { p.item = item; p.uso = null; if (item && p.acao?.tipo === 'fogueira') p.acao = null; } // levanta do toco
+
+  // ate: onde a bola de neve vai cair (só ela usa)
+  usar(p, ate) {
+    const agora = performance.now();
+    p.uso = { t0: agora }; p.acao = p.fila = null;
+    if (ate && !p.caminho.length && !p.voo && Math.abs(ate.x - p.x) > 4) p.dir = p.giro = ate.x > p.x ? 1 : -1;
+    const dir = p.dir, banco = p.voo ? p.dir * (-74 + p.voo.ids.indexOf(p.id) * 27) : 0;
+    const e = criarEfeito(p.item, { x: p.x + banco, y: p.y - (p.voo ? p.alto + 24 : 0), dir, local: p.local, quem: p.id }, ate, agora);
+    if (e) { this.efeitos.push(e); if (this.efeitos.length > 24) this.efeitos.shift(); }
+    if (p.item === 'corneta') for (const q of this.pessoas.values()) { // o som chega antes em quem está mais perto
+      const d = Math.hypot(q.x - p.x, (q.y - p.y) * 1.4);
+      if (q !== p && q.local === p.local && !q.voo && d < 260) q.sustoEm = agora + 140 + d;
+    }
+  }
+
+  // Onde a pessoa vai estar daqui a "ms", se continuar no caminho em que está.
+  preverPosicao(p, ms) {
+    let resta = (p.vel * ms) / 1000, x = p.x, y = p.y;
+    for (const alvo of p.caminho) {
+      const d = Math.hypot(alvo.x - x, alvo.y - y);
+      if (d > resta) return { x: x + ((alvo.x - x) / d) * resta, y: y + ((alvo.y - y) / d) * resta };
+      resta -= d; x = alvo.x; y = alvo.y;
+    }
+    return { x, y };
+  }
+  mirar(p, alvo) { return this.preverPosicao(alvo, chegadaDaBola(Math.hypot(alvo.x - p.x, alvo.y - p.y))); }
+
+  #efeitos(agora) {
+    for (const e of this.efeitos) {
+      if (e.tipo !== 'neve' || e.acertou !== null || agora < e.chega) continue;
+      e.acertou = false; // caiu: pega quem estiver ali. Quem mudou de rumo escapa.
+      for (const p of this.pessoas.values()) {
+        if (p.id === e.quem || p.local !== e.local || p.voo || Math.hypot(p.x - e.ate.x, (p.y - e.ate.y) * 1.3) > 46) continue;
+        p.nevadoEm = agora; e.acertou = true;
+      }
+    }
+    this.efeitos = this.efeitos.filter((e) => agora < e.t0 + e.vida);
   }
 
   // Suaviza começo, fim e viradas. Não mexe na posição: ela precisa ser igual
@@ -120,7 +164,7 @@ export class Mundo {
   mudarLocal(p, local, { x, y }) { Object.assign(p, { local, x, y, caminho: [], passada: 0, fase: 0, inclina: 0, balanco: 0, acao: null, fila: null, voo: null, alto: 0, risco: null }); }
 
   // Vasculha o próprio armário e tira (ou guarda) um presente.
-  vasculhar(p, mao) { p.gesto = { t0: performance.now(), antes: p.mao, depois: mao }; p.mao = mao; }
+  vasculhar(p, mao) { p.gesto = { t0: performance.now(), antes: p.mao, depois: mao }; p.mao = mao; if (mao) p.item = null; }
 
   falar(p, texto) {
     p.balao = { linhas: null, texto, ate: performance.now() + 4000 + texto.length * 70 };
@@ -133,6 +177,8 @@ export const DURACAO_GESTO = 2200;
 function pose(p, agora) {
   const extra = { patina: p.patina, nevado: agora > p.nevadoEm ? Math.max(0, 1 - (agora - p.nevadoEm) / 4500) : 0 };
   extra.emote = emoteDe(p, agora);
+  extra.item = p.item; extra.uso = usoDe(p, agora);
+  const s = (agora - p.sustoEm) / 420; extra.susto = s > 0 && s < 1 ? s : 0;
   // 6 s assando, 3 s comendo, e pega outro
   if (p.acao?.tipo === 'fogueira') { const q = ((agora - p.acao.t0) % 9000) / 1000; extra.assado = q < 6 ? q / 6 : 1 + (q - 6) / 3; }
   return { ...extra, ...vasculhada(p, agora) };
@@ -226,6 +272,7 @@ export class Tela {
     const sw = Math.min(cenario.largura, vis.x1) - sx, sh = Math.min(cenario.altura, vis.y1) - sy;
     c.drawImage(cenario.chao, sx, sy, sw, sh, sx, sy, sw, sh);
     if (eu.local === 0) { this.#desenharRiscos(mundo.riscos, agora); this.#desenharPegadas(mundo.pegadas, agora, vis); }
+    desenharEfeitos(c, mundo.efeitos, eu.local, agora, true, this.calma);
     cenario.pinguim?.atualizar(mundo, agora);
     this.#desenharMarca(agora);
 
@@ -243,6 +290,7 @@ export class Tela {
     }
     while (i < pessoas.length) pessoa(pessoas[i++]);
     cenario.porCima?.(c, t, mundo, s); // trenó no ar e bolas de neve
+    desenharEfeitos(c, mundo.efeitos, eu.local, agora, false, this.calma);
     for (const p of mundo.pessoas.values()) if (p.voo && p.local === eu.local) pessoas.push(p);
 
     // Nomes e balões por último: aparecem mesmo com a pessoa atrás de uma casa.

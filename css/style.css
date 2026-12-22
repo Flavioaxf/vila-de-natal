@@ -96,12 +96,15 @@ legend { font-weight: 700; padding: 0 0 6px; }
   padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left)); }
 #vila header strong { font: 600 1.55rem/44px var(--titulo); background: rgb(18 56 41 / .95); padding: 0 16px; border-radius: 10px; }
 .onde { display: flex; flex-wrap: wrap; min-width: 0; gap: 8px; }
-#sair-casa, .acoes-vila > button { background: rgb(18 56 41 / .95); pointer-events: auto; }
+#sair-casa, .acoes-vila > button:not(.principal) { background: rgb(18 56 41 / .95); pointer-events: auto; }
 /* z-index 2: os emotes continuam à mão com o palco aberto */
-.acoes-vila { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; display: flex; gap: 8px; pointer-events: none; }
+.acoes-vila { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; pointer-events: none; }
 .acoes-vila > * { pointer-events: auto; }
-#emotes { position: absolute; right: 0; bottom: 52px; width: max-content; max-width: calc(100vw - 24px); display: grid; grid-template-columns: repeat(5, auto); gap: 4px; padding: 6px; border-radius: 12px; background: rgb(18 56 41 / .97); }
+#emotes { position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: calc(100vw - 24px); display: grid; gap: 4px; padding: 8px; border-radius: 12px; background: rgb(18 56 41 / .97); }
 #emotes[hidden] { display: none; }
+#emotes h3 { font: 600 1.05rem/1.2 var(--titulo); padding: 2px 6px 0; }
+#emotes div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+#emotes [aria-pressed="true"] { border-color: var(--dourado); }
 #emotes button { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 4px 4px 6px; border-color: transparent; font-size: .8rem; }
 #emotes button:hover { background: var(--verde-claro); }
 #emotes canvas { width: 64px; height: 72px; }
@@ -201,6 +204,7 @@ legend { font-weight: 700; padding: 0 0 6px; }
   #previa { width: 140px; height: 175px; }
   #bancada-painel { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
   .acoes-vila { bottom: calc(66px + env(safe-area-inset-bottom)); }
+  #palco { padding-bottom: calc(122px + env(safe-area-inset-bottom)); } /* espaço para emotes e chat */
   #emotes canvas { width: 54px; height: 61px; }
   #emotes button { padding: 4px 1px 6px; font-size: .72rem; }
   #vila header strong { font-size: 1.25rem; padding: 0 12px; }

@@ -9,6 +9,7 @@
 import { desenharPresente } from './presente.js';
 import { desenharTrofeu } from './trofeu.js';
 import { EMOTES, soltarEmote } from './emotes.js';
+import { poseDoItem, desenharItem } from './utensilios.js';
 
 export const OPCOES = {
   madeira: {
@@ -225,8 +226,10 @@ function corpoPronto(av, escala) {
 //   patina: 0 a 1, braços abertos e um pé no ar; nevado: 1 coberto de neve, 0 limpo
 //   assado: sentado na fogueira com o marshmallow (0 cru, 1 dourado, 2 já comeu); -1 = em pé
 //   emote: { nome, ms } do gesto que está fazendo (ver emotes.js)
+//   item: utensílio na mão; uso: há quantos ms está sendo usado (-1 = não está)
+//   susto: 0 a 1, o pulinho de quem ouviu a corneta
 //   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço
-export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null } = {}) {
+export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null, item = null, uso = -1, susto = 0 } = {}) {
   const gesto = emote ? EMOTES[emote.nome].pose(emote.ms) : null;
   if (gesto) {
     // entra e sai do gesto aos poucos, para não dar tranco
@@ -245,6 +248,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   c.beginPath(); c.ellipse(2, 0, 28 - pulo - (gesto?.pulo ?? 0) * 0.4, 7 - pulo * 0.3 - (gesto?.pulo ?? 0) * 0.1, 0, 0, Math.PI * 2); c.fill();
   c.scale(Math.abs(dir) < 0.12 ? 0.12 : dir, 1);
   if (gesto) c.translate(0, -gesto.pulo); // o boneco sai do chão, a sombra fica
+  if (susto) c.translate(0, -Math.sin(susto * Math.PI) * 17);
 
   // Cada pé passa meia volta no chão, indo para trás, e meia volta no ar, indo
   // para a frente. O outro faz o mesmo com meia volta de atraso.
@@ -279,8 +283,9 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     bola(c, mx, my + 2, 5, '#2f7a4b');
     caixa(c, mx - 4.5, my - 4, 9, 3, 1.5, '#f6ecd8');
   };
+  const pega = item && !mao && !trofeu && !remexer && !sentado && !porta ? poseDoItem(item, uso, gesto?.maos[1]) : null;
   const livre = (i) => !gesto?.maos[i]; // braço que não está no gesto balança normalmente
-  if (!remexer) { if (livre(0)) braco(-1, -passo); if (!mao && !trofeu && !sentado && livre(1)) braco(1, passo); }
+  if (!remexer) { if (livre(0)) braco(-1, -passo); if (!mao && !trofeu && !sentado && !pega && livre(1)) braco(1, passo); }
   const { corpo, gorro } = corpoPronto(av, escala);
   c.drawImage(corpo, -PE_X, -PE_Y, LARG, ALT);
   if (gesto?.cara) desenharCara(c, OPCOES.madeira[av.madeira], gesto.cara, emote.ms);
@@ -311,11 +316,18 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     }
   }
   if (gesto && !remexer) gesto.maos.forEach((m, i) => { // mãos do gesto: sempre na frente
-    if (!m || (i && (mao || trofeu))) return;
+    if (!m || (i && (mao || trofeu || pega))) return;
     const lado = i ? 1 : -1, alto = m[1] < -55; // erguida, o cotovelo abre para fora
     c.beginPath(); c.moveTo(lado * 23, -45); c.quadraticCurveTo(alto ? lado * 40 : lado * 36, alto ? -50 : -34, m[0], m[1]); c.strokeStyle = '#5a3820'; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
     bola(c, m[0], m[1], 5.6, '#2f7a4b'); caixa(c, m[0] - 4.5, m[1] + (alto ? 3 : -6), 9, 3, 1.5, '#f6ecd8');
   });
+  if (pega) { // o objeto e, por cima dele, a mão que o segura
+    pega.mao = [pega.mao[0] + passo * 2, pega.mao[1] + Math.abs(passo) * -3 + respira];
+    const [hx, hy] = pega.mao, alto = hy < -55;
+    desenharItem(c, item, uso, pega);
+    c.beginPath(); c.moveTo(23, -45); c.quadraticCurveTo(alto ? 40 : 34, alto ? -48 : -35, hx, hy); c.strokeStyle = '#5a3820'; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
+    bola(c, hx, hy, 5.6, '#2f7a4b'); caixa(c, hx - 4.5, hy + (alto ? 3 : -7), 9, 3, 1.5, '#f6ecd8');
+  }
   if (sentado) {
     for (const px of [-10, 10]) { caixa(c, px - 3, -14, 6, 9, 2, '#5a3820'); caixa(c, px - 7, -7, 14, 7, 3, '#c8323a'); caixa(c, px - 8, -1.5, 16, 2.5, 1.2, '#f6ecd8'); }
     // o graveto estica até o fogo e, quando fica dourado, vai para a boca
@@ -336,5 +348,6 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     c.globalAlpha = 1;
   }
   c.restore();
+  if (susto) { c.font = '800 24px "DM Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#f6ecd8'; c.fillStyle = '#c8323a'; c.strokeText('!', x - 34, y - 104); c.fillText('!', x - 34, y - 104); }
   if (emote) { c.save(); c.translate(x, y); soltarEmote(c, emote); c.restore(); }
 }

@@ -8,6 +8,7 @@ import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
 import { desenharPresente } from './presente.js';
 import { desenharAvatar } from './avatar.js';
 import { emoteDe } from './emotes.js';
+import { usoDe } from './utensilios.js';
 
 // alcance do clique: [meia largura, altura]; para: onde a pessoa fica
 export const ATRACOES = {
@@ -209,7 +210,7 @@ export function criarAtracoes(E, mexidos, estado) {
 // Rena, rédea, trenó e quem estiver dentro. Origem no chão, olhando para a direita.
 function trenoCompleto(c, t, pronto, { gente = [], carinho = 9, galope = 0, escala = 1 } = {}) {
   c.strokeStyle = '#5a3820'; c.lineWidth = 2; c.beginPath(); c.moveTo(6, -30); c.quadraticCurveTo(24, -34, 44, -46); c.stroke();
-  gente.forEach((p, i) => desenharAvatar(c, p.avatar, -74 + i * 27, -24, { escala, t, semente: p.semente, inclina: galope * -0.05, emote: emoteDe(p, performance.now()) }));
+  gente.forEach((p, i) => desenharAvatar(c, p.avatar, -74 + i * 27, -24, { escala, t, semente: p.semente, inclina: galope * -0.05, emote: emoteDe(p, performance.now()), item: p.item, uso: usoDe(p, performance.now()) }));
   carimbar(c, gente.length ? pronto.vazio : pronto.treno, 0, 0);
   desenharRena(c, t, carinho, galope);
 }
