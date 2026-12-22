@@ -73,6 +73,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/palco.js` | As cenas grandes: premiação, sorteio e abertura |
 | `js/armando.js` | O Armando da praça: separa o SVG em camadas e anima cada uma |
 | `js/atracoes.js` | Sino, trenó, fogueira, fogos, boneco de neve e pinguim: o que cada um faz e como é desenhado |
+| `js/emotes.js` | Os gestos (acenar, rir, dançar...), o menu e a plateia que reage no palco |
 | `js/premios.js` | O editor de categorias do Moderador |
 | `js/trofeu.js`, `js/imagem.js` | Desenho do troféu; redução das imagens escolhidas |
 | `supabase/03_noite.sql` | Etapas da noite, prêmios e ações do apresentador |

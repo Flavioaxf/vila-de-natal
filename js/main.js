@@ -12,6 +12,7 @@ import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { abrirBancada, fecharBancada } from './bancada.js';
 import { abrirInventario } from './inventario.js';
 import { ATRACOES } from './atracoes.js';
+import { ehEmote, criarMenu, criarPlateia } from './emotes.js';
 import { criarNoite } from './noite.js';
 
 const $ = (id) => document.getElementById(id);
@@ -304,6 +305,7 @@ async function abrirVila() {
       tela.medir(agora - antes);
       tela.desenhar(mundo, vila.lugar, eu, agora, Math.min(0.1, (agora - antes) / 1000));
     }
+    if (!$('palco').hidden) plateia.desenhar(agora);
     antes = agora;
     vila.quadro = requestAnimationFrame(quadro);
   };
@@ -317,6 +319,7 @@ async function fecharVila() {
   vila = null;
   fecharBancada();
   $('inventario').close();
+  menuEmotes.fechar(); plateia.limpar();
   clearInterval(relogio); clearTimeout(respostaMarcada); cancelAnimationFrame(quadro);
   await rede.sair();
 }
@@ -357,7 +360,7 @@ function receber(tipo, d) {
   vila.vistoEm.set(id, performance.now());
   let p = mundo.pessoas.get(id);
 
-  if (tipo === 'oi' || tipo === 'estado' || tipo === 'andar') {
+  if (tipo === 'oi' || tipo === 'estado' || tipo === 'andar' || tipo === 'gesto') {
     const rota = lerRota(d.p), local = Number(d.l) || 0;
     if (!rota) return;
     if (!p) {
@@ -371,6 +374,7 @@ function receber(tipo, d) {
     mundo.seguir(p, rota);
     if (d.avatar) p.avatar = normalizarAvatar(d.avatar);
     if (tipo === 'oi') responderOi();
+    if (tipo === 'gesto' && ehEmote(String(d.e))) mostrarEmote(p, String(d.e));
   } else if (tipo === 'visual' && p) {
     p.avatar = normalizarAvatar(d.avatar);
   } else if (tipo === 'mao' && p) {
@@ -463,6 +467,33 @@ function mexer(nome) {
   if (performance.now() - ultimoToque < 900 || !vila.orcamento.gastar()) return;
   ultimoToque = performance.now();
   vila.rede.enviar('mexer', { id: sessao.eu.id, o: nome });
+}
+// ---------- emotes ----------
+const plateia = criarPlateia($('plateia'), desenharAvatar);
+const menuEmotes = criarMenu({
+  avatar: () => sessao.eu.avatar, desenharAvatar, preparar: prepararCanvas,
+  ficarAberto: () => !$('palco').hidden, // no discurso, aplaudir várias vezes seguidas
+  escolher: fazerEmote,
+});
+let ultimoEmote = 0;
+function fazerEmote(nome) {
+  if (!vila || $('vila').hidden || vila.tela.foco) return;
+  if (!$('estado').hidden) { avisar('Sem conexão. Espere voltar.'); return; }
+  if (performance.now() - ultimoEmote < 900) return;
+  // só até zerar: ficar devendo atrasaria o andar desta pessoa na tela dos outros
+  if (!vila.orcamento.gastar()) { avisar('Calma! Espere um pouquinho para o próximo emote.'); return; }
+  ultimoEmote = performance.now();
+  avisar('');
+  const { eu, mundo } = vila;
+  mundo.avancar();
+  if (!eu.voo) { eu.caminho = []; vila.aoChegar = null; } // para onde está e faz o gesto
+  mostrarEmote(eu, nome);
+  // a posição vai junto: um recado só, e todos me veem parar no lugar certo
+  vila.rede.enviar('gesto', { id: sessao.eu.id, e: nome, p: minhaRota(), l: eu.local });
+}
+function mostrarEmote(p, nome) {
+  vila.mundo.gesticular(p, nome);
+  if (!$('palco').hidden) plateia.reagir(p, nome);
 }
 const virarPara = (x) => { if (x !== vila.eu.x) vila.eu.dir = x > vila.eu.x ? 1 : -1; };
 

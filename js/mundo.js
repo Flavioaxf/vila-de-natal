@@ -4,6 +4,7 @@ import { desenharAvatar } from './avatar.js';
 import { criarNevasca } from './cenario.js';
 import { noGelo } from './mapa.js';
 import { rotaDoTreno } from './atracoes.js';
+import { emoteDe } from './emotes.js';
 
 export const VELOCIDADE = 200; // pixels do mundo por segundo
 const PEGADA = 3500; // quanto tempo uma marca dura na neve
@@ -72,6 +73,11 @@ export class Mundo {
 
   // Faz algo parado. Se ainda está a caminho (rede atrasada), espera chegar.
   agir(p, tipo, olhar) { p.fila = { tipo, olhar }; }
+  // Emote: no trenó começa na hora, porque lá ninguém anda.
+  gesticular(p, nome) {
+    const acao = { tipo: 'emote', nome };
+    if (p.voo) p.acao = { ...acao, t0: performance.now() }; else p.fila = acao;
+  }
 
   // Suaviza começo, fim e viradas. Não mexe na posição: ela precisa ser igual
   // em todos os navegadores.
@@ -81,7 +87,7 @@ export class Mundo {
     p.patina += ((patina && andando ? 1 : 0) - p.patina) * (1 - Math.exp(-dt * 7));
     if (patina) this.riscar(p, p.x, p.y, agora); else p.risco = null;
     if (andando) p.acao = null;
-    else if (p.fila) { p.acao = { tipo: p.fila.tipo, t0: agora }; if (p.fila.olhar) p.dir = p.fila.olhar > p.x ? 1 : -1; p.fila = null; }
+    else if (p.fila) { p.acao = { ...p.fila, t0: agora }; if (p.fila.olhar) p.dir = p.fila.olhar > p.x ? 1 : -1; p.fila = null; }
     p.passada += ((andando && !patina ? 1 : 0) - p.passada) * (1 - Math.exp(-dt * (andando && !patina ? 14 : 10)));
     if ((!andando || patina) && p.passada < 0.02) p.passada = p.fase = 0;
     p.giro += (p.dir - p.giro) * (1 - Math.exp(-dt * 16));
@@ -126,6 +132,7 @@ export class Mundo {
 export const DURACAO_GESTO = 2200;
 function pose(p, agora) {
   const extra = { patina: p.patina, nevado: agora > p.nevadoEm ? Math.max(0, 1 - (agora - p.nevadoEm) / 4500) : 0 };
+  extra.emote = emoteDe(p, agora);
   // 6 s assando, 3 s comendo, e pega outro
   if (p.acao?.tipo === 'fogueira') { const q = ((agora - p.acao.t0) % 9000) / 1000; extra.assado = q < 6 ? q / 6 : 1 + (q - 6) / 3; }
   return { ...extra, ...vasculhada(p, agora) };
