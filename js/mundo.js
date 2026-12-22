@@ -1,0 +1,232 @@
+// MUNDO — quem está na vila, para onde anda, e o quadro desenhado na tela.
+
+import { desenharAvatar } from './avatar.js';
+import { criarNevasca } from './cenario.js';
+
+export const VELOCIDADE = 200; // pixels do mundo por segundo
+const FONTE = '"DM Sans", system-ui, sans-serif';
+
+// ---------- movimento ----------
+// Cada pessoa tem posição (x, y) e um caminho: a lista de pontos a visitar.
+// Todos os navegadores fazem a mesma caminhada sozinhos; pela rede só passa
+// "saí daqui e vou por estes pontos".
+export class Mundo {
+  pessoas = new Map();
+  #relogio = performance.now();
+
+  // local: 0 = na vila; outro número = dentro da casa da pessoa com esse id
+  // mao: o embrulho que está segurando, ou null
+  por(id, { nome, avatar, x, y, local = 0, mao = null }) {
+    const p = { id, nome, avatar, x, y, local, mao, gesto: null, caminho: [], vel: VELOCIDADE, dir: 1, fase: 0, balao: null };
+    this.pessoas.set(id, p);
+    return p;
+  }
+
+  // Avança todo mundo até agora. Funciona com qualquer salto de tempo: se a
+  // aba ficou escondida por um minuto, a caminhada é "colocada em dia".
+  avancar(agora = performance.now()) {
+    const dt = Math.max(0, agora - this.#relogio) / 1000;
+    this.#relogio = agora;
+    for (const p of this.pessoas.values()) {
+      let resta = p.vel * dt;
+      while (p.caminho.length && resta > 0) {
+        const alvo = p.caminho[0], dx = alvo.x - p.x, dy = alvo.y - p.y, d = Math.hypot(dx, dy);
+        if (Math.abs(dx) > 2) p.dir = dx > 0 ? 1 : -1;
+        if (d <= resta) { p.x = alvo.x; p.y = alvo.y; p.caminho.shift(); resta -= d; }
+        else { p.x += (dx / d) * resta; p.y += (dy / d) * resta; resta = 0; }
+      }
+      p.fase = p.caminho.length ? p.fase + dt * 11 : 0;
+    }
+  }
+
+  // Aplica uma rota recebida da rede. pontos[0] é onde a pessoa estava ao
+  // clicar. Aqui ela pode estar um pouco atrasada ou adiantada; em vez de dar
+  // um pulo, acertamos a velocidade para chegar na mesma hora.
+  seguir(p, pontos) {
+    const [origem, ...resto] = pontos;
+    if (Math.hypot(origem.x - p.x, origem.y - p.y) > 350) { p.x = origem.x; p.y = origem.y; }
+    p.caminho = resto.length ? resto : [origem];
+    const dela = comprimento(pontos), minha = comprimento([p, ...p.caminho]);
+    p.vel = dela > 1 ? VELOCIDADE * Math.min(2, Math.max(0.6, minha / dela)) : VELOCIDADE;
+  }
+
+  // Muda de lugar (vila <-> casa) sem caminhar até lá.
+  mudarLocal(p, local, { x, y }) { Object.assign(p, { local, x, y, caminho: [] }); }
+
+  // Vasculha o próprio armário e tira (ou guarda) um presente.
+  vasculhar(p, mao) { p.gesto = { t0: performance.now(), antes: p.mao, depois: mao }; p.mao = mao; }
+
+  falar(p, texto) {
+    p.balao = { linhas: null, texto, ate: performance.now() + 4000 + texto.length * 70 };
+  }
+}
+
+// Em que ponto da vasculhada estamos: quanto a porta abriu, se as mãos estão
+// mexendo lá dentro e o que aparece na mão.
+export const DURACAO_GESTO = 2200;
+function pose(p, agora) {
+  if (!p.gesto) return { mao: p.mao };
+  const k = (agora - p.gesto.t0) / DURACAO_GESTO;
+  if (k >= 1) { p.gesto = null; return { mao: p.mao }; }
+  return {
+    porta: Math.min(1, k / 0.15, (1 - k) / 0.15),
+    remexer: k > 0.12 && k < 0.72 ? agora / 70 : 0,
+    mao: k < 0.3 ? p.gesto.antes : k > 0.72 ? p.gesto.depois : null,
+  };
+}
+
+function comprimento(pontos) {
+  let t = 0;
+  for (let i = 1; i < pontos.length; i++) t += Math.hypot(pontos[i].x - pontos[i - 1].x, pontos[i].y - pontos[i - 1].y);
+  return t;
+}
+
+// ---------- câmera e desenho ----------
+export class Tela {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.c = canvas.getContext('2d', { alpha: false });
+    this.camera = null;
+    this.marca = null; // aneizinhos onde a pessoa clicou
+    this.foco = null; // { x, y }: a câmera larga a pessoa e se aproxima deste ponto
+    this.perto = 1;
+    this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.nevasca = criarNevasca(innerWidth < 700 ? 45 : 90);
+    this.qualidade = 1; this.ritmo = 16; this.quadros = 0;
+    this.ajustar();
+  }
+
+  // O canvas tem dois tamanhos: o do CSS e o de pixels reais. Em celulares com
+  // tela 3x limitamos a 2x: quase não se vê diferença e o trabalho cai muito.
+  ajustar() {
+    const caixa = this.canvas.getBoundingClientRect();
+    this.larg = caixa.width; this.alt = caixa.height;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1) * this.qualidade;
+    this.canvas.width = Math.round(this.larg * this.dpr);
+    this.canvas.height = Math.round(this.alt * this.dpr);
+    // O teclado do celular encolhe a altura; o zoom olha a largura para não "pular".
+    this.zoomVila = Math.min(1.5, Math.max(0.68, this.larg / 1300));
+  }
+
+  // PC fraco: se a média passar de 42 ms por quadro (menos de ~24 quadros por
+  // segundo), desenha com menos pixels. Baixa no máximo duas vezes. O limite fica
+  // abaixo de 30 quadros porque celular em economia de energia roda a 30 de propósito.
+  medir(ms) {
+    if (ms > 250) return; // a aba estava escondida, não é lentidão
+    this.ritmo += (ms - this.ritmo) * 0.03;
+    if (++this.quadros > 120 && this.ritmo > 42 && this.qualidade > 0.5) {
+      this.qualidade *= 0.72; this.quadros = 0; this.ritmo = 16;
+      this.ajustar();
+    }
+  }
+
+  paraMundo(px, py) { return { x: px / this.zoom + this.camera.x, y: py / this.zoom + this.camera.y }; }
+
+  // Guardamos o CENTRO da câmera, e não o canto: assim o zoom pode mudar no
+  // meio do caminho sem a imagem escorregar para o lado.
+  #seguirCamera(eu, dt, cen) {
+    const k = this.calma ? 1 : 1 - Math.exp(-dt * 6); // aproxima suavemente, igual em qualquer FPS
+    this.perto += ((this.foco ? 2.4 : 1) - this.perto) * k;
+    const base = cen.interno ? Math.min(1.7, Math.max(0.85, Math.min(this.larg / cen.largura, this.alt / cen.altura))) : this.zoomVila;
+    this.zoom = base * this.perto;
+    const vw = this.larg / this.zoom, vh = this.alt / this.zoom;
+    const prende = (v, tam, max) => (tam >= max ? max / 2 : Math.min(max - tam / 2, Math.max(tam / 2, v)));
+    const alvo = this.foco ?? { x: prende(eu.x, vw, cen.largura), y: prende(eu.y - 45, vh, cen.altura) };
+    if (!this.centro) this.centro = { ...alvo };
+    this.centro.x += (alvo.x - this.centro.x) * k; this.centro.y += (alvo.y - this.centro.y) * k;
+    this.camera = { x: this.centro.x - vw / 2, y: this.centro.y - vh / 2 };
+  }
+  // Ao trocar de lugar, a câmera já começa no destino em vez de atravessar o mapa.
+  cortar() { this.centro = null; this.foco = null; this.perto = 1; }
+
+  desenhar(mundo, cenario, eu, agora, dt) {
+    this.#seguirCamera(eu, dt, cenario);
+    const { c, camera, zoom } = this, s = zoom * this.dpr;
+    const vis = { x0: camera.x, y0: camera.y, x1: camera.x + this.larg / zoom, y1: camera.y + this.alt / zoom };
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#123829'; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    c.setTransform(s, 0, 0, s, -camera.x * s, -camera.y * s); // daqui em diante, coordenadas do mundo
+
+    const sx = Math.max(0, vis.x0), sy = Math.max(0, vis.y0);
+    const sw = Math.min(cenario.largura, vis.x1) - sx, sh = Math.min(cenario.altura, vis.y1) - sy;
+    c.drawImage(cenario.chao, sx, sy, sw, sh, sx, sy, sw, sh);
+    this.#desenharMarca(agora);
+
+    // Intercala objetos (já ordenados) e pessoas pela linha do chão.
+    const pessoas = [...mundo.pessoas.values()]
+      .filter((p) => p.local === eu.local && p.x > vis.x0 - 60 && p.x < vis.x1 + 60 && p.y > vis.y0 - 10 && p.y < vis.y1 + 130)
+      .sort((a, b) => a.y - b.y);
+    const t = this.calma ? 0 : agora;
+    let i = 0;
+    const pessoa = (p) => desenharAvatar(c, p.avatar, p.x, p.y, { fase: p.fase, dir: p.dir, escala: s, ...pose(p, agora) });
+    for (const o of cenario.objetos) {
+      while (i < pessoas.length && pessoas[i].y <= o.y) pessoa(pessoas[i++]);
+      if (o.x1 > vis.x0 && o.x0 < vis.x1 && o.y1 > vis.y0 && o.y0 < vis.y1) o.desenhar(c, t);
+    }
+    while (i < pessoas.length) pessoa(pessoas[i++]);
+
+    // Nomes e balões por último: aparecem mesmo com a pessoa atrás de uma casa.
+    for (const p of pessoas) this.#nome(p, p === eu);
+    for (const p of pessoas) this.#balao(p, 122, agora, vis);
+    this.#balao(cenario.falante, 112, agora, vis);
+
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (!this.calma && !cenario.interno) this.nevasca(c, this.larg, this.alt, agora);
+  }
+
+  #desenharMarca(agora) {
+    if (!this.marca) return;
+    const k = (agora - this.marca.t) / 500;
+    if (k > 1) { this.marca = null; return; }
+    const { c } = this;
+    c.globalAlpha = 1 - k; c.strokeStyle = '#c8323a'; c.lineWidth = 3;
+    c.beginPath(); c.ellipse(this.marca.x, this.marca.y, 8 + k * 18, 4 + k * 9, 0, 0, Math.PI * 2); c.stroke();
+    c.globalAlpha = 1;
+  }
+
+  #nome(p, souEu) {
+    const { c } = this, f = Math.max(13, 11.5 / this.zoom); // nunca fica miúdo no celular
+    c.font = `700 ${f}px ${FONTE}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(p.nome).width + 14;
+    c.fillStyle = souEu ? '#c8323a' : 'rgba(18,56,41,.85)';
+    c.beginPath(); c.roundRect(p.x - w / 2, p.y + 9, w, f + 7, 8); c.fill();
+    c.fillStyle = '#f6ecd8'; c.fillText(p.nome, p.x, p.y + 9.5 + (f + 7) / 2);
+  }
+
+  #balao(p, altura, agora, vis) {
+    const b = p.balao;
+    if (!b) return;
+    if (agora > b.ate) { p.balao = null; return; }
+    const { c } = this, f = Math.max(15, 13.5 / this.zoom), lh = f * 1.3;
+    c.font = `500 ${f}px ${FONTE}`;
+    if (b.f !== f) { b.linhas = quebrar(c, b.texto, f * 14); b.f = f; }
+    const w = Math.max(...b.linhas.map((l) => c.measureText(l).width)) + 24, h = b.linhas.length * lh + 14;
+    // o balão não sai pelas laterais nem pelo topo da tela
+    const cx = Math.min(vis.x1 - w / 2 - 6, Math.max(vis.x0 + w / 2 + 6, p.x));
+    const topo = Math.max(vis.y0 + 62 / this.zoom, p.y - altura - h - 8);
+    const ponta = Math.min(cx + w / 2 - 14, Math.max(cx - w / 2 + 14, p.x));
+    c.globalAlpha = Math.min(1, (b.ate - agora) / 300);
+    c.fillStyle = '#f6ecd8'; c.strokeStyle = 'rgba(18,56,41,.35)'; c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(cx - w / 2, topo, w, h, 12); c.stroke(); c.fill();
+    c.beginPath(); c.moveTo(ponta - 7, topo + h - 1); c.lineTo(ponta, topo + h + 9); c.lineTo(ponta + 7, topo + h - 1); c.fill();
+    c.fillStyle = '#123829'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    b.linhas.forEach((l, i) => c.fillText(l, cx, topo + 7 + lh * (i + 0.5)));
+    c.globalAlpha = 1;
+  }
+}
+
+function quebrar(c, texto, max) {
+  const linhas = []; let atual = '';
+  for (let palavra of texto.split(/\s+/)) {
+    if (atual && c.measureText(`${atual} ${palavra}`).width > max) { linhas.push(atual); atual = ''; }
+    // palavra maior que o balão ("kkkkkkkkkk...") é cortada em pedaços
+    while (c.measureText(palavra).width > max) {
+      let n = palavra.length;
+      while (n > 1 && c.measureText(palavra.slice(0, n)).width > max) n--;
+      linhas.push(palavra.slice(0, n)); palavra = palavra.slice(n);
+    }
+    atual = atual ? `${atual} ${palavra}` : palavra;
+  }
+  if (atual) linhas.push(atual);
+  return linhas;
+}

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#123829">
+  <title>Vila de Natal</title>
+  <link rel="icon" href="assets/mario-armario.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@600&family=DM+Sans:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+  <!-- 1. Entrada -->
+  <main id="entrada" class="cartaz">
+    <div class="pisca" aria-hidden="true"></div>
+    <div class="entrada-conteudo">
+      <canvas id="entrada-avatar" class="mascote" aria-hidden="true"></canvas>
+      <h1>Vila de Natal</h1>
+      <form id="form-entrada">
+        <label for="nome">Quem é você?</label>
+        <select id="nome" required><option value="">Carregando...</option></select>
+        <label for="codigo">Código de 4 dígitos</label>
+        <input id="codigo" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" title="4 números">
+        <p id="demo-dica" class="dica" hidden>Demonstração: o código é 0000. Abra outra aba para ver duas pessoas.</p>
+        <p id="entrada-erro" class="erro" role="alert"></p>
+        <button id="entrar" class="principal">Entrar na vila</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 2. Montar o armário -->
+  <main id="armario" class="cartaz" hidden>
+    <div class="armario-conteudo">
+      <div class="armario-previa">
+        <h1>Seu armário</h1>
+        <canvas id="previa" role="img" aria-label="Prévia do seu armário"></canvas>
+        <button id="armario-sortear" type="button">Sortear</button>
+      </div>
+      <div class="armario-opcoes">
+        <fieldset><legend>Madeira</legend><div id="op-madeira" class="opcoes"></div></fieldset>
+        <fieldset><legend>Na cabeça</legend><div id="op-gorro" class="opcoes"></div></fieldset>
+        <fieldset><legend>Acessório</legend><div id="op-acessorio" class="opcoes"></div></fieldset>
+        <p id="armario-erro" class="erro" role="alert"></p>
+        <div class="acoes">
+          <button id="armario-cancelar" type="button">Cancelar</button>
+          <button id="armario-salvar" type="button" class="principal">Ir para a vila</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bancada: montar o presente do amigo secreto -->
+  <main id="bancada" hidden>
+    <canvas id="bancada-tela" role="img" aria-label="A Gavetinha montando o seu presente na mesa"></canvas>
+    <section id="bancada-painel">
+      <div class="bancada-topo"><h2 id="bancada-titulo"></h2><p id="bancada-para"></p><p id="bancada-passo"></p></div>
+      <p id="bancada-mudou" class="alerta" role="status" hidden>Seu amigo secreto mudou, porque alguém entrou ou saiu do sorteio. O presente antigo foi desfeito.</p>
+      <div id="parte-caixa"><div id="op-formato" class="opcoes" role="group" aria-label="Formato da caixa"></div></div>
+      <div id="parte-dentro" class="parte-dentro">
+        <div class="acoes">
+          <label class="botao" for="presente-imagem"><span id="presente-imagem-nome">Escolher imagem</span></label>
+          <input id="presente-imagem" class="escondido" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <button id="presente-imagem-tirar" type="button">Tirar</button>
+        </div>
+        <label for="presente-mensagem">Mensagem</label>
+        <textarea id="presente-mensagem" maxlength="400" rows="3" placeholder="Só aparece quando o presente for aberto"></textarea>
+      </div>
+      <div id="parte-embrulho">
+        <fieldset><legend>Papel</legend><div id="op-papel" class="opcoes"></div></fieldset>
+        <fieldset><legend>Estampa</legend><div id="op-estampa" class="opcoes"></div></fieldset>
+      </div>
+      <div id="parte-fita"><div id="op-fita" class="opcoes" role="group" aria-label="Cor da fita"></div></div>
+      <p id="bancada-erro" class="erro" role="alert"></p>
+      <div class="acoes">
+        <button id="bancada-voltar" type="button">Sair</button>
+        <button id="bancada-seguir" type="button" class="principal">Continuar</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 3. Vila -->
+  <main id="vila" hidden>
+    <canvas id="tela" aria-label="Mapa da vila. Clique para andar."></canvas>
+    <p id="carregando">Acendendo as luzes...</p>
+    <p id="estado" role="status" hidden>Conectando...</p>
+    <header>
+      <div class="onde"><strong id="lugar">Vila de Natal</strong><button id="sair-casa" type="button" hidden>Sair da casa</button></div>
+      <details id="menu">
+        <summary id="quantos">1 pessoa</summary>
+        <div class="menu-painel">
+          <ul id="presentes"></ul>
+          <button id="abrir-armario" type="button">Mudar meu armário</button>
+          <button id="sair" type="button">Sair</button>
+        </div>
+      </details>
+    </header>
+    <button id="abrir-inventario" type="button">Vasculhar armário</button>
+    <section class="chat" aria-label="Conversa">
+      <ol id="conversa" aria-live="polite"></ol>
+      <p id="chat-erro" class="erro" role="alert"></p>
+      <form id="form-chat">
+        <button id="conversa-botao" type="button" aria-expanded="false" aria-controls="conversa">Histórico</button>
+        <input id="mensagem" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Diga algo" aria-label="Mensagem">
+        <button class="principal">Falar</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Inventário: o próprio armário, visto de perto -->
+  <dialog id="inventario" aria-label="Dentro do seu armário">
+    <canvas id="inventario-tela" aria-hidden="true"></canvas>
+    <p id="inventario-texto" role="status"></p>
+    <div class="acoes">
+      <button id="inventario-fechar" type="button">Fechar</button>
+      <button id="inventario-acao" type="button" class="principal" hidden></button>
+    </div>
+  </dialog>
+  <div id="cortina" aria-hidden="true"></div>
+
+  <!-- 4. Aberto em outro lugar -->
+  <main id="aviso" class="cartaz" hidden>
+    <div class="entrada-conteudo">
+      <h1>Você está em outra aba</h1>
+      <p>A vila foi aberta com o seu nome em outra aba ou aparelho, e só um fica por vez.</p>
+      <button id="voltar" type="button" class="principal">Usar aqui</button>
+    </div>
+  </main>
+</body>
+</html>

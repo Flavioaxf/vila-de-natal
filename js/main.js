@@ -1,0 +1,510 @@
+// MAIN — junta tudo: tela de entrada -> armário -> vila.
+
+import { api, modoDemo } from './api.js';
+import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
+import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO } from './mapa.js';
+import { criarCenario, porPresentes } from './cenario.js';
+import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
+import { Mundo, Tela } from './mundo.js';
+import { OPCOES, AVATAR_PADRAO, normalizarAvatar, avatarAleatorio, desenharAvatar } from './avatar.js';
+import { normalizarEmbrulho } from './presente.js';
+import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
+import { abrirBancada, fecharBancada } from './bancada.js';
+import { abrirInventario } from './inventario.js';
+
+const $ = (id) => document.getElementById(id);
+const MAX_CHAT = 120;
+
+// Na demonstração cada aba é uma pessoa diferente (sessionStorage); de verdade,
+// o aparelho lembra quem você é (localStorage).
+const guarda = modoDemo ? sessionStorage : localStorage;
+const CHAVE = 'vila-token';
+
+let sessao = null;        // { token, canal, eu }
+let participantes = [];
+let vila = null;          // preenchido enquanto se está na vila
+
+function mostrar(tela) {
+  for (const t of ['entrada', 'armario', 'bancada', 'vila', 'aviso']) $(t).hidden = t !== tela;
+}
+
+// ===================== ENTRADA =====================
+async function iniciar() {
+  mostrar('entrada');
+  $('demo-dica').hidden = !modoDemo;
+  $('entrada-erro').textContent = '';
+  $('entrar').disabled = true;
+  try {
+    participantes = await api.listar();
+    const token = guarda.getItem(CHAVE);
+    if (token) {
+      const r = await api.retomar(token);
+      if (r.ok) return aoEntrar(r);
+      guarda.removeItem(CHAVE);
+    }
+  } catch (e) {
+    console.error(e);
+    $('entrada-erro').textContent = 'Não consegui falar com a vila. Confira a internet e recarregue a página.';
+    return;
+  }
+  $('nome').replaceChildren(new Option('Escolha seu nome', ''), ...participantes.map((p) => new Option(p.nome, p.id)));
+  $('entrar').disabled = false;
+}
+
+const ERROS = {
+  codigo: 'Código errado. Confira a mensagem que você recebeu no privado.',
+  bloqueado: 'Muitas tentativas erradas. Espere 2 minutos e tente de novo.',
+};
+
+$('form-entrada').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('entrada-erro').textContent = '';
+  $('entrar').disabled = true;
+  try {
+    const r = await api.entrar(Number($('nome').value), $('codigo').value);
+    if (r.ok) { $('codigo').value = ''; await aoEntrar(r); }
+    else { $('entrada-erro').textContent = ERROS[r.erro] ?? 'Não deu para entrar.'; $('codigo').select(); }
+  } catch (e) {
+    console.error(e);
+    $('entrada-erro').textContent = 'A conexão falhou. Tente de novo.';
+  } finally { $('entrar').disabled = false; }
+});
+
+async function aoEntrar(r) {
+  sessao = r;
+  guarda.setItem(CHAVE, r.token);
+  if (r.eu.avatar) { r.eu.avatar = normalizarAvatar(r.eu.avatar); await abrirVila(); }
+  else abrirArmario();
+}
+
+// ===================== MONTAR O ARMÁRIO =====================
+let rascunho = null;
+
+function abrirArmario() {
+  rascunho = { ...(sessao.eu.avatar ?? avatarAleatorio()) };
+  $('armario-cancelar').hidden = !vila;
+  $('armario-erro').textContent = '';
+  $('armario-salvar').textContent = vila ? 'Salvar' : 'Ir para a vila';
+  montarOpcoes(OPCOES, rascunho, pintarArmario);
+  mostrar('armario');
+  pintarArmario();
+}
+
+function pintar(canvas, larg, alt, zoom, av) {
+  const c = prepararCanvas(canvas, larg, alt);
+  c.scale(zoom, zoom);
+  desenharAvatar(c, av, larg / 2 / zoom, (alt - 8) / zoom, { escala: 2 * zoom });
+}
+function pintarArmario() {
+  pintar($('previa'), 200, 250, 1.95, rascunho);
+  pintarOpcoes(OPCOES, rascunho, (c, av) => { c.scale(0.54, 0.54); desenharAvatar(c, av, 55, 118, { escala: 1 }); });
+}
+
+$('armario-sortear').onclick = () => {
+  rascunho = avatarAleatorio();
+  for (const r of document.querySelectorAll('#armario input')) r.checked = rascunho[r.name] === r.value;
+  pintarArmario();
+};
+$('armario-cancelar').onclick = () => mostrar('vila');
+$('armario-salvar').onclick = async () => {
+  $('armario-salvar').disabled = true;
+  try {
+    if (!(await api.salvarAvatar(sessao.token, rascunho))) throw new Error('avatar recusado');
+    sessao.eu.avatar = { ...rascunho };
+    if (vila) {
+      vila.eu.avatar = sessao.eu.avatar;
+      vila.rede.atualizar(cartao());
+      vila.rede.enviar('visual', { id: sessao.eu.id, avatar: sessao.eu.avatar });
+      mostrar('vila');
+    } else await abrirVila();
+  } catch (e) {
+    console.error(e);
+    $('armario-erro').textContent = 'Não consegui salvar. Tente de novo.';
+  } finally { $('armario-salvar').disabled = false; }
+};
+
+// ===================== PRESENTE DO AMIGO SECRETO =====================
+// Onde está o meu presente: { embrulho, onde: 'dentro' | 'mao' | 'arvore' }.
+// "Na mão" vale só enquanto a página está aberta; no banco ele segue guardado.
+let presente = null;
+
+async function carregarInventario() {
+  try {
+    const p = await api.meuInventario(sessao.token);
+    presente = p?.embrulho ? { embrulho: normalizarEmbrulho(p.embrulho), onde: p.na_arvore ? 'arvore' : 'dentro' } : null;
+  } catch (e) { console.warn('Sem inventário:', e.message); }
+}
+
+// Muda o que estou segurando e conta para todos, que veem a mesma vasculhada.
+function segurar(mao, arvore = false) {
+  vila.mundo.vasculhar(vila.eu, mao);
+  vila.orcamento.gastar(-99);
+  vila.rede.enviar('mao', { id: sessao.eu.id, mao, arvore });
+}
+
+$('abrir-inventario').onclick = () => {
+  abrirInventario(sessao.eu.avatar, presente, {
+    pegar() { presente.onde = 'mao'; segurar(presente.embrulho); },
+    guardar() { presente.onde = 'dentro'; segurar(null); },
+    async buscar() {
+      if (!(await mandarParaArvore(false))) return;
+      presente.onde = 'dentro';
+      vila.rede.enviar('mao', { id: sessao.eu.id, mao: null, arvore: true });
+      atualizarArvore();
+    },
+  });
+};
+
+async function mandarParaArvore(sim) {
+  try {
+    if (await api.porNaArvore(sessao.token, sim)) return !!vila;
+    // o presente sumiu do banco: o amigo secreto mudou e ele foi desfeito
+    presente = null;
+    if (vila?.eu.mao) segurar(null);
+    avisar('Seu amigo secreto mudou. Faça um presente novo na bancada.');
+  } catch (e) { console.error(e); avisar('A conexão falhou. Tente de novo.'); }
+  return false;
+}
+
+async function deixarNaArvore() {
+  if (presente?.onde !== 'mao' || !(await mandarParaArvore(true))) return;
+  presente.onde = 'arvore';
+  vila.eu.mao = null;
+  vila.rede.enviar('mao', { id: sessao.eu.id, mao: null, arvore: true });
+  atualizarArvore();
+}
+
+// A câmera vai até a mesa, a cortina fecha e a bancada abre.
+async function irParaBancada() {
+  const esta = vila;
+  if (esta.eu.local !== sessao.eu.id) { esta.mundo.falar(esta.lugar.falante, 'Esta bancada é da casa. A sua fica na sua!'); return; }
+  let r;
+  try { r = await api.meuPresente(sessao.token); if (!r.ok) throw new Error(r.erro); }
+  catch (e) { console.error(e); avisar('Não consegui abrir a bancada. Tente de novo.'); return; }
+  if (vila !== esta) return;
+  if (!r.para) {
+    esta.mundo.falar(esta.lugar.falante, r.houve_sorteio ? 'Você não está no amigo secreto. Fale com o Flávio ou o Ian!' : 'O sorteio ainda não aconteceu. Volte depois!');
+    return;
+  }
+  esta.tela.foco = { x: BANCADA.x, y: BANCADA.y - 80 };
+  await espera(650);
+  await cortina(() => { if (vila === esta) mostrar('bancada'); });
+  if (vila !== esta) return;
+  const feito = await abrirBancada(r, sessao.eu.avatar, (p) => api.salvarPresente(sessao.token, p));
+  if (vila !== esta) return;
+  if (feito === 'mudou') { esta.tela.foco = null; mostrar('vila'); avisar('Seu amigo secreto acabou de mudar. Abra a bancada de novo.'); return; }
+  await cortina(() => { if (vila === esta) { mostrar('vila'); esta.tela.foco = null; } });
+  if (feito && vila === esta) {
+    if (presente?.onde === 'arvore') atualizarArvore();
+    if (esta.eu.mao) segurar(null);
+    presente = { embrulho: feito, onde: 'dentro' };
+    esta.mundo.falar(esta.lugar.falante, 'Ficou lindo! Guardei dentro do seu armário.');
+  }
+}
+
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Escurece, troca o que precisar no escuro e clareia.
+async function cortina(trocar) {
+  $('cortina').classList.add('fechada');
+  await espera(260);
+  trocar();
+  await espera(60);
+  $('cortina').classList.remove('fechada');
+}
+
+// ===================== CASAS =====================
+async function trocarDeLugar(local, ponto) {
+  const esta = vila;
+  await cortina(() => {
+    if (vila !== esta) return;
+    esta.mundo.mudarLocal(esta.eu, local, ponto);
+    esta.lugar = local ? criarCasa() : esta.cenario;
+    esta.tela.cortar();
+    esta.movimentoPendente = true;
+    const casa = esta.mapa.casas.find((k) => k.dono === local);
+    $('lugar').textContent = casa ? `Casa: ${casa.nome}` : 'Vila de Natal';
+    $('sair-casa').hidden = !local;
+  });
+}
+const entrarNaCasa = (casa) => trocarDeLugar(casa.dono, ENTRADA_CASA);
+function sairDaCasa() {
+  const casa = vila.mapa.casas.find((k) => k.dono === vila.eu.local);
+  return trocarDeLugar(0, casa ? { x: casa.x, y: casa.y + 30 } : lugarDeChegada(vila.mapa.grade));
+}
+$('sair-casa').onclick = () => { if (vila.eu.local) sairDaCasa(); };
+
+// Enfeite, não essencial: se falhar, a vila abre sem a pilha de presentes.
+async function atualizarArvore() {
+  try {
+    const embrulhos = await api.presentesDaArvore(sessao.token);
+    if (vila) porPresentes(vila.cenario, embrulhos);
+  } catch (e) { console.warn('Sem presentes na árvore:', e.message); }
+}
+
+// ===================== VILA =====================
+// "s" identifica esta aba: serve para perceber a mesma pessoa em dois lugares.
+const estaAba = Math.random().toString(36).slice(2);
+const cartao = () => ({ id: sessao.eu.id, nome: sessao.eu.nome, avatar: sessao.eu.avatar, s: estaAba });
+
+async function abrirVila() {
+  mostrar('vila');
+  $('carregando').hidden = false;
+  $('conversa').replaceChildren();
+  $('chat-erro').textContent = '';
+  $('estado').hidden = false;
+  $('lugar').textContent = 'Vila de Natal';
+  $('sair-casa').hidden = true;
+
+  const mapa = criarMapa(participantes);
+  const cenario = await criarCenario(mapa);
+  const mundo = new Mundo();
+  const eu = mundo.por(sessao.eu.id, { ...sessao.eu, ...lugarDeChegada(mapa.grade) });
+  const tela = new Tela($('tela'));
+  const rede = modoDemo ? new RedeDemo(sessao.canal) : new RedeSupabase(sessao.canal);
+
+  vila = { mapa, cenario, lugar: cenario, aoChegar: null, mundo, eu, tela, rede, movimentoPendente: false, respostaMarcada: null, vistoEm: new Map() };
+  vila.orcamento = new Orcamento(() => rede.presentes().size);
+
+  rede.aoReceber = receber;
+  rede.aoMudarPresenca = conferirPresenca;
+  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); };
+  rede.aoCair = () => { $('estado').hidden = false; };
+  rede.entrar(cartao());
+  atualizarArvore();
+  carregarInventario();
+
+  vila.relogio = setInterval(() => { mandarMovimento(); conferirPresenca(); }, 1000);
+  $('carregando').hidden = true;
+  let antes = performance.now();
+  const quadro = (agora) => {
+    if (!vila) return;
+    mundo.avancar(agora);
+    if (vila.movimentoPendente) mandarMovimento();
+    if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
+    if (!$('vila').hidden) {
+      tela.medir(agora - antes);
+      tela.desenhar(mundo, vila.lugar, eu, agora, Math.min(0.1, (agora - antes) / 1000));
+    }
+    antes = agora;
+    vila.quadro = requestAnimationFrame(quadro);
+  };
+  vila.quadro = requestAnimationFrame(quadro);
+}
+
+async function fecharVila() {
+  if (!vila) return;
+  const { rede, relogio, quadro, respostaMarcada } = vila;
+  vila = null;
+  fecharBancada();
+  $('inventario').close();
+  clearInterval(relogio); clearTimeout(respostaMarcada); cancelAnimationFrame(quadro);
+  await rede.sair();
+}
+
+// ---------- mensagens ----------
+// Rota no formato da rede: [[x, y], [x, y], ...], começando por onde estou.
+function minhaRota() {
+  vila.mundo.avancar();
+  return [vila.eu, ...vila.eu.caminho].map((p) => [Math.round(p.x), Math.round(p.y)]);
+}
+const meuEstado = () => ({ ...cartao(), p: minhaRota(), l: vila.eu.local, mao: vila.eu.mao });
+const lerMao = (m) => (m ? normalizarEmbrulho(m) : null);
+
+function mandarMovimento() {
+  if (!vila?.movimentoPendente || !vila.orcamento.gastar()) return;
+  vila.movimentoPendente = false;
+  vila.rede.enviar('andar', { id: sessao.eu.id, p: minhaRota(), l: vila.eu.local });
+}
+
+// Só aceitamos rotas com cara de rota: números de verdade, dentro do mapa.
+function lerRota(p) {
+  if (!Array.isArray(p) || !p.length || p.length > 60) return null;
+  const pontos = p.map((q) => ({ x: Number(q?.[0]), y: Number(q?.[1]) }));
+  return pontos.every((q) => q.x >= 0 && q.x <= MUNDO.largura && q.y >= 0 && q.y <= MUNDO.altura) ? pontos : null;
+}
+
+function receber(tipo, d) {
+  if (!vila || !d) return;
+  const id = Number(d.id), { mundo, rede } = vila;
+
+  if (id === sessao.eu.id) {
+    // A mesma pessoa abriu a vila em outro lugar: a mais nova fica.
+    if (tipo === 'oi' && d.s !== estaAba) outroLugar();
+    return;
+  }
+  vila.vistoEm.set(id, performance.now());
+  let p = mundo.pessoas.get(id);
+
+  if (tipo === 'oi' || tipo === 'estado' || tipo === 'andar') {
+    const rota = lerRota(d.p), local = Number(d.l) || 0;
+    if (!rota) return;
+    if (!p) {
+      const quem = d.nome ? d : rede.presentes().get(id);
+      if (!quem) return;
+      p = mundo.por(id, { nome: String(quem.nome).slice(0, 24), avatar: normalizarAvatar(quem.avatar), local, mao: lerMao(d.mao), ...rota[0] });
+      atualizarPresentes();
+      if (tipo === 'oi') registrar(null, `${p.nome} chegou na vila`);
+    }
+    if (p.local !== local) mundo.mudarLocal(p, local, rota[0]);
+    mundo.seguir(p, rota);
+    if (d.avatar) p.avatar = normalizarAvatar(d.avatar);
+    if (tipo === 'oi') responderOi();
+  } else if (tipo === 'visual' && p) {
+    p.avatar = normalizarAvatar(d.avatar);
+  } else if (tipo === 'mao' && p) {
+    if (d.arvore) { p.mao = null; atualizarArvore(); } else mundo.vasculhar(p, lerMao(d.mao));
+  } else if (tipo === 'fala' && p) {
+    const texto = String(d.t ?? '').trim().slice(0, MAX_CHAT);
+    if (texto) { mundo.falar(p, texto); registrar(p.nome, texto); }
+  }
+}
+
+// Quem chega diz "oi" e cada um responde onde está. Se vários chegam juntos,
+// a espera sorteada junta todos os pedidos em uma resposta só.
+function responderOi() {
+  if (vila.respostaMarcada) return;
+  vila.respostaMarcada = setTimeout(() => {
+    if (!vila) return;
+    vila.respostaMarcada = null;
+    vila.rede.enviar('estado', meuEstado());
+  }, 200 + Math.random() * 1000);
+}
+
+// Remove quem saiu. A tolerância de 5 s evita apagar alguém cujo "oi" chegou
+// antes de a lista de presença ficar pronta.
+function conferirPresenca() {
+  if (!vila) return;
+  const presentes = vila.rede.presentes();
+  for (const p of vila.mundo.pessoas.values()) {
+    if (p === vila.eu || presentes.has(p.id)) continue;
+    if (performance.now() - (vila.vistoEm.get(p.id) ?? 0) < 5000) continue;
+    vila.mundo.pessoas.delete(p.id);
+    registrar(null, `${p.nome} saiu`);
+  }
+  atualizarPresentes();
+}
+
+let ultimaLista = '';
+function atualizarPresentes() {
+  const nomes = [...vila.mundo.pessoas.values()].map((p) => p.nome).sort((a, b) => a.localeCompare(b));
+  const assinatura = nomes.join('\n');
+  if (assinatura === ultimaLista) return;
+  ultimaLista = assinatura;
+  $('quantos').textContent = nomes.length === 1 ? '1 pessoa' : `${nomes.length} pessoas`;
+  $('presentes').replaceChildren(...nomes.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
+}
+
+async function outroLugar() {
+  await fecharVila();
+  mostrar('aviso');
+}
+$('voltar').onclick = () => abrirVila();
+
+// ---------- andar ----------
+const FALAS_ARMANDO = [
+  'Bem-vindo à Vila de Natal! Pode andar à vontade.',
+  'Este troféu? É de ouro. O armário, no caso.',
+  'Dia 25 eu abro as portas no telão. Capricha na roupa!',
+  'Prenderam meu cachecol na porta de novo...',
+];
+let falaDaVez = 0;
+
+$('tela').addEventListener('pointerdown', (ev) => {
+  if (!vila?.tela.camera || !ev.isPrimary || ev.button) return;
+  const { tela } = vila;
+  if (tela.foco) return; // a câmera está indo para a bancada
+  $('mensagem').blur(); // no celular, tocar no mapa fecha o teclado
+  const caixa = tela.canvas.getBoundingClientRect();
+  irPara(tela.paraMundo(ev.clientX - caixa.left, ev.clientY - caixa.top));
+});
+
+// Descobre em que a pessoa clicou, caminha até lá e, ao chegar, faz a ação.
+function irPara(destino) {
+  const { tela, eu, mundo, lugar } = vila;
+  let aoChegar = null;
+  const perto = (o, meiaLargura, acima, abaixo = 0) => Math.abs(destino.x - o.x) < meiaLargura && destino.y > o.y - acima && destino.y < o.y + abaixo;
+
+  if (eu.local) {
+    if (perto(BANCADA, 118, 150, 6)) { destino = { x: BANCADA.x, y: BANCADA.y + 26 }; aoChegar = irParaBancada; }
+    else if (perto(TAPETE_SAIDA, 76, 32, 60)) { destino = { ...TAPETE_SAIDA }; aoChegar = sairDaCasa; }
+  } else {
+    // Clicar em qualquer parte de uma casa leva até a porta e entra. (A da frente ganha.)
+    const casa = vila.mapa.casas.filter((k) => perto(k, 86, 146)).sort((a, b) => b.y - a.y)[0];
+    if (casa) { destino = { x: casa.x, y: casa.y + 24 }; aoChegar = () => entrarNaCasa(casa); }
+    else if (perto(ARMANDO, 50, 130)) {
+      mundo.falar(lugar.falante, FALAS_ARMANDO[falaDaVez++ % FALAS_ARMANDO.length]);
+      destino = { x: ARMANDO.x - 60, y: ARMANDO.y + 30 };
+    } else if (eu.mao && perto(ARVORE, 115, 250, 55)) { destino = { x: ARVORE.x, y: ARVORE.y + 72 }; aoChegar = deixarNaArvore; }
+  }
+
+  mundo.avancar();
+  eu.caminho = acharCaminho(lugar.grade, eu, destino);
+  const fim = eu.caminho.at(-1);
+  if (fim) tela.marca = { ...fim, t: performance.now() };
+  vila.aoChegar = aoChegar;
+  vila.movimentoPendente = true; // sai já no próximo quadro, se houver ficha
+}
+
+// ---------- conversar ----------
+const avisar = (texto) => { $('chat-erro').textContent = texto; };
+let ultimaFala = 0;
+$('form-chat').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const texto = $('mensagem').value.trim().slice(0, MAX_CHAT);
+  if (!texto || !vila) return;
+  if (!$('estado').hidden) { $('chat-erro').textContent = 'Sem conexão. Espere voltar para mandar.'; return; }
+  if (Date.now() - ultimaFala < 700 || !vila.orcamento.gastar(-4)) { $('chat-erro').textContent = 'Calma! Espere um pouquinho para mandar outra.'; return; }
+  ultimaFala = Date.now();
+  $('chat-erro').textContent = '';
+  $('mensagem').value = '';
+  vila.mundo.falar(vila.eu, texto);
+  registrar(vila.eu.nome, texto);
+  vila.rede.enviar('fala', { id: sessao.eu.id, t: texto });
+});
+
+// textContent (e nunca innerHTML): o que alguém digita jamais vira código.
+function registrar(nome, texto) {
+  const li = document.createElement('li');
+  if (nome) { const b = document.createElement('b'); b.textContent = `${nome}: `; li.append(b); } else li.className = 'sistema';
+  li.append(texto);
+  const lista = $('conversa');
+  lista.append(li);
+  while (lista.children.length > 60) lista.firstChild.remove();
+  lista.scrollTop = lista.scrollHeight;
+}
+
+// Enter foca o chat, como nos jogos antigos.
+addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && vila && !$('vila').hidden && document.activeElement === document.body) { ev.preventDefault(); $('mensagem').focus(); }
+  if (ev.key === 'Escape' && document.activeElement === $('mensagem')) $('mensagem').blur();
+});
+
+$('conversa-botao').onclick = () => {
+  const aberta = $('vila').classList.toggle('conversa-aberta');
+  $('conversa-botao').setAttribute('aria-expanded', aberta);
+  $('conversa').scrollTop = $('conversa').scrollHeight;
+};
+$('abrir-armario').onclick = () => { $('menu').open = false; abrirArmario(); };
+$('sair').onclick = async () => {
+  const { token } = sessao;
+  $('menu').open = false;
+  guarda.removeItem(CHAVE);
+  await fecharVila();
+  sessao = null; presente = null;
+  api.sair(token).catch(console.error);
+  iniciar();
+};
+
+// ---------- tamanho da tela ----------
+// visualViewport é a parte realmente visível: encolhe quando o teclado do
+// celular abre, e assim o campo de texto nunca fica escondido atrás dele.
+function ajustarTela() {
+  document.documentElement.style.setProperty('--altura', `${visualViewport?.height ?? innerHeight}px`);
+  scrollTo(0, 0);
+}
+visualViewport?.addEventListener('resize', ajustarTela);
+ajustarTela();
+new ResizeObserver(() => { if (vila && !$('vila').hidden) vila.tela.ajustar(); }).observe($('tela'));
+
+pintar($('entrada-avatar'), 150, 190, 1.5, AVATAR_PADRAO);
+iniciar();

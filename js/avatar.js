@@ -1,0 +1,248 @@
+// AVATAR — o armarinho de cada pessoa.
+//
+// Um avatar é só um objeto pequeno: { madeira, gorro, acessorio }. É isso que
+// viaja pela rede e fica no banco; o desenho é refeito em cada navegador.
+//
+// Sistema de coordenadas do desenho: (0, 0) é o chão entre os pés, e o corpo
+// cresce para cima (y negativo). Assim "desenhar em x, y" = "pisar em x, y".
+
+import { desenharPresente } from './presente.js';
+
+export const OPCOES = {
+  madeira: {
+    carvalho: { nome: 'Carvalho', claro: '#b37748', medio: '#9a6238', escuro: '#6e4426' },
+    nogueira: { nome: 'Nogueira', claro: '#7d5136', medio: '#643e28', escuro: '#432818' },
+    pinho:    { nome: 'Pinho',    claro: '#e3bd84', medio: '#cfa468', escuro: '#9c7540' },
+    cerejeira:{ nome: 'Cerejeira',claro: '#b85c44', medio: '#9c4633', escuro: '#6b2c20' },
+    branco:   { nome: 'Pintado de branco', claro: '#fbf5e8', medio: '#e7dcc6', escuro: '#b8a98c' },
+    verde:    { nome: 'Pintado de verde',  claro: '#5c9c78', medio: '#417f5d', escuro: '#285640' },
+    azul:     { nome: 'Pintado de azul',   claro: '#6c9dbd', medio: '#4d7fa1', escuro: '#31566f' },
+    rosa:     { nome: 'Pintado de rosa',   claro: '#eba9a6', medio: '#d98b89', escuro: '#a65f60' },
+  },
+  gorro: {
+    vermelho: { nome: 'Gorro vermelho' },
+    verde:    { nome: 'Gorro verde' },
+    azul:     { nome: 'Gorro azul' },
+    rena:     { nome: 'Chifres de rena' },
+    cartola:  { nome: 'Cartola' },
+    estrela:  { nome: 'Estrela' },
+    nenhum:   { nome: 'Sem gorro' },
+  },
+  acessorio: {
+    cachecol: { nome: 'Cachecol na porta' },
+    gravata:  { nome: 'Gravata-borboleta' },
+    oculos:   { nome: 'Óculos' },
+    guirlanda:{ nome: 'Guirlanda' },
+    luzinhas: { nome: 'Pisca-pisca' },
+    nenhum:   { nome: 'Nada' },
+  },
+};
+
+export const AVATAR_PADRAO = { madeira: 'carvalho', gorro: 'vermelho', acessorio: 'cachecol' };
+
+// Dados de fora (rede, banco) nunca são confiáveis: só passam valores que
+// existem em OPCOES; o resto vira o padrão.
+export function normalizarAvatar(a) {
+  const limpo = {};
+  for (const parte of Object.keys(OPCOES)) {
+    limpo[parte] = Object.hasOwn(OPCOES[parte], a?.[parte]) ? a[parte] : AVATAR_PADRAO[parte];
+  }
+  return limpo;
+}
+
+export function avatarAleatorio() {
+  const sorteio = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+  return { madeira: sorteio(OPCOES.madeira), gorro: sorteio(OPCOES.gorro), acessorio: sorteio(OPCOES.acessorio) };
+}
+
+// ---------- utilitários de desenho ----------
+function caixa(c, x, y, w, h, r, cor) {
+  c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = cor; c.fill();
+}
+function bola(c, x, y, r, cor, ry = r) {
+  c.beginPath(); c.ellipse(x, y, r, ry, 0, 0, Math.PI * 2); c.fillStyle = cor; c.fill();
+}
+function linha(c, pontos, cor, largura) {
+  c.beginPath(); pontos.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.strokeStyle = cor; c.lineWidth = largura; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke();
+}
+
+// ---------- partes ----------
+function desenharTronco(c, av) {
+  const m = OPCOES.madeira[av.madeira];
+  // lateral (dá a profundidade), corpo e tampo
+  c.beginPath(); c.moveTo(24, -76); c.lineTo(30, -79); c.lineTo(30, -16); c.lineTo(24, -12); c.fillStyle = m.escuro; c.fill();
+  caixa(c, -25, -78, 50, 66, 5, m.medio);
+  caixa(c, -28, -82, 57, 7, 2, m.escuro);
+
+  // rosto
+  caixa(c, -21, -73, 42, 24, 4, m.claro);
+  linha(c, [[-13, -69.5], [-6, -70]], '#4a2c18', 1.6);
+  linha(c, [[6, -70], [13, -69.5]], '#4a2c18', 1.6);
+  for (const x of [-9, 10]) {
+    bola(c, x, -62, 4.4, '#fff', 5);
+    bola(c, x + 1.2, -61.2, 2.3, '#2a1d14');
+    bola(c, x + 2, -62.2, 0.9, '#fff');
+  }
+  c.globalAlpha = 0.6; bola(c, -16, -55.5, 3, '#ec8f7a', 1.8); bola(c, 17, -55.5, 3, '#ec8f7a', 1.8); c.globalAlpha = 1;
+  c.beginPath(); c.moveTo(-5, -56); c.quadraticCurveTo(0.5, -49, 6, -56); c.closePath(); c.fillStyle = '#5a1e1e'; c.fill();
+
+  // portas e gaveta
+  for (const x of [-21, 1]) {
+    caixa(c, x, -46, 20, 25, 2, m.claro);
+    c.strokeStyle = m.medio; c.lineWidth = 1.6;
+    c.strokeRect(x + 3.5, -43, 13, 8); c.strokeRect(x + 3.5, -32, 13, 8);
+  }
+  bola(c, -3.5, -33.5, 1.4, '#e8c46a'); bola(c, 3.5, -33.5, 1.4, '#e8c46a');
+  caixa(c, -21, -19.5, 42, 5, 1.5, m.claro);
+  caixa(c, -4, -18, 8, 2, 1, '#e8c46a');
+}
+
+const ACESSORIOS = {
+  nenhum() {},
+  cachecol(c) {
+    c.beginPath(); c.moveTo(-1, -46); c.lineTo(2, -46); c.lineTo(5, -25); c.lineTo(-4, -25); c.fillStyle = '#c8323a'; c.fill();
+    linha(c, [[-1.6, -39], [2.6, -39]], '#f6ecd8', 1.6); linha(c, [[-2.4, -32], [3.4, -32]], '#f6ecd8', 1.6);
+    for (const x of [-3, 0.5, 4]) linha(c, [[x, -25], [x, -22.5]], '#c8323a', 1);
+  },
+  gravata(c) {
+    c.beginPath(); c.moveTo(0, -47); c.lineTo(-9, -52); c.lineTo(-9, -42); c.lineTo(9, -52); c.lineTo(9, -42); c.closePath();
+    c.fillStyle = '#c8323a'; c.fill(); bola(c, 0, -47, 2.4, '#e8b23a');
+  },
+  oculos(c) {
+    c.strokeStyle = '#2a1d14'; c.lineWidth = 1.7;
+    for (const x of [-9, 10]) { c.beginPath(); c.arc(x, -62, 6.6, 0, Math.PI * 2); c.stroke(); }
+    linha(c, [[-2.4, -62.5], [3.4, -62.5]], '#2a1d14', 1.7);
+  },
+  guirlanda(c) {
+    c.beginPath(); c.arc(0, -34, 7, 0, Math.PI * 2); c.strokeStyle = '#2f7a4b'; c.lineWidth = 4.5; c.stroke();
+    for (const [x, y] of [[-6, -37], [5, -39], [6, -31], [-4, -28]]) bola(c, x, y, 1.4, '#ff5a5a');
+    linha(c, [[0, -27], [-3, -22]], '#c8323a', 2); linha(c, [[0, -27], [3, -22]], '#c8323a', 2);
+  },
+  luzinhas(c) {
+    c.beginPath(); c.moveTo(-25, -46); c.quadraticCurveTo(0, -36, 25, -47); c.moveTo(-25, -28); c.quadraticCurveTo(0, -17, 25, -29);
+    c.strokeStyle = '#26392f'; c.lineWidth = 1.2; c.stroke();
+    const cores = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'];
+    [[-19, -44], [-9, -41], [2, -41], [12, -43], [21, -45.5], [-18, -25], [-8, -23], [3, -22.5], [13, -25], [21, -27.5]]
+      .forEach(([x, y], i) => bola(c, x, y + 1, 2.2, cores[i % 4]));
+  },
+};
+
+function gorroNatalino(c, cor, sombra) {
+  c.beginPath(); c.moveTo(24, -83); c.quadraticCurveTo(20, -105, 0, -109); c.quadraticCurveTo(-17, -111, -25, -104);
+  c.quadraticCurveTo(-31, -99, -33, -101); c.lineTo(-29, -94); c.quadraticCurveTo(-24, -97, -23, -83); c.closePath();
+  c.fillStyle = cor; c.fill();
+  c.beginPath(); c.moveTo(0, -109); c.quadraticCurveTo(9, -104, 12, -84); c.strokeStyle = sombra; c.lineWidth = 1.2; c.stroke();
+  bola(c, -33, -102, 5, '#fff');
+  caixa(c, -27, -87, 54, 8, 4, '#fff');
+}
+const GORROS = {
+  nenhum() {},
+  vermelho: (c) => gorroNatalino(c, '#c8323a', '#a82630'),
+  verde: (c) => gorroNatalino(c, '#2f7a4b', '#215a37'),
+  azul: (c) => gorroNatalino(c, '#3a6fa8', '#28507c'),
+  rena(c) {
+    for (const s of [-1, 1]) {
+      linha(c, [[s * 11, -82], [s * 15, -94], [s * 13, -105]], '#6b4527', 3.4);
+      linha(c, [[s * 15, -94], [s * 23, -101]], '#6b4527', 3);
+    }
+    bola(c, 0.5, -57, 2.8, '#e0313b');
+  },
+  cartola(c) {
+    caixa(c, -15, -105, 30, 23, 2, '#26302c'); caixa(c, -23, -85, 46, 4.5, 2, '#26302c'); caixa(c, -15, -91, 30, 5, 0, '#c8323a');
+  },
+  estrela(c) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 6 : 14, a = -Math.PI / 2 + (i * Math.PI) / 5;
+      c.lineTo(Math.cos(a) * r, -95 + Math.sin(a) * r);
+    }
+    c.closePath(); c.fillStyle = '#f2cc5c'; c.fill(); c.strokeStyle = '#c9932a'; c.lineWidth = 1.4; c.stroke();
+  },
+};
+
+// O vão escuro com prateleira, e as duas portas girando para fora.
+function desenharPortasAbertas(c, m, porta) {
+  caixa(c, -21, -46, 42, 25, 1, '#2a1a10');
+  caixa(c, -21, -34, 42, 2, 0, m.escuro);
+  const abre = 20 * Math.cos(porta * 2.1); // passa de zero: a porta vira para o lado de fora
+  for (const s of [-1, 1]) {
+    const dobra = s * 21, ponta = dobra - s * abre, desce = Math.sin(porta * 2.1) * 3;
+    c.beginPath(); c.moveTo(dobra, -46); c.lineTo(ponta, -46 + desce); c.lineTo(ponta, -21 + desce); c.lineTo(dobra, -21); c.closePath();
+    c.fillStyle = abre > 0 ? m.claro : m.medio; c.fill(); c.strokeStyle = m.escuro; c.lineWidth = 1; c.stroke();
+  }
+}
+
+// ---------- cache ----------
+// Tronco + gorro + acessório são dezenas de formas que não mudam de um quadro
+// para o outro. Desenhamos uma vez numa imagem escondida e depois só a
+// carimbamos. É o que mais ajuda celulares e PCs fracos.
+const cache = new Map();
+const LARG = 90, ALT = 124, PE_X = 45, PE_Y = 118;
+
+function corpoPronto(av, escala) {
+  const e = Math.ceil(escala * 2) / 2; // arredonda para reaproveitar
+  const chave = `${av.madeira}|${av.gorro}|${av.acessorio}|${e}`;
+  let img = cache.get(chave);
+  if (!img) {
+    img = document.createElement('canvas');
+    img.width = LARG * e; img.height = ALT * e;
+    const c = img.getContext('2d');
+    c.scale(e, e); c.translate(PE_X, PE_Y);
+    desenharTronco(c, av);
+    ACESSORIOS[av.acessorio](c);
+    GORROS[av.gorro](c);
+    if (cache.size > 200) cache.clear();
+    cache.set(chave, img);
+  }
+  return img;
+}
+
+// Desenha o avatar pisando em (x, y).
+//   fase: avança enquanto anda e balança pernas e braços; 0 = parado
+//   dir:  1 olhando para a direita, -1 para a esquerda
+//   porta: 0 fechada, 1 escancarada; remexer: número que cresce = mãos lá dentro
+//   mao:  embrulho que está segurando
+export function desenharAvatar(c, av, x, y, { fase = 0, dir = 1, escala = 1, porta = 0, remexer = 0, mao = null } = {}) {
+  const passo = Math.sin(fase), pulo = Math.abs(passo) * 2.5;
+  c.save();
+  c.translate(x, y);
+  c.fillStyle = 'rgba(18,56,41,.22)';
+  c.beginPath(); c.ellipse(2, 0, 28, 7, 0, 0, Math.PI * 2); c.fill();
+  c.scale(dir, 1);
+
+  for (const [px, s] of [[-10, passo], [10, -passo]]) {
+    const ergue = Math.max(0, s) * 5;
+    linha(c, [[px, -14 - pulo], [px + s * 3, -6 - ergue]], '#5a3820', 5);
+    caixa(c, px - 6 + s * 4, -8 - ergue, 13, 7, 3, '#c8323a');
+    caixa(c, px - 7 + s * 4, -2.5 - ergue, 15, 2.5, 1.2, '#f6ecd8');
+  }
+
+  c.translate(0, -pulo);
+  c.rotate(passo * 0.03);
+  const braco = (ox, s) => {
+    const mx = ox + Math.sign(ox) * 9 + s * 3, my = -25 + Math.abs(s) * -3;
+    linha(c, [[ox, -45], [ox + Math.sign(ox) * 7, -36], [mx, my]], '#5a3820', 4.5);
+    bola(c, mx, my + 2, 5, '#2f7a4b');
+    caixa(c, mx - 4.5, my - 4, 9, 3, 1.5, '#f6ecd8');
+  };
+  if (!remexer && !mao) braco(27, passo);
+  c.drawImage(corpoPronto(av, escala), -PE_X, -PE_Y, LARG, ALT);
+  if (porta > 0) desenharPortasAbertas(c, OPCOES.madeira[av.madeira], porta);
+  if (remexer) {
+    // as duas mãos somem e aparecem na abertura, cada uma no seu ritmo
+    for (const s of [-1, 1]) {
+      const hx = s * (5 + Math.sin(remexer + s) * 5), hy = -33 + Math.cos(remexer * 1.3 + s * 2) * 7;
+      linha(c, [[s * 25, -45], [s * 27, -32], [hx, hy]], '#5a3820', 4.5);
+      bola(c, hx, hy, 5, '#2f7a4b');
+    }
+  } else {
+    if (mao) {
+      linha(c, [[26, -45], [33, -37], [35, -30]], '#5a3820', 4.5);
+      c.save(); c.translate(36, -31); c.scale(0.36, 0.36); desenharPresente(c, mao, 0, 0); c.restore();
+      bola(c, 35, -28.5, 5, '#2f7a4b');
+    }
+    braco(-24, -passo);
+  }
+  c.restore();
+}

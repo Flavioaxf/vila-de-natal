@@ -1,0 +1,69 @@
+// API — perguntas ao banco: quem existe, entrar, salvar o avatar.
+// Há duas versões com as mesmas funções: a de verdade (Supabase) e a de
+// demonstração. O resto do jogo não sabe qual das duas está usando.
+
+import { SUPABASE, DEMO } from './config.js';
+
+export const modoDemo = !SUPABASE.url || !SUPABASE.chave;
+export let supabase = null;
+
+async function conectar() {
+  if (supabase) return supabase;
+  // Versão fixa de propósito: uma atualização da biblioteca não pode quebrar a festa.
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm');
+  supabase = createClient(SUPABASE.url, SUPABASE.chave, {
+    auth: { persistSession: false, autoRefreshToken: false }, // não usamos o login do Supabase
+    // O navegador "adormece" abas escondidas (todo mundo vai alternar com o
+    // Discord). Com worker, o sinal de vida da conexão continua batendo.
+    realtime: { worker: true },
+  });
+  return supabase;
+}
+
+async function rpc(funcao, parametros) {
+  const { data, error } = await (await conectar()).rpc(funcao, parametros);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const real = {
+  listar: () => rpc('listar_participantes'),
+  entrar: (id, codigo) => rpc('entrar', { p_id: id, p_codigo: codigo }),
+  retomar: (token) => rpc('retomar', { p_token: token }),
+  sair: (token) => rpc('sair', { p_token: token }),
+  salvarAvatar: (token, avatar) => rpc('salvar_avatar', { p_token: token, p_avatar: avatar }),
+  meuPresente: (token) => rpc('meu_presente', { p_token: token }),
+  meuInventario: (token) => rpc('meu_inventario', { p_token: token }),
+  salvarPresente: (token, { embrulho, mensagem, imagem, para }) =>
+    rpc('salvar_presente', { p_token: token, p_embrulho: embrulho, p_mensagem: mensagem, p_imagem: imagem, p_para: para }),
+  porNaArvore: (token, sim) => rpc('por_na_arvore', { p_token: token, p_sim: sim }),
+  presentesDaArvore: (token) => rpc('presentes_da_arvore', { p_token: token }),
+};
+
+const demoLista = DEMO.map((nome, i) => ({ id: i + 1, nome, lote: i }));
+const demoSessao = (id) => {
+  const p = demoLista.find((x) => x.id === Number(id));
+  if (!p) return { ok: false, erro: 'sessao' };
+  const avatar = JSON.parse(localStorage.getItem(`vila-demo-avatar-${p.id}`) || 'null');
+  return { ok: true, token: String(p.id), canal: 'vila-demo', eu: { ...p, organizador: p.id <= 2, avatar } };
+};
+const demoPresente = (token) => JSON.parse(localStorage.getItem(`vila-demo-presente-${token}`) || 'null');
+const guardarDemo = (token, p) => localStorage.setItem(`vila-demo-presente-${token}`, JSON.stringify(p));
+const demo = {
+  listar: async () => demoLista,
+  entrar: async (id, codigo) => (codigo === '0000' ? demoSessao(id) : { ok: false, erro: 'codigo' }),
+  retomar: async (token) => demoSessao(token),
+  sair: async () => {},
+  salvarAvatar: async (token, avatar) => { localStorage.setItem(`vila-demo-avatar-${token}`, JSON.stringify(avatar)); return true; },
+  // na demonstração, cada um "tirou" o próximo da lista
+  meuPresente: async (token) => {
+    const { id, nome } = demoLista[Number(token) % demoLista.length];
+    return { ok: true, mudou: false, houve_sorteio: true, para: { id, nome }, ...demoPresente(token) };
+  },
+  meuInventario: async (token) => demoPresente(token),
+  salvarPresente: async (token, { embrulho, mensagem, imagem }) => { guardarDemo(token, { embrulho, mensagem, imagem, na_arvore: false }); return { ok: true }; },
+  porNaArvore: async (token, sim) => { const p = demoPresente(token); if (p) guardarDemo(token, { ...p, na_arvore: sim }); return !!p; },
+  presentesDaArvore: async () => demoLista.map((p) => demoPresente(p.id)).filter((p) => p?.na_arvore).map((p) => p.embrulho),
+};
+
+export const api = modoDemo ? demo : real;
