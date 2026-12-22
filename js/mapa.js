@@ -6,6 +6,15 @@ export const PRACA = { x: 1400, y: 1000, rx: 420, ry: 280 };
 export const TELAO = { x: 1400, y: 800, largura: 420 };
 export const ARVORE = { x: 1400, y: 1070 };
 export const ARMANDO = { x: 1655, y: 905 };
+// Atrações: ficam em pontos que nunca viram terreno de casa.
+export const RENA = { x: 1040, y: 700 };
+export const SINO = { x: 1760, y: 700 };
+export const FOGUEIRA = { x: 1130, y: 1440 };
+export const LAGO = { x: 1690, y: 1425, rx: 170, ry: 78 };
+export const FOGOS = { x: 1265, y: 1700 };
+export const NEVE = { x: 1130, y: 1010 };
+export const ARCO = { x: 1400, y: 1350, meia: 62 };
+export const noGelo = (x, y) => ((x - LAGO.x) / LAGO.rx) ** 2 + ((y - LAGO.y) / LAGO.ry) ** 2 < 1;
 
 // ---------- terrenos ----------
 // Fileiras de casas: "y" é a linha do chão da casa, "xs" os centros.
@@ -45,14 +54,8 @@ export function criarMapa(participantes) {
     .map((p) => ({ dono: p.id, nome: p.nome, lote: p.lote, ...TERRENOS[p.lote] }));
   const ocupados = new Set(casas.map((c) => c.lote));
 
-  // Ruas só até a última casa ocupada de cada fileira.
-  const ruas = [];
   const comCasa = FILEIRAS.map((f) => ({ y: f.y + 55, xs: casas.filter((c) => c.y === f.y).map((c) => c.x) })).filter((f) => f.xs.length);
-  for (const f of comCasa) ruas.push([Math.min(...f.xs, PRACA.x), f.y, Math.max(...f.xs, PRACA.x), f.y]);
-  if (comCasa.length) {
-    const ys = comCasa.map((f) => f.y);
-    ruas.push([PRACA.x, Math.min(...ys, PRACA.y), PRACA.x, Math.max(...ys, PRACA.y)]);
-  }
+  const caminhos = tracarCaminhos(casas, comCasa);
 
   // Pinheiros: nas bordas do mundo e nos terrenos ainda vazios.
   const r = sorteador(2512);
@@ -68,11 +71,22 @@ export function criarMapa(participantes) {
   }
   TERRENOS.forEach((t, lote) => {
     if (ocupados.has(lote)) return;
-    for (let i = 0; i < 4; i++) plantar(t.x - 90 + i * 60 + r() * 30, t.y - r() * 90, 0.8 + r() * 0.6);
+    for (let i = 0; i < 4; i++) {
+      const x = t.x - 90 + i * 60 + r() * 30, y = t.y - r() * 90, tamanho = 0.8 + r() * 0.6;
+      if (!noCaminho(caminhos, x, y, 26)) plantar(x, y, tamanho);
+    }
   });
 
   const postes = [[1060, 880], [1740, 880], [1040, 1130], [1760, 1130], [1230, 1262], [1570, 1262]].map(([x, y]) => ({ x, y }));
-  const bonecosDeNeve = [{ x: 1130, y: 1010 }];
+  // e um poste entre cada par de casas vizinhas
+  for (const f of comCasa) {
+    const xs = [...f.xs].sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) {
+      const x = (xs[i - 1] + xs[i]) / 2, y = f.y + 58;
+      if (Math.hypot((x - PRACA.x) / (PRACA.rx + 60), (y - PRACA.y) / (PRACA.ry + 50)) > 1 && Math.abs(x - PRACA.x) > 70) postes.push({ x, y });
+    }
+  }
+  const enfeites = espalharEnfeites({ casas, caminhos, postes, pinheiros });
 
   // Obstáculos: só a "pegada" no chão de cada coisa, não a altura toda.
   // Por isso dá para passar por trás de uma casa.
@@ -80,13 +94,88 @@ export function criarMapa(participantes) {
     ...casas.map((c) => chao(c.x, c.y, 76, 70)),
     ...pinheiros.map((p) => chao(p.x, p.y, 14, 12)),
     ...postes.map((p) => chao(p.x, p.y, 6, 6)),
-    ...bonecosDeNeve.map((p) => chao(p.x, p.y, 24, 16)),
+    ...enfeites.filter((e) => e.tipo !== 'monte').map((e) => chao(e.x, e.y, 10, 8)),
+    chao(NEVE.x, NEVE.y, 24, 16),
+    chao(RENA.x - 4, RENA.y, 100, 26), chao(SINO.x, SINO.y, 50, 14), chao(FOGOS.x, FOGOS.y, 36, 20),
+    chao(FOGUEIRA.x, FOGUEIRA.y + 10, 38, 26), chao(FOGUEIRA.x - 81, FOGUEIRA.y + 4, 20, 12), chao(FOGUEIRA.x + 81, FOGUEIRA.y + 4, 20, 12),
+    chao(ARCO.x - ARCO.meia, ARCO.y, 7, 8), chao(ARCO.x + ARCO.meia, ARCO.y, 7, 8),
     chao(TELAO.x, TELAO.y, TELAO.largura / 2 + 8, 26),
     chao(ARVORE.x, ARVORE.y + 48, 118, 88), // a árvore e a pilha de presentes na frente dela
     chao(ARMANDO.x, ARMANDO.y, 34, 18),
   ];
 
-  return { casas, ruas, pinheiros, postes, bonecosDeNeve, grade: criarGrade(obstaculos, MUNDO, 170) };
+  return { casas, caminhos, pinheiros, postes, enfeites, grade: criarGrade(obstaculos, MUNDO, 170) };
+}
+
+// ---------- caminhos ----------
+// Cada caminho é uma fila de pontos { x, y, r }, onde r é a meia largura ali.
+// O cenario.js pinta uma mancha em cada ponto; juntas, viram uma trilha de
+// bordas irregulares, como a que se forma de tanto passar gente.
+function trilha(pontos, r, { abre = 0, semente = 0 } = {}) {
+  const lista = [];
+  for (let i = 1; i < pontos.length; i++) {
+    const p0 = pontos[i - 2] ?? pontos[i - 1], p1 = pontos[i - 1], p2 = pontos[i], p3 = pontos[i + 1] ?? p2;
+    const n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 9));
+    for (let j = i === 1 ? 0 : 1; j <= n; j++) { // curva suave que passa por todos os pontos (Catmull-Rom)
+      const t = j / n, f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
+      lista.push({ x: f(p0[0], p1[0], p2[0], p3[0]), y: f(p0[1], p1[1], p2[1], p3[1]) });
+    }
+  }
+  const fim = lista.length - 1;
+  return lista.map((p, i) => ({ ...p, r: r * (1 + 0.1 * Math.sin(i * 0.31 + semente) + 0.07 * Math.sin(i * 0.83 + semente * 2)) + abre * Math.exp(-(fim - i) / 7) }));
+}
+
+function tracarCaminhos(casas, fileiras) {
+  const { x: cx, y: cy } = PRACA, lista = [], onda = (x, y) => Math.sin(x / 118 + y) * 9;
+  for (const { y, xs } of fileiras) for (const lado of [-1, 1]) {
+    const doLado = xs.filter((x) => (x - cx) * lado > 0).sort((a, b) => (b - a) * lado); // da mais longe para a mais perto
+    if (!doLado.length) continue;
+    const pontos = [[doLado[0] + lado * 26, y - 8]];
+    for (const x of doLado) pontos.push([x, y + onda(x, y)], [x - lado * 137, y + onda(x - 137, y)]);
+    const naPraca = Math.abs(y - cy) < PRACA.ry - 40, sentido = y < cy ? 1 : -1;
+    // fileira ao lado da praça: entra nela em curva. As outras: descem (ou sobem) até a rua do meio.
+    const borda = cx + lado * PRACA.rx * Math.sqrt(Math.max(0, 1 - ((y - cy) / PRACA.ry) ** 2));
+    const limite = naPraca ? borda + lado * 40 : cx + lado * 215;
+    while (pontos.length > 1 && (pontos.at(-1)[0] - limite) * lado < 0) pontos.pop();
+    if (naPraca) pontos.push([borda + lado * 18, y + sentido * 8], [borda - lado * 60, y + sentido * 26]);
+    else pontos.push([cx + lado * 185, y + sentido * 4], [cx + lado * 70, y + sentido * 42], [cx + lado * 6, y + sentido * 128]);
+    lista.push(trilha(pontos, 27, { abre: 16, semente: y + lado }));
+  }
+  // a rua do meio serpenteia um pouco; para o sul vai sempre, por causa das atrações
+  const ys = fileiras.map((f) => f.y), norte = Math.min(...ys, cy), sul = Math.max(...ys, 1690);
+  if (norte < cy - PRACA.ry) lista.push(trilha([[cx, norte - 20], [cx + 10, norte + 90], [cx - 8, 660], [cx, 760]], 28, { abre: 14, semente: 3 }));
+  lista.push(trilha([[cx - 10, sul + 10], [cx + 16, sul - 110], [cx - 14, 1500], [cx + 12, 1390], [cx, 1300], [cx, 1240]], 29, { abre: 20, semente: 5 }));
+  // entrada de cada casa: um caminhinho torto da porta até a rua
+  for (const c of casas) { const lado = c.lote % 2 ? 1 : -1; lista.push(trilha([[c.x, c.y + 2], [c.x + lado * 5, c.y + 26], [c.x + lado * 12, c.y + 58]], 15, { abre: 9, semente: c.lote })); }
+  // trilhas até as atrações, terminando numa clareira de neve pisada
+  const ate = (pontos, r = 15) => lista.push(trilha(pontos.reverse(), r, { abre: 10, semente: pontos[0][0] }));
+  ate([[1130, 850], [1088, 800], [1082, 765], [1030, 728]]); ate([[1670, 850], [1706, 800], [1696, 755], [1690, 722]]);
+  ate([[1398, 1500], [1330, 1512], [1262, 1488], [1200, 1484]], 17); ate([[1398, 1478], [1450, 1482], [1490, 1452], [1522, 1440]], 17);
+  ate([[1404, 1650], [1362, 1690], [1318, 1738], [1268, 1736]]);
+  return lista;
+}
+export const CLAREIRAS = [{ x: FOGUEIRA.x, y: FOGUEIRA.y + 16, rx: 138, ry: 66 }, { x: RENA.x, y: RENA.y + 8, rx: 128, ry: 38 }, { x: SINO.x - 14, y: SINO.y + 6, rx: 86, ry: 32 }, { x: FOGOS.x, y: FOGOS.y + 16, rx: 66, ry: 34 }];
+
+// O ponto (x, y) fica a menos de "folga" da beira de algum caminho?
+export function noCaminho(caminhos, x, y, folga = 0) {
+  return caminhos.some((k) => k.some((p) => Math.abs(p.x - x) < 90 && Math.hypot(p.x - x, p.y - y) < p.r + folga));
+}
+
+// Preenche os vazios com enfeites pequenos. Sorteia pontos e joga fora os que
+// cairiam em cima de rua, casa, atração ou outro enfeite.
+function espalharEnfeites({ casas, caminhos, postes, pinheiros }) {
+  const r = sorteador(1225), lista = [], TIPOS = ['arbusto', 'arbusto', 'bengala', 'pedra', 'monte', 'toco', 'neve'];
+  const atracoes = [RENA, SINO, FOGUEIRA, FOGOS, LAGO];
+  for (let i = 0; i < 1500 && lista.length < 90; i++) {
+    const x = 90 + r() * (MUNDO.largura - 180), y = 250 + r() * (MUNDO.altura - 320), tipo = TIPOS[Math.floor(r() * TIPOS.length)], k = r();
+    const livre = Math.hypot((x - PRACA.x) / (PRACA.rx + 50), (y - PRACA.y) / (PRACA.ry + 45)) > 1
+      && !noCaminho(caminhos, x, y, 30)
+      && !casas.some((c) => Math.abs(x - c.x) < 125 && y > c.y - 175 && y < c.y + 70)
+      && !atracoes.some((a) => Math.abs(x - a.x) < 200 && Math.abs(y - a.y) < 105)
+      && ![...postes, ...pinheiros, ...lista].some((p) => Math.hypot(x - p.x, (y - p.y) * 1.4) < 72);
+    if (livre) lista.push({ x: Math.round(x), y: Math.round(y), tipo, tamanho: 0.85 + k * 0.4 });
+  }
+  return lista;
 }
 
 // Onde a pessoa aparece ao chegar: na praça, em frente à árvore.

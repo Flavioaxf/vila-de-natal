@@ -2,8 +2,12 @@
 
 import { desenharAvatar } from './avatar.js';
 import { criarNevasca } from './cenario.js';
+import { noGelo } from './mapa.js';
+import { rotaDoTreno } from './atracoes.js';
 
 export const VELOCIDADE = 200; // pixels do mundo por segundo
+const PEGADA = 3500; // quanto tempo uma marca dura na neve
+const RISCO = 16000; // e um risco de patins no gelo
 const FONTE = '"DM Sans", system-ui, sans-serif';
 
 // ---------- movimento ----------
@@ -12,12 +16,18 @@ const FONTE = '"DM Sans", system-ui, sans-serif';
 // "saí daqui e vou por estes pontos".
 export class Mundo {
   pessoas = new Map();
+  pegadas = []; // marcas na neve, que somem sozinhas
+  riscos = []; // riscos de patins no gelo: { x0, y0, x1, y1, t }
   #relogio = performance.now();
 
   // local: 0 = na vila; outro número = dentro da casa da pessoa com esse id
   // mao: o embrulho que está segurando, ou null
   por(id, { nome, avatar, x, y, local = 0, mao = null }) {
-    const p = { id, nome, avatar, x, y, local, mao, gesto: null, caminho: [], vel: VELOCIDADE, dir: 1, fase: 0, balao: null };
+    const p = { id, nome, avatar, x, y, local, mao, gesto: null, caminho: [], vel: VELOCIDADE, dir: 1, fase: 0, balao: null,
+      // só aparência, cada navegador calcula a sua: passada (0 parado, 1 andando), giro (virando de lado) e inclinação
+      passada: 0, giro: 1, inclina: 0, balanco: 0, patina: 0, risco: null,
+      // acao: o que faz parado (assar marshmallow); fila: vai fazer quando chegar; voo: passeio de trenó
+      acao: null, fila: null, voo: null, alto: 0, nevadoEm: -1e9, semente: ((Number(id) || 1) * 2.4) % 6.28 };
     this.pessoas.set(id, p);
     return p;
   }
@@ -28,6 +38,7 @@ export class Mundo {
     const dt = Math.max(0, agora - this.#relogio) / 1000;
     this.#relogio = agora;
     for (const p of this.pessoas.values()) {
+      if (p.voo && this.#voar(p, agora)) continue;
       let resta = p.vel * dt;
       while (p.caminho.length && resta > 0) {
         const alvo = p.caminho[0], dx = alvo.x - p.x, dy = alvo.y - p.y, d = Math.hypot(dx, dy);
@@ -35,7 +46,55 @@ export class Mundo {
         if (d <= resta) { p.x = alvo.x; p.y = alvo.y; p.caminho.shift(); resta -= d; }
         else { p.x += (dx / d) * resta; p.y += (dy / d) * resta; resta = 0; }
       }
-      p.fase = p.caminho.length ? p.fase + dt * 11 : 0;
+      this.#animar(p, dt, agora);
+    }
+    while (this.riscos.length && agora - this.riscos[0].t > RISCO) this.riscos.shift();
+    while (this.pegadas.length && agora - this.pegadas[0].t > PEGADA) this.pegadas.shift();
+  }
+
+  // No trenó, quem manda na posição é a rota dele. Devolve false ao pousar.
+  #voar(p, agora) {
+    const r = rotaDoTreno(p.voo, agora), vaga = p.voo.ids.indexOf(p.id);
+    if (!r.acabou) { p.x = r.x; p.y = r.y; p.alto = r.alto; p.dir = p.giro = r.dir; return true; }
+    Object.assign(p, { x: r.x - 96 + vaga * 58, y: r.y + 34, alto: 0, voo: null, caminho: [] });
+    return false;
+  }
+
+  // Lâminas no gelo: liga o ponto de antes ao de agora. Serve também ao pinguim.
+  riscar(quem, x, y, agora) {
+    const a = quem.risco;
+    if (!a) { quem.risco = { x, y }; return; }
+    const d = Math.hypot(x - a.x, y - a.y);
+    if (d < 5) return;
+    if (d < 60) { this.riscos.push({ x0: a.x, y0: a.y, x1: x, y1: y, t: agora }); if (this.riscos.length > 900) this.riscos.shift(); }
+    quem.risco = { x, y };
+  }
+
+  // Faz algo parado. Se ainda está a caminho (rede atrasada), espera chegar.
+  agir(p, tipo, olhar) { p.fila = { tipo, olhar }; }
+
+  // Suaviza começo, fim e viradas. Não mexe na posição: ela precisa ser igual
+  // em todos os navegadores.
+  #animar(p, dt, agora) {
+    const andando = p.caminho.length > 0, d = Math.min(dt, 0.05);
+    const patina = p.local === 0 && noGelo(p.x, p.y); // no lago ninguém dá passos: desliza
+    p.patina += ((patina && andando ? 1 : 0) - p.patina) * (1 - Math.exp(-dt * 7));
+    if (patina) this.riscar(p, p.x, p.y, agora); else p.risco = null;
+    if (andando) p.acao = null;
+    else if (p.fila) { p.acao = { tipo: p.fila.tipo, t0: agora }; if (p.fila.olhar) p.dir = p.fila.olhar > p.x ? 1 : -1; p.fila = null; }
+    p.passada += ((andando && !patina ? 1 : 0) - p.passada) * (1 - Math.exp(-dt * (andando && !patina ? 14 : 10)));
+    if ((!andando || patina) && p.passada < 0.02) p.passada = p.fase = 0;
+    p.giro += (p.dir - p.giro) * (1 - Math.exp(-dt * 16));
+    // Mola: pende para a frente ao andar e balança para trás quando freia.
+    p.balanco += ((andando ? (patina ? 0.17 : 0.07) : 0) - p.inclina) * 170 * d - p.balanco * 11 * d;
+    p.inclina += p.balanco * d;
+
+    const antes = Math.floor(p.fase / Math.PI);
+    p.fase += dt * 12.5 * p.passada;
+    const passos = Math.floor(p.fase / Math.PI);
+    if (passos !== antes && andando && !patina && p.local === 0 && dt < 0.25) {
+      this.pegadas.push({ x: p.x + p.dir * 8 + (passos % 2 ? 5 : -5), y: p.y + (passos % 2 ? 1.5 : -3), t: agora });
+      if (this.pegadas.length > 260) this.pegadas.shift();
     }
   }
 
@@ -44,14 +103,15 @@ export class Mundo {
   // um pulo, acertamos a velocidade para chegar na mesma hora.
   seguir(p, pontos) {
     const [origem, ...resto] = pontos;
-    if (Math.hypot(origem.x - p.x, origem.y - p.y) > 350) { p.x = origem.x; p.y = origem.y; }
-    p.caminho = resto.length ? resto : [origem];
+    if (!p.voo && Math.hypot(origem.x - p.x, origem.y - p.y) > 350) { p.x = origem.x; p.y = origem.y; }
+    if (p.voo) return; // está no trenó: anda só depois de pousar
+    p.caminho = resto.length ? resto : [origem]; p.fila = null;
     const dela = comprimento(pontos), minha = comprimento([p, ...p.caminho]);
     p.vel = dela > 1 ? VELOCIDADE * Math.min(2, Math.max(0.6, minha / dela)) : VELOCIDADE;
   }
 
   // Muda de lugar (vila <-> casa) sem caminhar até lá.
-  mudarLocal(p, local, { x, y }) { Object.assign(p, { local, x, y, caminho: [] }); }
+  mudarLocal(p, local, { x, y }) { Object.assign(p, { local, x, y, caminho: [], passada: 0, fase: 0, inclina: 0, balanco: 0, acao: null, fila: null, voo: null, alto: 0, risco: null }); }
 
   // Vasculha o próprio armário e tira (ou guarda) um presente.
   vasculhar(p, mao) { p.gesto = { t0: performance.now(), antes: p.mao, depois: mao }; p.mao = mao; }
@@ -65,15 +125,23 @@ export class Mundo {
 // mexendo lá dentro e o que aparece na mão.
 export const DURACAO_GESTO = 2200;
 function pose(p, agora) {
+  const extra = { patina: p.patina, nevado: agora > p.nevadoEm ? Math.max(0, 1 - (agora - p.nevadoEm) / 4500) : 0 };
+  // 6 s assando, 3 s comendo, e pega outro
+  if (p.acao?.tipo === 'fogueira') { const q = ((agora - p.acao.t0) % 9000) / 1000; extra.assado = q < 6 ? q / 6 : 1 + (q - 6) / 3; }
+  return { ...extra, ...vasculhada(p, agora) };
+}
+function vasculhada(p, agora) {
   if (!p.gesto) return { mao: p.mao };
   const k = (agora - p.gesto.t0) / DURACAO_GESTO;
   if (k >= 1) { p.gesto = null; return { mao: p.mao }; }
   return {
-    porta: Math.min(1, k / 0.15, (1 - k) / 0.15),
+    porta: suave(Math.min(1, k / 0.17, (1 - k) / 0.17)),
     remexer: k > 0.12 && k < 0.72 ? agora / 70 : 0,
     mao: k < 0.3 ? p.gesto.antes : k > 0.72 ? p.gesto.depois : null,
   };
 }
+
+const suave = (k) => k * k * (3 - 2 * k); // começa e termina devagar
 
 function comprimento(pontos) {
   let t = 0;
@@ -131,7 +199,7 @@ export class Tela {
     this.zoom = base * this.perto;
     const vw = this.larg / this.zoom, vh = this.alt / this.zoom;
     const prende = (v, tam, max) => (tam >= max ? max / 2 : Math.min(max - tam / 2, Math.max(tam / 2, v)));
-    const alvo = this.foco ?? { x: prende(eu.x, vw, cen.largura), y: prende(eu.y - 45, vh, cen.altura) };
+    const alvo = this.foco ?? { x: prende(eu.x, vw, cen.largura), y: prende(eu.y - 45 - eu.alto, vh, cen.altura) };
     if (!this.centro) this.centro = { ...alvo };
     this.centro.x += (alvo.x - this.centro.x) * k; this.centro.y += (alvo.y - this.centro.y) * k;
     this.camera = { x: this.centro.x - vw / 2, y: this.centro.y - vh / 2 };
@@ -150,28 +218,60 @@ export class Tela {
     const sx = Math.max(0, vis.x0), sy = Math.max(0, vis.y0);
     const sw = Math.min(cenario.largura, vis.x1) - sx, sh = Math.min(cenario.altura, vis.y1) - sy;
     c.drawImage(cenario.chao, sx, sy, sw, sh, sx, sy, sw, sh);
+    if (eu.local === 0) { this.#desenharRiscos(mundo.riscos, agora); this.#desenharPegadas(mundo.pegadas, agora, vis); }
+    cenario.pinguim?.atualizar(mundo, agora);
     this.#desenharMarca(agora);
 
     // Intercala objetos (já ordenados) e pessoas pela linha do chão.
     const pessoas = [...mundo.pessoas.values()]
-      .filter((p) => p.local === eu.local && p.x > vis.x0 - 60 && p.x < vis.x1 + 60 && p.y > vis.y0 - 10 && p.y < vis.y1 + 130)
-      .sort((a, b) => a.y - b.y);
+      .filter((p) => p.local === eu.local && !p.voo && p.x > vis.x0 - 60 && p.x < vis.x1 + 60 && p.y > vis.y0 - 10 && p.y < vis.y1 + 130)
+      .concat(cenario.pinguim ?? []).sort((a, b) => a.y - b.y);
     const t = this.calma ? 0 : agora;
+    cenario.falante.olhar = eu; // cada pessoa vê o Armando olhando para ela
     let i = 0;
-    const pessoa = (p) => desenharAvatar(c, p.avatar, p.x, p.y, { fase: p.fase, dir: p.dir, escala: s, ...pose(p, agora) });
+    const pessoa = (p) => p.desenhar ? p.desenhar(c, t) : desenharAvatar(c, p.avatar, p.x, p.y, { fase: p.fase, passada: p.passada, dir: p.giro, inclina: this.calma ? 0 : p.inclina, t, semente: p.semente, escala: s, ...pose(p, agora) });
     for (const o of cenario.objetos) {
       while (i < pessoas.length && pessoas[i].y <= o.y) pessoa(pessoas[i++]);
       if (o.x1 > vis.x0 && o.x0 < vis.x1 && o.y1 > vis.y0 && o.y0 < vis.y1) o.desenhar(c, t);
     }
     while (i < pessoas.length) pessoa(pessoas[i++]);
+    cenario.porCima?.(c, t, mundo, s); // trenó no ar e bolas de neve
+    for (const p of mundo.pessoas.values()) if (p.voo && p.local === eu.local) pessoas.push(p);
 
     // Nomes e balões por último: aparecem mesmo com a pessoa atrás de uma casa.
-    for (const p of pessoas) this.#nome(p, p === eu);
-    for (const p of pessoas) this.#balao(p, 122, agora, vis);
+    const gente = pessoas.filter((p) => p.nome);
+    for (const p of gente) this.#nome(p, p === eu);
+    for (const p of gente) this.#balao(p, 122 + p.alto, agora, vis);
     this.#balao(cenario.falante, 112, agora, vis);
 
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (!this.calma) cenario.ceu?.(c, this.larg, this.alt, (x, y) => [(x - camera.x) * zoom, (y - camera.y) * zoom]);
     if (!this.calma && !cenario.interno) this.nevasca(c, this.larg, this.alt, agora);
+  }
+
+  #desenharRiscos(riscos, agora) {
+    const { c } = this; c.lineCap = 'round'; c.lineWidth = 1.7;
+    for (const q of riscos) {
+      const idade = (agora - q.t) / RISCO, dx = q.x1 - q.x0, dy = q.y1 - q.y0, d = Math.hypot(dx, dy) || 1, nx = (-dy / d) * 5, ny = (dx / d) * 3.5;
+      c.globalAlpha = Math.max(0, 1 - idade * idade);
+      for (const [lado, cor] of [[1, '#ffffff'], [-1, '#ffffff'], [1.35, 'rgba(70,125,150,.45)'], [-0.65, 'rgba(70,125,150,.45)']]) { c.strokeStyle = cor; c.beginPath(); c.moveTo(q.x0 + nx * lado, q.y0 + ny * lado); c.lineTo(q.x1 + nx * lado, q.y1 + ny * lado); c.stroke(); }
+    }
+    c.globalAlpha = 1;
+  }
+
+  #desenharPegadas(pegadas, agora, vis) {
+    const { c } = this;
+    for (const p of pegadas) {
+      if (p.x < vis.x0 || p.x > vis.x1 || p.y < vis.y0 || p.y > vis.y1) continue;
+      const idade = agora - p.t;
+      c.globalAlpha = Math.max(0, 1 - idade / PEGADA) * 0.42; c.fillStyle = '#4b6f78';
+      c.beginPath(); c.ellipse(p.x, p.y, 6.5, 3, 0, 0, Math.PI * 2); c.fill();
+      if (idade > 380 || this.calma) continue;
+      const k = idade / 380; // a nevinha que o pé levanta
+      c.globalAlpha = (1 - k) * 0.9; c.fillStyle = '#fff';
+      for (const s of [-1, 0.2, 1]) { c.beginPath(); c.arc(p.x + s * (4 + k * 9), p.y - Math.sin(k * Math.PI) * (5 + s * s * 3), 2.6 * (1 - k * 0.5), 0, Math.PI * 2); c.fill(); }
+    }
+    c.globalAlpha = 1;
   }
 
   #desenharMarca(agora) {
@@ -185,6 +285,7 @@ export class Tela {
   }
 
   #nome(p, souEu) {
+    if (p.voo) { p = { nome: p.nome, x: p.x - p.dir * (74 - p.voo.ids.indexOf(p.id) * 27), y: p.y - p.alto - 160 - p.voo.ids.indexOf(p.id) * 23 }; }
     const { c } = this, f = Math.max(13, 11.5 / this.zoom); // nunca fica miúdo no celular
     c.font = `700 ${f}px ${FONTE}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const w = c.measureText(p.nome).width + 14;

@@ -188,8 +188,9 @@ function confete(c, t) {
     c.save(); c.translate(x, y); c.rotate(vai * 4 + i); c.fillStyle = CORES[i % 5]; c.fillRect(-3.5, -2, 7, 4 * Math.abs(Math.cos(vai * 5 + i)) + 0.5); c.restore();
   }
 }
+const CALMA = matchMedia('(prefers-reduced-motion: reduce)');
 function boneco(c, av, x, y, k, extra = {}) {
-  c.save(); c.translate(x, y); c.scale(k, k); desenharAvatar(c, av, 0, 0, { escala: 4, ...extra }); c.restore();
+  c.save(); c.translate(x, y); c.scale(k, k); desenharAvatar(c, av, 0, 0, { escala: 4, t: CALMA.matches ? 0 : performance.now(), semente: x / 50, ...extra }); c.restore();
 }
 function estrela(c, x, y, r) {
   c.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }

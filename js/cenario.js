@@ -7,7 +7,9 @@
 //     fundo para a frente junto com os avatares. Quem tem o pé mais embaixo na
 //     tela é desenhado por último; é isso que deixa passar por trás das casas.
 
-import { MUNDO, PRACA, TELAO, ARVORE, ARMANDO, sorteador } from './mapa.js';
+import { MUNDO, PRACA, TELAO, ARVORE, ARMANDO, RENA, SINO, FOGUEIRA, FOGOS, LAGO, NEVE, ARCO, CLAREIRAS, noCaminho, sorteador } from './mapa.js';
+import { criarArmando } from './armando.js';
+import { criarAtracoes, criarPorCima, criarPinguim, desenharFogos, rotaDoTreno, SHOW, VAGAS } from './atracoes.js';
 import { desenharPresente, normalizarEmbrulho } from './presente.js';
 
 const LUZES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'];
@@ -62,26 +64,20 @@ function pintarChao(mapa) {
   topo.addColorStop(0, '#123829'); topo.addColorStop(0.45, '#2c5a48'); topo.addColorStop(1, 'rgba(220,233,228,0)');
   c.fillStyle = topo; c.fillRect(0, 0, MUNDO.largura, 210);
 
-  // ruas: um traço largo claro (neve amontoada) e outro por cima (calçamento)
-  c.lineCap = 'round';
-  const tracar = (cor, larg) => {
-    c.strokeStyle = cor; c.lineWidth = larg;
-    for (const [x0, y0, x1, y1] of mapa.ruas) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
-    c.lineWidth = larg * 0.55;
-    for (const k of mapa.casas) { c.beginPath(); c.moveTo(k.x, k.y + 4); c.lineTo(k.x, k.y + 55); c.stroke(); }
-  };
-  tracar('#eef6f2', 88); tracar('#cdbb9b', 68);
-  bola(c, PRACA.x, PRACA.y, PRACA.rx + 14, '#eef6f2', PRACA.ry + 12);
-  bola(c, PRACA.x, PRACA.y, PRACA.rx, '#cdbb9b', PRACA.ry);
-
-  // pedrinhas das ruas
-  for (const [x0, y0, x1, y1] of mapa.ruas) {
-    const n = Math.hypot(x1 - x0, y1 - y0) / 13;
-    for (let i = 0; i < n; i++) {
-      const t = r(), desvio = (r() - 0.5) * 54, vertical = x0 === x1;
-      bola(c, x0 + (x1 - x0) * t + (vertical ? desvio : 0), y0 + (y1 - y0) * t + (vertical ? 0 : desvio),
-        4 + r() * 5, r() > 0.5 ? 'rgba(120,96,64,.16)' : 'rgba(255,250,235,.28)', 3 + r() * 2);
-    }
+  // Caminhos: neve amontoada, neve suja e chão batido, sempre TUDO de uma camada
+  // antes da próxima. Assim um caminho se abre no outro, sem borda no meio.
+  for (const [cor, sobra] of [['#eef6f2', 17], ['#dfd6c2', 6], ['#cdbb9b', 0]]) {
+    for (const k of mapa.caminhos) for (const p of k) bola(c, p.x, p.y, p.r + sobra, cor, (p.r + sobra) * 0.94);
+    bola(c, PRACA.x, PRACA.y, PRACA.rx + sobra * 0.8, cor, PRACA.ry + sobra * 0.7);
+  }
+  for (const k of CLAREIRAS) { bola(c, k.x, k.y, k.rx, 'rgba(205,187,155,.35)', k.ry); bola(c, k.x + 6, k.y + 2, k.rx * 0.8, 'rgba(205,187,155,.4)', k.ry * 0.76); }
+  // textura: terra revirada, pedrinhas e neve que ficou nas beiradas
+  for (const k of mapa.caminhos) for (let i = 0; i < k.length; i++) {
+    const p = k[i], q = k[Math.min(i + 1, k.length - 1)], o = k[Math.max(i - 1, 0)], d = Math.hypot(q.x - o.x, q.y - o.y) || 1, nx = -(q.y - o.y) / d, ny = (q.x - o.x) / d;
+    const em = (lado, raio, cor, alto) => bola(c, p.x + nx * lado, p.y + ny * lado, raio, cor, alto);
+    if (r() < 0.55) em((r() - 0.5) * p.r * 1.5, 4 + r() * 8, r() > 0.5 ? 'rgba(120,96,64,.13)' : 'rgba(255,250,235,.22)', 2 + r() * 3);
+    if (r() < 0.16) { const l = (r() > 0.5 ? 1 : -1) * p.r * (0.75 + r() * 0.35), g = 2.5 + r() * 3.5; em(l, g, '#a69a84', g * 0.72); em(l - 0.8, g * 0.6, '#c3b8a2', g * 0.38); }
+    if (r() < 0.2) em((r() > 0.5 ? 1 : -1) * p.r * (0.95 + r() * 0.25), 7 + r() * 11, 'rgba(244,250,247,.9)', 4 + r() * 4);
   }
   // anéis de pedra da praça
   for (let anel = 1; anel <= 6; anel++) {
@@ -93,19 +89,25 @@ function pintarChao(mapa) {
       c.fillStyle = r() > 0.5 ? 'rgba(120,96,64,.15)' : 'rgba(255,250,235,.26)'; c.fill(); c.restore();
     }
   }
-  c.strokeStyle = 'rgba(200,50,58,.35)'; c.lineWidth = 6;
-  c.beginPath(); c.ellipse(PRACA.x, PRACA.y, PRACA.rx - 16, PRACA.ry - 14, 0, 0, Math.PI * 2); c.stroke();
+  // meio-fio de pedras em volta da praça, com vão em cada entrada
+  for (let i = 0; i < 118; i++) {
+    const a = (i / 118) * Math.PI * 2, x = PRACA.x + Math.cos(a) * (PRACA.rx - 3), y = PRACA.y + Math.sin(a) * (PRACA.ry - 3), g = 8 + r() * 3.5;
+    if (noCaminho(mapa.caminhos, x, y, 2)) continue;
+    bola(c, x, y + 2, g, 'rgba(70,55,35,.3)', g * 0.62); bola(c, x, y, g, r() > 0.5 ? '#a39a89' : '#b5ab98', g * 0.62); bola(c, x - 1, y - 2.5, g * 0.7, r() > 0.4 ? '#f4faf7' : '#c9c0ae', g * 0.3);
+  }
+  pintarLago(c);
 
   // luz quente derramada no chão
   for (const k of mapa.casas) brilho(c, k.x, k.y + 18, 120, 'rgba(255,205,110,.42)');
   for (const p of mapa.postes) brilho(c, p.x, p.y, 130, 'rgba(255,205,110,.45)');
-  brilho(c, ARVORE.x, ARVORE.y, 230, 'rgba(255,205,110,.45)');
+  brilho(c, ARVORE.x, ARVORE.y, 230, 'rgba(255,205,110,.45)'); brilho(c, FOGUEIRA.x, FOGUEIRA.y, 210, 'rgba(255,160,70,.55)');
 
   // sombras de tudo que está de pé
   const s = 'rgba(18,56,41,.17)';
   for (const p of mapa.pinheiros) bola(c, p.x + 8, p.y, 34 * p.tamanho, s, 10 * p.tamanho);
   for (const k of mapa.casas) bola(c, k.x + 14, k.y - 4, 100, s, 20);
-  for (const b of mapa.bonecosDeNeve) bola(c, b.x + 5, b.y, 32, s, 9);
+  for (const e of mapa.enfeites) bola(c, e.x + 4, e.y, 20 * e.tamanho, s, 6 * e.tamanho);
+  for (const [o, w] of [[NEVE, 32], [RENA, 112], [SINO, 62], [FOGOS, 46]]) bola(c, o.x + 5, o.y, w, s, 11);
   bola(c, ARVORE.x + 10, ARVORE.y, 100, s, 24); bola(c, TELAO.x + 10, TELAO.y, 230, s, 14); bola(c, ARMANDO.x + 4, ARMANDO.y, 42, s, 10);
   return img;
 }
@@ -197,12 +199,33 @@ function desenharPoste(c) {
   caixa(c, -9, -107, 18, 22, 3, '#ffe2a0'); caixa(c, -12, -111, 24, 6, 3, '#26392f'); caixa(c, -10, -115, 20, 6, 3, '#fff');
 }
 
-function desenharBonecoDeNeve(c) {
-  bola(c, 0, -18, 25, '#fafdfb', 22); bola(c, 0, -52, 18, '#fafdfb'); bola(c, 9, -14, 14, 'rgba(150,190,180,.25)', 15);
-  bola(c, -6, -56, 2.2, '#2a1d14'); bola(c, 6, -56, 2.2, '#2a1d14'); poligono(c, [[0, -52], [16, -48], [0, -47]], '#e08a35');
-  caixa(c, -16, -41, 32, 7, 3, '#c8323a'); caixa(c, 6, -38, 8, 20, 2, '#c8323a');
-  caixa(c, -11, -86, 22, 18, 2, '#26302c'); caixa(c, -17, -71, 34, 4, 2, '#26302c');
-  bola(c, 0, -26, 2.2, '#2a1d14'); bola(c, 0, -16, 2.2, '#2a1d14');
+function pintarLago(c) {
+  const { x, y, rx, ry } = LAGO;
+  bola(c, x, y + 4, rx + 20, '#f4faf7', ry + 17); bola(c, x, y, rx, '#a9d3e0', ry); bola(c, x - 12, y - 8, rx * 0.86, '#bfe0ea', ry * 0.78);
+  c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.lineCap = 'round';
+  for (const [a, b, w] of [[-90, -30, 60], [20, -44, 44], [60, 18, 58], [-60, 30, 40], [-10, 4, 30]]) { c.beginPath(); c.moveTo(x + a, y + b); c.lineTo(x + a + w, y + b - w * 0.22); c.stroke(); }
+  c.lineWidth = 1.5; c.beginPath(); c.ellipse(x - 20, y + 6, 78, 26, 0.1, 0, Math.PI * 1.6); c.stroke(); // riscos de patins
+}
+
+// Enfeites pequenos que preenchem os vazios da vila.
+const ENFEITES = {
+  arbusto(c) { bola(c, -11, -11, 14, '#2a6b4a', 12); bola(c, 11, -11, 14, '#1f5439', 12); bola(c, 0, -19, 15, '#2a6b4a', 13); bola(c, 0, -28, 12, '#fafdfb', 5); for (const [x, y] of [[-14, -13], [-3, -12], [8, -16], [15, -9], [-7, -21]]) bola(c, x, y, 2.6, '#e0313b'); },
+  bengala(c) {
+    const curva = () => { c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -40); c.arc(9, -40, 9, Math.PI, Math.PI * 2.1); };
+    c.lineCap = 'round'; curva(); c.strokeStyle = '#fafdfb'; c.lineWidth = 8; c.stroke(); c.lineCap = 'butt'; curva(); c.setLineDash([7, 7]); c.strokeStyle = '#c8323a'; c.stroke(); c.setLineDash([]);
+    bola(c, 0, 0, 11, '#fff', 4); poligono(c, [[-1, -14], [-11, -20], [-11, -8]], '#2f7a4b'); poligono(c, [[1, -14], [11, -20], [11, -8]], '#2f7a4b'); bola(c, 0, -14, 3, '#e8b23a');
+  },
+  pedra(c) { bola(c, 0, -9, 19, '#8d9a96', 11); bola(c, -5, -12, 12, '#a5b0ac', 7); bola(c, 1, -17, 13, '#fafdfb', 5); bola(c, 17, -4, 8, '#7d8a86', 5); },
+  monte(c) { bola(c, 0, -5, 25, '#fafdfb', 9); bola(c, 6, -9, 14, '#fff', 8); bola(c, 8, -3, 14, 'rgba(150,190,180,.2)', 4); },
+  toco(c) { caixa(c, -12, -19, 24, 19, 4, '#7b4a2a'); bola(c, 0, -19, 12, '#d8b77c', 5); bola(c, 0, -19, 6, '#b98457', 2.5); bola(c, -5, -20, 6, '#fff', 2.5); bola(c, 14, -1, 7, '#fff', 3); },
+  neve(c) { bola(c, 0, -10, 14, '#fafdfb', 12); bola(c, 0, -29, 10, '#fafdfb'); bola(c, -3, -31, 1.4, '#2a1d14'); bola(c, 4, -31, 1.4, '#2a1d14'); poligono(c, [[0, -28], [9, -26], [0, -25]], '#e08a35'); caixa(c, -9, -22, 18, 4, 2, '#2f7a4b'); caixa(c, 3, -20, 5, 10, 1, '#2f7a4b'); caixa(c, -9, -40, 18, 5, 2, '#c8323a'); bola(c, 0, -42, 4, '#fff'); },
+};
+
+function desenharArco(c) {
+  const m = ARCO.meia, curva = () => { c.beginPath(); c.moveTo(-m, 0); c.lineTo(-m, -92); c.quadraticCurveTo(-m, -146, 0, -146); c.quadraticCurveTo(m, -146, m, -92); c.lineTo(m, 0); };
+  curva(); c.strokeStyle = '#fafdfb'; c.lineWidth = 13; c.stroke(); curva(); c.setLineDash([13, 13]); c.strokeStyle = '#c8323a'; c.stroke(); c.setLineDash([]);
+  for (const s of [-1, 1]) bola(c, s * m, 0, 17, '#fff', 6);
+  poligono(c, [[-2, -142], [-26, -156], [-24, -128]], '#2f7a4b'); poligono(c, [[2, -142], [26, -156], [24, -128]], '#2f7a4b'); bola(c, 0, -142, 7, '#e8b23a');
 }
 
 // ---------- montagem ----------
@@ -217,18 +240,27 @@ export function objeto(s, x, y, k = 1, luzes = null) {
 export async function criarCenario(mapa) {
   // Espera as fontes: texto desenhado no canvas não se corrige sozinho depois.
   await Promise.all([document.fonts.load(`700 15px ${TEXTO}`), document.fonts.load(`600 38px ${TITULO}`)]).catch(() => {});
-  const [armando, arte] = await Promise.all([carregarImagem('assets/mario-armario.svg'), carregarImagem('assets/armario-awards-header.png')]);
+  // "falante": quem não é jogador mas também solta balões; olhar: para quem ele olha
+  const mexidos = {}, falante = { x: ARMANDO.x, y: ARMANDO.y - 28, balao: null, olhar: null };
+  const [armando, parado, arte] = await Promise.all([
+    criarArmando(ARMANDO.x, ARMANDO.y, Math.min(2, Math.max(1, window.devicePixelRatio || 1)), falante, () => mexidos.armando ?? -1e9)
+      .catch((e) => { console.warn('Armando ficou parado:', e.message); return null; }),
+    carregarImagem('assets/mario-armario.svg'), carregarImagem('assets/armario-awards-header.png')]);
 
   const E = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   const pinheiro = carimbo(90, 120, 45, 114, E * 1.2, desenharPinheiro);
   const poste = carimbo(80, 140, 40, 134, E, desenharPoste);
-  const neve = carimbo(60, 100, 30, 92, E, desenharBonecoDeNeve);
+  const enfeite = Object.fromEntries(Object.entries(ENFEITES).map(([nome, f]) => [nome, carimbo(64, 66, 32, 58, E * 1.2, f)]));
   const objetos = [];
   const por = (...args) => objetos.push(objeto(...args));
 
-  mapa.pinheiros.forEach((p) => por(pinheiro, p.x, p.y, p.tamanho));
+  mapa.pinheiros.forEach((p, i) => { const o = objeto(pinheiro, p.x, p.y, p.tamanho); o.desenhar = sacudivel(o.desenhar, p, () => mexidos[`p${i}`]); objetos.push(o); });
   mapa.postes.forEach((p) => por(poste, p.x, p.y));
-  mapa.bonecosDeNeve.forEach((p) => por(neve, p.x, p.y));
+  mapa.enfeites.forEach((e) => por(enfeite[e.tipo], e.x, e.y, e.tamanho));
+  const estado = { voo: null, gente: [], bolas: [] };
+  objetos.push(...criarAtracoes(E, mexidos, estado));
+  const luzesArco = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [Math.cos(a) * ARCO.meia, -92 + Math.sin(a) * 52]; });
+  por(carimbo(160, 176, 80, 164, E, desenharArco), ARCO.x, ARCO.y, 1, luzesArco);
 
   const luzesCasa = Array.from({ length: 11 }, (_, i) => [-85 + i * 17, -75 + Math.sin(i * 1.6) * 2.5]);
   for (const casa of mapa.casas) por(carimbo(200, 185, 100, 175, E, (c) => desenharCasa(c, casa)), casa.x, casa.y, 1, luzesCasa);
@@ -241,11 +273,50 @@ export async function criarCenario(mapa) {
   const luzesTelao = Array.from({ length: 15 }, (_, i) => [-l / 2 + 6 + (i * (l - 12)) / 14, -181]);
   por(carimbo(l + 30, 225, l / 2 + 15, 218, E, (c) => desenharTelao(c, arte)), TELAO.x, TELAO.y, 1, luzesTelao);
 
-  if (armando) por(carimbo(114, 152, 58, 141, E, (c) => c.drawImage(armando, -58, -141, 114, 152)), ARMANDO.x, ARMANDO.y);
+  if (armando) objetos.push(armando);
+  else if (parado) por(carimbo(114, 152, 58, 141, E, (c) => c.drawImage(parado, -58, -141, 114, 152)), ARMANDO.x, ARMANDO.y);
 
   objetos.sort((a, b) => a.y - b.y);
-  // "falante": quem não é jogador mas também solta balões
-  return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante: { x: ARMANDO.x, y: ARMANDO.y - 28, balao: null } };
+  return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante,
+    pinguim: criarPinguim(E, mexidos), porCima: criarPorCima(E, estado),
+    ceu(c, larg, alt, paraTela) {
+      const ms = performance.now() - (mexidos.fogos ?? -1e9);
+      if (ms < SHOW) desenharFogos(c, larg, alt, ms, paraTela(FOGOS.x, FOGOS.y - 60));
+    },
+    // Dá para mexer agora? (fogos no ar e trenó voando fazem esperar)
+    livre(nome) {
+      if (nome === 'fogos') return performance.now() - (mexidos.fogos ?? -1e9) > SHOW;
+      if (nome === 'rena' && estado.voo) return !!rotaDoTreno(estado.voo, performance.now()).embarcando && estado.voo.ids.length < VAGAS;
+      return true;
+    },
+    // p: quem mexeu (pode faltar, se a pessoa ainda não apareceu aqui)
+    mexer(nome, p, mundo) {
+      const agora = performance.now();
+      if (!this.livre(nome)) return;
+      mexidos[nome] = agora;
+      if (!p || p.local) return;
+      if (nome === 'fogueira') mundo.agir(p, 'fogueira', FOGUEIRA.x);
+      if (nome === 'neve') { estado.bolas.push({ x: NEVE.x, y: NEVE.y - 45, p, t0: agora + 250 }); p.nevadoEm = agora + 770; }
+      if (/^p\d/.test(nome)) p.nevadoEm = agora + 650;
+      if (nome === 'rena') {
+        estado.voo ??= { t0: agora, ids: [] };
+        if (!estado.voo.ids.includes(p.id)) estado.voo.ids.push(p.id);
+        Object.assign(p, { voo: estado.voo, caminho: [], fila: null, acao: null });
+      }
+    },
+  };
+}
+
+// Pinheiro cutucado: balança e derruba neve.
+function sacudivel(desenhar, p, quando) {
+  return (c, t) => {
+    const k = t && quando() ? (performance.now() - quando()) / 1300 : 2;
+    if (k > 1) { desenhar(c, t); return; }
+    c.save(); c.translate(p.x, p.y); c.rotate(Math.sin(k * 34) * 0.07 * (1 - k)); c.translate(-p.x, -p.y); desenhar(c, t); c.restore();
+    c.globalAlpha = 1 - k * k;
+    for (let i = 0; i < 9; i++) bola(c, p.x + Math.sin(i * 2.7) * 34 * p.tamanho, p.y - (95 - (i % 3) * 25) * p.tamanho * (1 - k ** 1.6), 4.5 - (i % 3), '#fff');
+    c.globalAlpha = 1;
+  };
 }
 
 // Pilha de presentes em volta do pé da árvore: até 36, em três fileiras.

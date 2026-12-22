@@ -11,6 +11,7 @@ import { normalizarEmbrulho } from './presente.js';
 import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { abrirBancada, fecharBancada } from './bancada.js';
 import { abrirInventario } from './inventario.js';
+import { ATRACOES } from './atracoes.js';
 import { criarNoite } from './noite.js';
 
 const $ = (id) => document.getElementById(id);
@@ -291,10 +292,12 @@ async function abrirVila() {
 
   vila.relogio = setInterval(() => { mandarMovimento(); conferirPresenca(); }, 1000);
   $('carregando').hidden = true;
-  let antes = performance.now();
+  let antes = performance.now(), voava = false;
   const quadro = (agora) => {
     if (!vila) return;
     mundo.avancar(agora);
+    if (voava && !eu.voo) vila.movimentoPendente = true; // pousou: conta a todos onde parou
+    voava = !!eu.voo;
     if (vila.movimentoPendente) mandarMovimento();
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
     if (!$('vila').hidden) {
@@ -350,6 +353,7 @@ function receber(tipo, d) {
     return;
   }
   if (tipo === 'noite') { vila.noite.atualizar(); return; }
+  if (tipo === 'mexer') { const o = String(d.o); if (o === 'armando' || o === 'pinguim' || Object.hasOwn(ATRACOES, o) || /^p\d{1,3}$/.test(o)) vila.cenario.mexer(o, mundo.pessoas.get(id), mundo); return; }
   vila.vistoEm.set(id, performance.now());
   let p = mundo.pessoas.get(id);
 
@@ -436,8 +440,34 @@ $('tela').addEventListener('pointerdown', (ev) => {
   irPara(tela.paraMundo(ev.clientX - caixa.left, ev.clientY - caixa.top));
 });
 
-// Descobre em que a pessoa clicou, caminha até lá e, ao chegar, faz a ação.
-function irPara(destino) {
+// No computador, o cursor vira mãozinha em cima do que dá para mexer.
+$('tela').addEventListener('pointermove', (ev) => {
+  if (!vila?.tela.camera || ev.pointerType !== 'mouse') return;
+  const caixa = vila.tela.canvas.getBoundingClientRect();
+  const alvo = oQueHaEm(vila.tela.paraMundo(ev.clientX - caixa.left, ev.clientY - caixa.top));
+  vila.tela.canvas.style.cursor = alvo.aoChegar ? 'pointer' : '';
+});
+
+function irPara(ponto) {
+  if (vila.eu.voo) return; // no trenó, só aproveitar a vista
+  const { destino, aoChegar } = oQueHaEm(ponto);
+  andarAte(destino, aoChegar);
+}
+
+// Mexe numa atração. Todos veem; pela rede vai só o nome dela.
+let ultimoToque = 0;
+function mexer(nome) {
+  if (!vila.cenario.livre(nome)) { avisar(nome === 'rena' ? 'O trenó está passeando. Já volta!' : 'Espere o céu clarear para soltar mais.'); return; }
+  avisar('');
+  vila.cenario.mexer(nome, vila.eu, vila.mundo);
+  if (performance.now() - ultimoToque < 900 || !vila.orcamento.gastar()) return;
+  ultimoToque = performance.now();
+  vila.rede.enviar('mexer', { id: sessao.eu.id, o: nome });
+}
+const virarPara = (x) => { if (x !== vila.eu.x) vila.eu.dir = x > vila.eu.x ? 1 : -1; };
+
+// Descobre em que a pessoa clicou: até onde andar e o que fazer ao chegar.
+function oQueHaEm(destino) {
   const { eu, mundo, lugar } = vila;
   let aoChegar = null;
   const perto = (o, meiaLargura, acima, abaixo = 0) => Math.abs(destino.x - o.x) < meiaLargura && destino.y > o.y - acima && destino.y < o.y + abaixo;
@@ -450,17 +480,30 @@ function irPara(destino) {
     const casa = vila.mapa.casas.filter((k) => perto(k, 86, 146)).sort((a, b) => b.y - a.y)[0];
     if (casa) { destino = { x: casa.x, y: casa.y + 24 }; aoChegar = () => entrarNaCasa(casa); }
     else if (perto(ARMANDO, 50, 130)) {
-      mundo.falar(lugar.falante, FALAS_ARMANDO[falaDaVez++ % FALAS_ARMANDO.length]);
-      destino = { x: ARMANDO.x - 60, y: ARMANDO.y + 30 };
+      // para do lado de onde você veio; ele olha, dá tchau e fala
+      destino = { x: ARMANDO.x + (eu.x < ARMANDO.x ? -72 : 72), y: ARMANDO.y + 24 };
+      aoChegar = () => { virarPara(ARMANDO.x); mexer('armando'); mundo.falar(lugar.falante, FALAS_ARMANDO[falaDaVez++ % FALAS_ARMANDO.length]); };
     } else if (eu.mao && perto(ARVORE, 115, 250, 55)) { destino = { x: ARVORE.x, y: ARVORE.y + 72 }; aoChegar = deixarNaArvore; }
+    else if (perto(vila.cenario.pinguim, 24, 62, 6)) { destino = { x: destino.x + (eu.x < destino.x ? -70 : 70), y: destino.y + 12 }; aoChegar = () => { virarPara(vila.cenario.pinguim.x); mexer('pinguim'); }; }
+    else {
+      const [nome, a] = Object.entries(ATRACOES).find(([, o]) => perto(o, ...o.alcance, 14)) ?? [];
+      const pinheiro = a ? -1 : vila.mapa.pinheiros.findLastIndex((p) => perto(p, 24 * p.tamanho, 100 * p.tamanho));
+      if (a) { destino = { ...(typeof a.para === 'function' ? a.para(eu, [...mundo.pessoas.values()]) : a.para) }; aoChegar = () => { virarPara(a.x); mexer(nome); }; }
+      else if (pinheiro >= 0) {
+        const p = vila.mapa.pinheiros[pinheiro];
+        destino = { x: p.x + (eu.x < p.x ? -34 : 34), y: p.y + 6 };
+        aoChegar = () => { if (Math.hypot(eu.x - p.x, eu.y - p.y) < 160) { virarPara(p.x); mexer(`p${pinheiro}`); } };
+      }
+    }
   }
-
-  andarAte(destino, aoChegar);
+  return { destino, aoChegar };
 }
 
 function andarAte(destino, aoChegar = null) {
   const { tela, eu, mundo, lugar } = vila;
   mundo.avancar();
+  if (eu.voo) Object.assign(eu, { voo: null, alto: 0 }); // chamado da noite no meio do passeio: desce
+  eu.fila = null;
   eu.caminho = acharCaminho(lugar.grade, eu, destino);
   const fim = eu.caminho.at(-1);
   if (fim) tela.marca = { ...fim, t: performance.now() };

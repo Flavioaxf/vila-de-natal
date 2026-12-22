@@ -71,10 +71,9 @@ function linha(c, pontos, cor, largura) {
 // ---------- partes ----------
 function desenharTronco(c, av) {
   const m = OPCOES.madeira[av.madeira];
-  // lateral (dá a profundidade), corpo e tampo
-  c.beginPath(); c.moveTo(24, -76); c.lineTo(30, -79); c.lineTo(30, -16); c.lineTo(24, -12); c.fillStyle = m.escuro; c.fill();
+  // corpo e tampo, de frente e simétricos: sem lateral, nada "entorta" ao virar
   caixa(c, -25, -78, 50, 66, 5, m.medio);
-  caixa(c, -28, -82, 57, 7, 2, m.escuro);
+  caixa(c, -28, -82, 56, 7, 2, m.escuro);
 
   // rosto
   caixa(c, -21, -73, 42, 24, 4, m.claro);
@@ -147,7 +146,6 @@ const GORROS = {
       linha(c, [[s * 11, -82], [s * 15, -94], [s * 13, -105]], '#6b4527', 3.4);
       linha(c, [[s * 15, -94], [s * 23, -101]], '#6b4527', 3);
     }
-    bola(c, 0.5, -57, 2.8, '#e0313b');
   },
   cartola(c) {
     caixa(c, -15, -105, 30, 23, 2, '#26302c'); caixa(c, -23, -85, 46, 4.5, 2, '#26302c'); caixa(c, -15, -91, 30, 5, 0, '#c8323a');
@@ -175,60 +173,97 @@ function desenharPortasAbertas(c, m, porta) {
 }
 
 // ---------- cache ----------
-// Tronco + gorro + acessório são dezenas de formas que não mudam de um quadro
-// para o outro. Desenhamos uma vez numa imagem escondida e depois só a
-// carimbamos. É o que mais ajuda celulares e PCs fracos.
+// Tronco, acessório e gorro são dezenas de formas que não mudam de um quadro
+// para o outro. Desenhamos uma vez em duas imagens escondidas (corpo e gorro,
+// separados para o gorro poder balançar) e depois só as carimbamos. É o que mais ajuda celulares e PCs fracos.
 const cache = new Map();
 const LARG = 90, ALT = 124, PE_X = 45, PE_Y = 118;
 
 function corpoPronto(av, escala) {
   const e = Math.ceil(escala * 2) / 2; // arredonda para reaproveitar
   const chave = `${av.madeira}|${av.gorro}|${av.acessorio}|${e}`;
-  let img = cache.get(chave);
-  if (!img) {
-    img = document.createElement('canvas');
-    img.width = LARG * e; img.height = ALT * e;
-    const c = img.getContext('2d');
-    c.scale(e, e); c.translate(PE_X, PE_Y);
-    desenharTronco(c, av);
-    ACESSORIOS[av.acessorio](c);
-    GORROS[av.gorro](c);
+  let pronto = cache.get(chave);
+  if (!pronto) {
+    const folha = (pintar) => {
+      const img = document.createElement('canvas');
+      img.width = LARG * e; img.height = ALT * e;
+      const c = img.getContext('2d');
+      c.scale(e, e); c.translate(PE_X, PE_Y); pintar(c);
+      return img;
+    };
+    pronto = {
+      corpo: folha((c) => { desenharTronco(c, av); ACESSORIOS[av.acessorio](c); if (av.gorro === 'rena') bola(c, 0.5, -57, 2.8, '#e0313b'); }),
+      gorro: av.gorro === 'nenhum' ? null : folha((c) => GORROS[av.gorro](c)),
+    };
     if (cache.size > 200) cache.clear();
-    cache.set(chave, img);
+    cache.set(chave, pronto);
   }
-  return img;
+  return pronto;
 }
 
 // Desenha o avatar pisando em (x, y).
-//   fase: avança enquanto anda e balança pernas e braços; 0 = parado
-//   dir:  1 olhando para a direita, -1 para a esquerda
+//   fase: em que ponto da passada está; passada: 0 parado, 1 andando
+//     (os valores do meio fazem a pessoa começar e parar de andar aos poucos)
+//   dir:  1 olhando para a direita, -1 para a esquerda (no meio = virando)
+//   inclina: quanto o corpo pende para a frente; t: relógio da respiração e das
+//     piscadas (0 = não respira); semente: tira as pessoas do mesmo compasso
 //   porta: 0 fechada, 1 escancarada; remexer: número que cresce = mãos lá dentro
+//   patina: 0 a 1, braços abertos e um pé no ar; nevado: 1 coberto de neve, 0 limpo
+//   assado: sentado na fogueira com o marshmallow (0 cru, 1 dourado, 2 já comeu); -1 = em pé
 //   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço
-export function desenharAvatar(c, av, x, y, { fase = 0, dir = 1, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false } = {}) {
-  const passo = Math.sin(fase), pulo = Math.abs(passo) * 2.5;
+export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0 } = {}) {
+  // O corpo sobe quando uma perna passa pela outra e desce quando o pé encosta.
+  const passo = Math.cos(fase) * passada, pulo = Math.abs(Math.sin(fase)) * 4 * passada;
+  const respira = t ? Math.sin(t / 620 + semente) * (1 - passada) : 0;
   c.save();
   c.translate(x, y);
   c.fillStyle = 'rgba(18,56,41,.22)';
-  c.beginPath(); c.ellipse(2, 0, 28, 7, 0, 0, Math.PI * 2); c.fill();
-  c.scale(dir, 1);
+  c.beginPath(); c.ellipse(2, 0, 28 - pulo, 7 - pulo * 0.3, 0, 0, Math.PI * 2); c.fill();
+  c.scale(Math.abs(dir) < 0.12 ? 0.12 : dir, 1);
 
-  for (const [px, s] of [[-10, passo], [10, -passo]]) {
-    const ergue = Math.max(0, s) * 5;
-    linha(c, [[px, -14 - pulo], [px + s * 3, -6 - ergue]], '#5a3820', 5);
-    caixa(c, px - 6 + s * 4, -8 - ergue, 13, 7, 3, '#c8323a');
-    caixa(c, px - 7 + s * 4, -2.5 - ergue, 15, 2.5, 1.2, '#f6ecd8');
+  // Cada pé passa meia volta no chão, indo para trás, e meia volta no ar, indo
+  // para a frente. O outro faz o mesmo com meia volta de atraso.
+  const sentado = assado >= 0;
+  if (sentado) { caixa(c, -21, -15, 42, 16, 5, '#7b4a2a'); bola(c, 0, -14, 21, '#d8b77c', 5); }
+  for (const [px, f] of sentado ? [] : [[-10, fase], [10, fase + Math.PI]]) {
+    if (patina > 0.05 && px < 0) { // o pé de trás sai do gelo
+      const a = patina * 13;
+      c.beginPath(); c.moveTo(px, -15); c.quadraticCurveTo(px - a * 0.6, -10, px - a * 1.3, -6 - a * 0.6); c.strokeStyle = '#5a3820'; c.lineWidth = 5; c.lineCap = 'round'; c.stroke();
+      c.save(); c.translate(px - a * 1.4, -a * 0.6); c.rotate(patina * 0.5); caixa(c, -6, -8, 13, 7, 3, '#c8323a'); caixa(c, -7, -2.5, 15, 2.5, 1.2, '#f6ecd8'); c.restore();
+      continue;
+    }
+    const frente = Math.cos(f) * 9 * passada, ergue = Math.max(0, -Math.sin(f)) * 9 * passada;
+    c.beginPath(); c.moveTo(px, -15 - pulo);
+    c.quadraticCurveTo(px + frente * 0.5 + ergue * 0.7, -11 - ergue, px + frente, -6 - ergue);
+    c.strokeStyle = '#5a3820'; c.lineWidth = 5; c.lineCap = 'round'; c.stroke();
+    c.save(); c.translate(px + frente, -ergue); c.rotate(ergue ? Math.cos(f) * -0.35 * passada : 0);
+    caixa(c, -6, -8, 13, 7, 3, '#c8323a'); caixa(c, -7, -2.5, 15, 2.5, 1.2, '#f6ecd8');
+    c.restore();
   }
 
+  // Estica no alto, amassa no chão: é o que dá peso ao boneco.
+  const estica = (Math.abs(Math.sin(fase)) - 0.5) * 0.045 * passada + respira * 0.011;
   c.translate(0, -pulo);
-  c.rotate(passo * 0.03);
-  const braco = (ox, s) => {
-    const mx = ox + Math.sign(ox) * 9 + s * 3, my = -25 + Math.abs(s) * -3;
-    linha(c, [[ox, -45], [ox + Math.sign(ox) * 7, -36], [mx, my]], '#5a3820', 4.5);
+  c.rotate(inclina + passo * 0.025 + (remexer ? Math.sin(remexer * 0.8) * 0.035 : 0));
+  c.scale(1 - estica, 1 + estica);
+  // Os dois braços são iguais e saem de trás do corpo. Só passam para a frente
+  // quando fazem alguma coisa: mexer no armário ou segurar o presente.
+  const braco = (lado, s) => {
+    const mx = lado * (35 + patina * 9) + s * 6, my = -25 - Math.abs(s) * 4 + respira - patina * (20 + Math.sin(t / 260 + lado) * 4);
+    linha(c, [[lado * 23, -45], [lado * 32 + s * 2, -36], [mx, my]], '#5a3820', 4.5);
     bola(c, mx, my + 2, 5, '#2f7a4b');
     caixa(c, mx - 4.5, my - 4, 9, 3, 1.5, '#f6ecd8');
   };
-  if (!remexer && !mao && !trofeu) braco(27, passo);
-  c.drawImage(corpoPronto(av, escala), -PE_X, -PE_Y, LARG, ALT);
+  if (!remexer) { braco(-1, -passo); if (!mao && !trofeu && !sentado) braco(1, passo); }
+  const { corpo, gorro } = corpoPronto(av, escala);
+  c.drawImage(corpo, -PE_X, -PE_Y, LARG, ALT);
+  if (t && (t + semente * 900) % 3900 < 130) { // piscada
+    for (const ox of [-9, 10]) { bola(c, ox, -62, 4.8, OPCOES.madeira[av.madeira].claro, 5.4); linha(c, [[ox - 3.5, -61], [ox + 3.5, -61]], '#4a2c18', 1.5); }
+  }
+  if (gorro) { // o gorro atrasa um pouco em relação ao corpo
+    c.save(); c.translate(0, -83); c.rotate(-inclina * 0.9 + Math.sin(fase * 2) * 0.035 * passada + respira * 0.012); c.translate(0, 83);
+    c.drawImage(gorro, -PE_X, -PE_Y, LARG, ALT); c.restore();
+  }
   if (porta > 0) desenharPortasAbertas(c, OPCOES.madeira[av.madeira], porta);
   if (remexer) {
     // as duas mãos somem e aparecem na abertura, cada uma no seu ritmo
@@ -240,14 +275,32 @@ export function desenharAvatar(c, av, x, y, { fase = 0, dir = 1, escala = 1, por
   } else {
     if (mao) {
       linha(c, [[26, -45], [33, -37], [35, -30]], '#5a3820', 4.5);
-      c.save(); c.translate(36, -31); c.scale(0.36, 0.36); desenharPresente(c, mao, 0, 0); c.restore();
+      c.save(); c.translate(36, -31 + passo); c.rotate(-inclina); c.scale(0.36, 0.36); desenharPresente(c, mao, 0, 0); c.restore();
       bola(c, 35, -28.5, 5, '#2f7a4b');
     }
     if (trofeu) {
       c.beginPath(); c.moveTo(26, -45); c.quadraticCurveTo(40, -52, 42, -70); c.strokeStyle = '#5a3820'; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
       desenharTrofeu(c, 42, -73, 0.27); bola(c, 42, -72, 5, '#2f7a4b'); caixa(c, 37.5, -69, 9, 3, 1.5, '#f6ecd8');
     }
-    braco(-24, -passo);
+  }
+  if (sentado) {
+    for (const px of [-10, 10]) { caixa(c, px - 3, -14, 6, 9, 2, '#5a3820'); caixa(c, px - 7, -7, 14, 7, 3, '#c8323a'); caixa(c, px - 8, -1.5, 16, 2.5, 1.2, '#f6ecd8'); }
+    // o graveto estica até o fogo e, quando fica dourado, vai para a boca
+    const come = Math.min(1, Math.max(0, assado - 1) * 3), hx = 36 - come * 12, hy = -34 - come * 12, px = 68 - come * 60, py = -44 - come * 10;
+    linha(c, [[24, -44], [33, -41], [hx, hy]], '#5a3820', 4.5);
+    linha(c, [[hx - 3, hy + 2], [px, py]], '#8a5a34', 2.4);
+    if (assado < 1.4) {
+      const q = Math.min(1, assado), cor = `rgb(${255 - q * 45},${250 - q * 105},${240 - q * 170})`;
+      caixa(c, px - 6, py - 5.5, 12, 11, 3.5, cor); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(px - 3, py - 3.5, 3, 2);
+    }
+    bola(c, hx, hy, 5, '#2f7a4b');
+  }
+  if (nevado > 0) { // derrete de cima para baixo
+    c.globalAlpha = Math.min(1, nevado * 2);
+    const topo = av.gorro === 'nenhum' ? -84 : -106, n = 0.4 + nevado * 0.6;
+    bola(c, 0, topo, 19 * n, '#fafdfb', 8 * n); bola(c, -9, topo + 3, 10 * n, '#fafdfb', 7 * n); bola(c, 11, topo + 3, 9 * n, '#eef6f2', 6 * n);
+    for (const [x, y, g] of [[-20, -80, 9], [19, -79, 9], [-13, -52, 5], [14, -46, 6], [4, -70, 4]]) bola(c, x, y, g * n, '#fafdfb', g * n * 0.7);
+    c.globalAlpha = 1;
   }
   c.restore();
 }
