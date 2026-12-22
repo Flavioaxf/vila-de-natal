@@ -1,0 +1,296 @@
+// PALCO — a cena grande que cobre a vila na premiação, no sorteio e na abertura.
+// A premiação acontece num teatro, com cortina e refletores. O amigo secreto
+// acontece dentro de um armário gigante, cujas portas se abrem para começar.
+//
+// Uma CENA é um objeto: { chave, tipo, sobre, titulo, legenda, depois, ... }.
+// Cada tipo tem uma função de desenho que recebe "t", os milissegundos desde
+// que a cena começou. Como tudo depende só de t, não há estado para bagunçar:
+// quem recarrega a página no meio começa com t enorme e vê o final direto.
+
+import { desenharAvatar, AVATAR_PADRAO } from './avatar.js';
+import { desenharPresente, EMBRULHO } from './presente.js';
+import { prepararCanvas } from './opcoes.js';
+import { desenharTrofeu } from './trofeu.js';
+
+const $ = (id) => document.getElementById(id);
+const FIM = 1e7;
+// que fração de um trecho (que começa em "de" e dura "dura") já passou, de 0 a 1
+const trecho = (t, de, dura) => Math.min(1, Math.max(0, (t - de) / dura));
+const suave = (k) => k * k * (3 - 2 * k);
+const quique = (k) => (k >= 1 ? 1 : 1 + 2 ** (-9 * k) * Math.sin((k * 9 - 0.75) * 2.1));
+export const VENCEU = 2600; // em que momento da cena o envelope revela o nome
+const CORES = ['#c8323a', '#e8b23a', '#f6ecd8', '#3b8a5a', '#5ab4dc'];
+
+export class Palco {
+  cena = null; #t0 = 0; #abriu = 0; #cortina = 0; #fechando = false; #antes = 0; #espera = 0; #quadro = 0;
+  constructor() {
+    this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    new ResizeObserver(() => this.#medir()).observe($('palco-tela'));
+  }
+  get tempo() { return performance.now() - this.#t0; }
+
+  // animar = false: mostra logo o resultado (quem chegou atrasado)
+  mostrar(cena, animar = true) {
+    const nova = cena.chave !== this.cena?.chave;
+    if (!this.cena) { this.#abriu = this.#antes = performance.now(); this.#cortina = 0; }
+    this.cena = cena;
+    if (nova) {
+      this.#t0 = performance.now() - (animar && !this.calma ? 0 : FIM);
+      clearTimeout(this.#espera);
+      this.#textos(cena);
+      this.#indicados(cena, animar && !this.calma);
+      // a cortina só reabre depois de ter fechado de todo
+      this.#fechando = !!cena.fecharCortina && animar && !this.calma;
+      // "depois" troca o texto na hora certa da animação, para não dar spoiler
+      if (cena.depois) this.#espera = setTimeout(() => this.#textos({ ...cena, ...cena.depois }), Math.max(0, cena.depois.ms - this.tempo));
+    }
+    if ($('palco').hidden) { $('palco').hidden = false; this.#medir(); }
+    if (!this.#quadro) this.#quadro = requestAnimationFrame(this.#pintar);
+  }
+  esconder() {
+    this.cena = null; $('palco').hidden = true;
+    clearTimeout(this.#espera); cancelAnimationFrame(this.#quadro); this.#quadro = 0;
+  }
+  #textos({ sobre = '', titulo = '', legenda = '', destaque = false, aoMostrar }) {
+    $('palco-sobre').textContent = sobre; $('palco-titulo').textContent = titulo; $('palco-legenda').textContent = legenda;
+    $('palco-legenda').classList.toggle('destaque', destaque);
+    aoMostrar?.();
+  }
+  // Os indicados são HTML por cima do canvas: o texto fica nítido, quebra linha
+  // sozinho e o leitor de tela lê. O CSS faz cada um surgir na sua vez.
+  #indicados({ indicados = [] }, animar) {
+    const ol = $('palco-indicados');
+    ol.hidden = !indicados.length;
+    ol.classList.toggle('muitos', indicados.length > 5);
+    ol.replaceChildren(...indicados.map((x, i) => {
+      const li = document.createElement('li');
+      li.style.animationDelay = animar ? `${1300 + i * (indicados.length > 5 ? 500 : 900)}ms` : '-10s';
+      const nome = document.createElement('strong'); nome.textContent = x.nome;
+      li.append(retrato(x), nome);
+      return li;
+    }));
+  }
+  #medir() {
+    const cv = $('palco-tela');
+    this.larg = cv.clientWidth; this.alt = cv.clientHeight;
+    if (this.larg && this.alt) this.c = prepararCanvas(cv, this.larg, this.alt);
+  }
+
+  #pintar = (agora) => {
+    this.#quadro = requestAnimationFrame(this.#pintar);
+    if (!this.c || !this.cena || $('vila').hidden) return;
+    const { c, larg, alt } = this, t = agora - this.#t0;
+    // a área livre entre os textos é medida no HTML; a cena se encaixa nela
+    const area = $('palco-cena').getBoundingClientRect(), base = $('palco').getBoundingClientRect();
+    const z = Math.min(area.width / 360, area.height / 265, 2.1), chao = area.bottom - base.top - 12;
+    const { teatro } = this.cena;
+    if (teatro) teatroFundo(c, larg, alt, chao, this.calma ? 0 : agora); else fundo(c, larg, alt, chao);
+    c.save(); c.translate(larg / 2, chao); c.scale(z, z);
+    CENAS[this.cena.tipo](c, Math.max(0, t), this.cena, agora);
+    c.restore();
+    if (teatro) {
+      const dt = agora - this.#antes, alvo = this.#fechando || this.cena.cortinaFechada ? 0 : 1;
+      this.#cortina = this.calma ? alvo : alvo ? Math.min(1, this.#cortina + dt / 1100) : Math.max(0, this.#cortina - dt / 500);
+      if (!this.#cortina) this.#fechando = false;
+      cortina(c, larg, alt, chao, suave(this.#cortina), agora);
+    } else portas(c, larg, alt, this.calma ? 1 : suave(trecho(agora, this.#abriu, 900)));
+    this.#antes = agora;
+  };
+}
+
+// ---------- cenário ----------
+function fundo(c, larg, alt, chao) {
+  c.fillStyle = '#2f1d12'; c.fillRect(0, 0, larg, alt);
+  c.fillStyle = 'rgba(179,119,72,.09)';
+  for (let x = larg / 2 % 92 - 92; x < larg; x += 92) c.fillRect(x, 0, 88, chao);
+  c.fillStyle = '#7b4a2a'; c.fillRect(0, chao - 14, larg, alt); c.fillStyle = '#9a6238'; c.fillRect(0, chao - 14, larg, 5);
+  // luz de cima
+  c.fillStyle = 'rgba(246,216,150,.10)'; c.beginPath(); c.moveTo(larg / 2 - 50, 0); c.lineTo(larg / 2 + 50, 0); c.lineTo(larg / 2 + 260, chao); c.lineTo(larg / 2 - 260, chao); c.fill();
+}
+// As duas portas: k = 0 fechadas, 1 abertas (sobra só uma beirada de cada lado).
+function portas(c, larg, alt, k) {
+  const beira = Math.min(26, larg * 0.03), w = larg / 2 + (beira - larg / 2) * k;
+  for (const s of [0, 1]) {
+    c.save(); if (s) { c.translate(larg, 0); c.scale(-1, 1); }
+    c.fillStyle = '#9a6238'; c.fillRect(0, 0, w, alt); c.fillStyle = '#6e4426'; c.fillRect(w - 5, 0, 5, alt);
+    if (w > 90) {
+      c.strokeStyle = '#7b4a2a'; c.lineWidth = 6; c.strokeRect(w * 0.14, alt * 0.07, w * 0.68, alt * 0.38); c.strokeRect(w * 0.14, alt * 0.53, w * 0.68, alt * 0.38);
+      c.fillStyle = '#e8b23a'; c.beginPath(); c.arc(w - 22, alt / 2, 9, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  }
+}
+// Imagem do indicado; sem ela, o armário da pessoa; sem conta na vila, o troféu.
+function retrato({ imagem, avatar }) {
+  if (imagem) return Object.assign(new Image(), { src: imagem, alt: '' });
+  const cv = document.createElement('canvas'), c = prepararCanvas(cv, 150, 150);
+  if (avatar) boneco(c, avatar, 75, 142, 1.12); else desenharTrofeu(c, 75, 132, 0.68);
+  return cv;
+}
+
+// ---------- teatro ----------
+function teatroFundo(c, larg, alt, chao, agora) {
+  c.fillStyle = '#3a0d14'; c.fillRect(0, 0, larg, alt);
+  for (let x = -20; x < larg; x += 54) { c.fillStyle = 'rgba(120,28,38,.55)'; c.fillRect(x, 0, 27, chao); }
+  // palco de madeira, com a luz caindo no meio
+  c.fillStyle = '#54301d'; c.fillRect(0, chao - 26, larg, alt); c.fillStyle = '#7b4a2a'; c.fillRect(0, chao - 26, larg, 4);
+  c.fillStyle = 'rgba(255,226,160,.16)'; c.beginPath(); c.ellipse(larg / 2, chao - 2, Math.min(larg * 0.45, 420), 20, 0, 0, Math.PI * 2); c.fill();
+  // refletores que passeiam devagar
+  const pe = Math.min(larg * 0.36, 330);
+  for (const [s, fase] of [[-1, 0], [1, 2.1]]) {
+    const ox = larg / 2 + s * larg * 0.36, alvo = larg / 2 - s * 30 + Math.sin(agora / 2600 + fase) * 60;
+    c.fillStyle = 'rgba(255,226,160,.11)'; c.beginPath(); c.moveTo(ox - 14, 0); c.lineTo(ox + 14, 0); c.lineTo(alvo + pe / 2, chao); c.lineTo(alvo - pe / 2, chao); c.fill();
+  }
+}
+// Cortina de veludo: k = 0 fechada, 1 aberta. O babado de cima não se mexe.
+function cortina(c, larg, alt, chao, k, agora) {
+  const beira = Math.max(26, larg * 0.075), w = larg / 2 + 2 + (beira - larg / 2) * k, dobras = 9, d = w / dobras, fim = chao + 6;
+  for (const s of [0, 1]) {
+    c.save(); if (s) { c.translate(larg, 0); c.scale(-1, 1); }
+    c.fillStyle = '#a3212d'; c.fillRect(0, 0, w, fim); // evita frestas entre as dobras
+    for (let i = 0; i < dobras; i++) {
+      const balanca = Math.sin(agora / 900 + i) * 1.5 * (1 - k * 0.6);
+      c.fillStyle = i % 2 ? '#a3212d' : '#c8323a'; c.beginPath(); c.moveTo(i * d, 0); c.lineTo((i + 1) * d + 0.5, 0); c.lineTo((i + 1) * d + 0.5 + balanca, fim); c.lineTo(i * d + balanca, fim); c.fill();
+      c.fillStyle = 'rgba(60,8,16,.28)'; c.fillRect(i * d + d * 0.72, 0, d * 0.28, fim);
+    }
+    c.fillStyle = '#e8b23a'; c.fillRect(0, fim - 9, w, 5);
+    c.restore();
+  }
+  // babado com franja dourada
+  const n = Math.max(5, Math.round(larg / 130)), g = larg / n, h = Math.min(46, alt * 0.06);
+  for (let i = 0; i < n; i++) {
+    c.fillStyle = '#e8b23a'; c.beginPath(); c.ellipse(i * g + g / 2, h * 0.42, g / 2 + 1, h * 0.72 + 4, 0, 0, Math.PI); c.fill();
+    c.fillStyle = i % 2 ? '#b32834' : '#c8323a'; c.beginPath(); c.ellipse(i * g + g / 2, h * 0.42, g / 2 + 1, h * 0.72, 0, 0, Math.PI); c.fill();
+  }
+  c.fillStyle = '#8f1c27'; c.fillRect(0, 0, larg, h * 0.45);
+  // luzinhas da ribalta
+  const m = Math.floor(larg / 46);
+  for (let i = 0; i <= m; i++) { const x = (larg - m * 46) / 2 + i * 46; c.fillStyle = 'rgba(255,226,160,.25)'; c.beginPath(); c.arc(x, chao + 14, 9, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffe2a0'; c.beginPath(); c.arc(x, chao + 14, 4, 0, Math.PI * 2); c.fill(); }
+}
+function microfone(c, x, topo) {
+  c.strokeStyle = '#1c1412'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, topo + 6); c.lineTo(x + 7, topo); c.stroke();
+  c.fillStyle = '#1c1412'; c.beginPath(); c.ellipse(x, 0, 13, 4, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#8d9490'; c.beginPath(); c.arc(x + 9, topo - 2, 6, 0, Math.PI * 2); c.fill();
+}
+function quadro(c, foto, x, y, lado) {
+  const k = lado / Math.max(foto.naturalWidth, foto.naturalHeight), w = foto.naturalWidth * k, h = foto.naturalHeight * k;
+  c.fillStyle = '#b8892e'; c.fillRect(x - w / 2 - 8, y - h / 2 - 8, w + 16, h + 16); c.fillStyle = '#f2cc5c'; c.fillRect(x - w / 2 - 5, y - h / 2 - 5, w + 10, h + 10);
+  c.fillStyle = '#1d070b'; c.fillRect(x - w / 2, y - h / 2, w, h); c.drawImage(foto, x - w / 2, y - h / 2, w, h);
+}
+
+function confete(c, t) {
+  if (t < 0 || t > 5200) return;
+  for (let i = 0; i < 70; i++) {
+    const vai = t / 1000 - (i % 7) * 0.05; if (vai < 0) continue;
+    const x = Math.sin(i * 12.9) * 175 * Math.min(1, vai * 1.6) + Math.sin(vai * 3 + i) * 8;
+    const y = -120 - Math.abs(Math.cos(i * 7.7)) * 170 * Math.sin(Math.min(1, vai * 1.2) * Math.PI / 2) + 95 * Math.max(0, vai - 0.6) ** 1.25;
+    if (y > 0) continue;
+    c.save(); c.translate(x, y); c.rotate(vai * 4 + i); c.fillStyle = CORES[i % 5]; c.fillRect(-3.5, -2, 7, 4 * Math.abs(Math.cos(vai * 5 + i)) + 0.5); c.restore();
+  }
+}
+function boneco(c, av, x, y, k, extra = {}) {
+  c.save(); c.translate(x, y); c.scale(k, k); desenharAvatar(c, av, 0, 0, { escala: 4, ...extra }); c.restore();
+}
+function estrela(c, x, y, r) {
+  c.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  c.closePath(); c.fillStyle = '#f2cc5c'; c.fill(); c.strokeStyle = '#c9932a'; c.lineWidth = 2; c.stroke();
+}
+function papel(c, x, y, w, h, texto, giro = 0) {
+  c.save(); c.translate(x, y); c.rotate(giro);
+  c.fillStyle = '#fff8e8'; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, 2); c.fill();
+  if (texto) { c.fillStyle = '#123829'; c.font = `700 ${h * 0.5}px "DM Sans", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texto, 0, 1, w - 8); }
+  c.restore();
+}
+
+// ---------- as cenas ----------
+const CENAS = {
+  // Só o Armando esperando.
+  espera(c, t, cena, agora) { boneco(c, AVATAR_PADRAO, 0, 0, 1.85, { fase: 0, porta: agora % 6000 < 500 ? Math.sin((agora % 6000) / 500 * Math.PI) * 0.25 : 0 }); },
+
+  // Só o teatro: quem aparece são os indicados, em HTML.
+  vazio() {},
+  // O Armando abre a cerimônia com o troféu na mão.
+  mestre(c, t, cena, agora) { boneco(c, AVATAR_PADRAO, 0, Math.abs(Math.sin(agora / 900)) * -2, 1.75, { trofeu: true }); },
+
+  // O envelope treme e abre; o vencedor sobe ao palco com o troféu e fica ali,
+  // no microfone, pelo tempo que o discurso durar.
+  vencedor(c, t, { avatar, foto }, agora) {
+    if (t < VENCEU) {
+      const abre = suave(trecho(t, VENCEU - 700, 600)), treme = t < VENCEU - 700 ? Math.sin(t / 22) * Math.min(4, t / 350) : 0;
+      c.save(); c.translate(treme, -118); c.rotate(treme * 0.008); c.scale(1.25, 1.25);
+      c.fillStyle = '#fff8e8'; c.fillRect(-46, -10 - 46 * abre, 92, 60);
+      c.fillStyle = '#e8b23a'; c.beginPath(); c.roundRect(-58, -18, 116, 76, 4); c.fill();
+      c.strokeStyle = '#b8892e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-58, 56); c.lineTo(0, 14); c.lineTo(58, 56); c.stroke();
+      c.fillStyle = '#f2cc5c'; c.beginPath(); c.moveTo(-58, -17); c.lineTo(58, -17); c.lineTo(0, -17 + 44 * (1 - 2 * abre)); c.fill(); c.stroke();
+      if (abre < 0.4) { c.fillStyle = '#c8323a'; c.beginPath(); c.arc(0, 24, 9, 0, Math.PI * 2); c.fill(); }
+      c.restore();
+      return;
+    }
+    const k = quique(trecho(t, VENCEU, 900)), anda = trecho(t, VENCEU, 1000);
+    const px = foto ? 74 : 0;
+    if (foto) { c.save(); c.translate(avatar ? -78 : -62, -132); c.scale(k, k); quadro(c, foto, 0, 0, avatar ? 138 : 165); c.restore(); }
+    if (avatar) {
+      boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? Math.abs(Math.sin(agora / 420)) * -3 : 0, 1.6, { trofeu: true, fase: anda < 1 ? agora / 90 : 0 });
+      microfone(c, px - 34, -78);
+    } else {
+      // vencedor que não é da vila (um meme, uma dupla): o troféu fica no pedestal
+      c.fillStyle = '#7b4a2a'; c.fillRect(px + 22 - 34, -62, 68, 62); c.fillStyle = '#9a6238'; c.fillRect(px + 22 - 40, -70, 80, 10);
+      desenharTrofeu(c, px + 22, -70, 0.85 * k);
+    }
+    confete(c, t - VENCEU);
+  },
+
+  // Os nomes giram e caem no gorro; ele chacoalha; sobe um papel dobrado.
+  gorro(c, t, { nomes, tirou, abertoEm }, agora) {
+    const mexe = t > 2900 && t < 3900 ? Math.sin(t / 40) * 0.09 : 0, sobe = quique(trecho(t, 3900, 900));
+    c.save(); c.scale(1.12, 1.12); c.rotate(mexe);
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, 0, 60, 7, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#6b1a20'; c.beginPath(); c.ellipse(0, -98, 54, 11, 0, 0, Math.PI * 2); c.fill();
+    nomes.forEach((nome, i) => {
+      const k = trecho(t, 300 + i * 80, 1700); if (k >= 1) return;
+      const giro = (i / nomes.length) * Math.PI * 2 + k * 6, r = 140 * (1 - k * k);
+      papel(c, Math.cos(giro) * r, -165 + 62 * k * k + Math.sin(giro) * r * 0.3, 62, 18, nome, Math.sin(giro) * 0.12);
+    });
+    if (t > 3900) {
+      const abre = abertoEm ? suave(trecho(agora, abertoEm, 450)) : 0;
+      papel(c, 0, -98 - 58 * sobe + Math.sin(agora / 500) * 2, 40 + 130 * abre, 28 + 16 * abre, abre > 0.7 ? tirou : '');
+      if (!abre && sobe > 0.5) { c.fillStyle = '#c8323a'; c.beginPath(); c.arc(0, -98 - 58 * sobe + Math.sin(agora / 500) * 2, 5, 0, Math.PI * 2); c.fill(); }
+    }
+    c.fillStyle = '#c8323a'; c.beginPath(); c.moveTo(-54, -92); c.lineTo(54, -92); c.bezierCurveTo(50, -40, 40, -4, 6, -2); c.bezierCurveTo(-30, 0, -46, -40, -54, -92); c.fill();
+    c.fillStyle = '#a82630'; c.beginPath(); c.moveTo(54, -92); c.bezierCurveTo(50, -40, 40, -4, 6, -2); c.bezierCurveTo(26, -24, 32, -56, 32, -92); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-62, -98, 124, 21, 10); c.fill();
+    c.beginPath(); c.arc(52, -10, 11, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#c8323a'; c.lineWidth = 7; c.beginPath(); c.moveTo(10, -6); c.lineTo(42, -9); c.stroke();
+    c.restore();
+    if (abertoEm) confete(c, agora - abertoEm);
+  },
+
+  // Fechado: quem entrega ao lado da caixa. Aberto: solta a fita, levanta a
+  // tampa, o conteúdo sobe e quem ganhou entra correndo.
+  abertura(c, t, { de, emb, aberto, foto, para, temCarta }, agora) {
+    if (de) boneco(c, de, -122, 0, 1.15);
+    if (!emb) { estrela(c, 0, -60, 40); if (!aberto) return; }
+    const a = emb ? EMBRULHO.formato[emb.formato].a * 1.25 : 80;
+    const e = !aberto ? undefined : {
+      laco: 1 - trecho(t, 100, 300), fitaH: 1 - trecho(t, 400, 300), fitaV: 1 - trecho(t, 600, 300), papel: 1, tampa: 1 - suave(trecho(t, 950, 650)),
+    };
+    const sai = aberto ? suave(trecho(t, 1500, 750)) : 0;
+    const conteudo = () => {
+      if (!sai) return;
+      const lado = 128 * (0.3 + 0.7 * sai), y = -a + 30 - (30 + 14) * sai;
+      if (foto) { const k = (0.3 + 0.7 * sai) * Math.min(185 / foto.naturalWidth, (248 - a) / foto.naturalHeight), w = foto.naturalWidth * k, h = foto.naturalHeight * k; c.drawImage(foto, -w / 2, y - h, w, h); }
+      else if (temCarta) {
+        c.fillStyle = '#fff8e8'; c.fillRect(-lado / 2, y - lado * 0.66, lado, lado * 0.66); c.strokeStyle = '#d3c3a2'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(-lado / 2, y - lado * 0.66); c.lineTo(0, y - lado * 0.26); c.lineTo(lado / 2, y - lado * 0.66); c.stroke();
+        c.fillStyle = '#c8323a'; c.beginPath(); c.arc(0, y - lado * 0.26, 8, 0, Math.PI * 2); c.fill();
+      }
+    };
+    if (emb) {
+      if (sai < 1) conteudo();
+      const balanca = !aberto && agora % 2400 < 350 ? Math.sin(agora / 22) * 0.03 : 0;
+      c.save(); c.rotate(balanca); c.scale(1.25, 1.25); desenharPresente(c, emb, 0, 0, e); c.restore();
+      if (sai === 1) conteudo();
+    }
+    if (aberto && para) { const k = trecho(t, 2300, 700); if (k > 0) boneco(c, para, 260 - 122 * k, k === 1 ? Math.abs(Math.sin(agora / 260)) * -6 : 0, 1.15, { dir: -1, fase: k < 1 ? agora / 90 : 0 }); }
+    if (aberto) confete(c, t - 2300);
+  },
+};

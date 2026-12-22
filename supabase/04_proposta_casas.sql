@@ -1,5 +1,5 @@
 -- =====================================================================
--- VILA DE NATAL · 03 · PROPOSTA para casas e premiações
+-- VILA DE NATAL · 04 · PROPOSTA para decorar casas e deixar recados
 -- Ainda não precisa rodar: o site não usa estas tabelas. As funções que
 -- leem e escrevem nelas entram junto com cada funcionalidade.
 -- =====================================================================
@@ -20,18 +20,6 @@ create table if not exists public.recados (
 );
 create index if not exists recados_por_casa on public.recados (casa_id, criado_em desc);
 
--- Item 3: a votação é no Google Forms, então não existe tabela de votos.
--- O vencedor só é entregue ao site depois de "revelada_em" ser preenchido,
--- senão alguém curioso acharia o resultado antes da hora.
-create table if not exists public.premiacoes (
-  id           int generated always as identity primary key,
-  ordem        int not null unique,
-  categoria    text not null,
-  vencedor_id  int references public.participantes(id) on delete set null,
-  revelada_em  timestamptz
-);
-
 alter table public.casas      enable row level security;
 alter table public.recados    enable row level security;
-alter table public.premiacoes enable row level security;
-revoke all on public.casas, public.recados, public.premiacoes from anon, authenticated;
+revoke all on public.casas, public.recados from anon, authenticated;

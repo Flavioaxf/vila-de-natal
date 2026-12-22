@@ -3,3 +3,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 .claude/
+# categorias e fotos dos indicados: vão para o banco, nunca para o repositório público
+premia*/
+Premia*/
+premia*.json

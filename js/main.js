@@ -5,12 +5,13 @@ import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
 import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
-import { Mundo, Tela } from './mundo.js';
+import { Mundo, Tela, DURACAO_GESTO } from './mundo.js';
 import { OPCOES, AVATAR_PADRAO, normalizarAvatar, avatarAleatorio, desenharAvatar } from './avatar.js';
 import { normalizarEmbrulho } from './presente.js';
 import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { abrirBancada, fecharBancada } from './bancada.js';
 import { abrirInventario } from './inventario.js';
+import { criarNoite } from './noite.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CHAT = 120;
@@ -172,6 +173,7 @@ async function deixarNaArvore() {
   vila.eu.mao = null;
   vila.rede.enviar('mao', { id: sessao.eu.id, mao: null, arvore: true });
   atualizarArvore();
+  vila.noite.atualizar();
 }
 
 // A câmera vai até a mesa, a cortina fecha e a bancada abre.
@@ -267,8 +269,22 @@ async function abrirVila() {
 
   rede.aoReceber = receber;
   rede.aoMudarPresenca = conferirPresenca;
-  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); };
+  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); vila?.noite.atualizar(); };
   rede.aoCair = () => { $('estado').hidden = false; };
+  vila.noite = criarNoite({
+    token: () => sessao.token,
+    nomes: () => participantes.map((p) => p.nome),
+    online: () => [...mundo.pessoas.values()].map(({ id, nome }) => ({ id, nome })),
+    avisarTodos() { vila.orcamento.gastar(-99); rede.enviar('noite', { id: sessao.eu.id }); },
+    irPara: irParaLugar,
+    emCasa: () => eu.local === sessao.eu.id,
+    presenteOnde: () => presente?.onde ?? null,
+    async aoMudarSorteio() { // o presente antigo não existe mais no banco
+      await carregarInventario();
+      if (vila && !presente && eu.mao) segurar(null);
+    },
+    aoMudarArvore: atualizarArvore,
+  });
   rede.entrar(cartao());
   atualizarArvore();
   carregarInventario();
@@ -293,7 +309,8 @@ async function abrirVila() {
 
 async function fecharVila() {
   if (!vila) return;
-  const { rede, relogio, quadro, respostaMarcada } = vila;
+  const { rede, relogio, quadro, respostaMarcada, noite } = vila;
+  noite.fechar();
   vila = null;
   fecharBancada();
   $('inventario').close();
@@ -332,6 +349,7 @@ function receber(tipo, d) {
     if (tipo === 'oi' && d.s !== estaAba) outroLugar();
     return;
   }
+  if (tipo === 'noite') { vila.noite.atualizar(); return; }
   vila.vistoEm.set(id, performance.now());
   let p = mundo.pessoas.get(id);
 
@@ -352,7 +370,7 @@ function receber(tipo, d) {
   } else if (tipo === 'visual' && p) {
     p.avatar = normalizarAvatar(d.avatar);
   } else if (tipo === 'mao' && p) {
-    if (d.arvore) { p.mao = null; atualizarArvore(); } else mundo.vasculhar(p, lerMao(d.mao));
+    if (d.arvore) { p.mao = null; atualizarArvore(); vila.noite.atualizar(); } else mundo.vasculhar(p, lerMao(d.mao));
   } else if (tipo === 'fala' && p) {
     const texto = String(d.t ?? '').trim().slice(0, MAX_CHAT);
     if (texto) { mundo.falar(p, texto); registrar(p.nome, texto); }
@@ -420,7 +438,7 @@ $('tela').addEventListener('pointerdown', (ev) => {
 
 // Descobre em que a pessoa clicou, caminha até lá e, ao chegar, faz a ação.
 function irPara(destino) {
-  const { tela, eu, mundo, lugar } = vila;
+  const { eu, mundo, lugar } = vila;
   let aoChegar = null;
   const perto = (o, meiaLargura, acima, abaixo = 0) => Math.abs(destino.x - o.x) < meiaLargura && destino.y > o.y - acima && destino.y < o.y + abaixo;
 
@@ -437,12 +455,34 @@ function irPara(destino) {
     } else if (eu.mao && perto(ARVORE, 115, 250, 55)) { destino = { x: ARVORE.x, y: ARVORE.y + 72 }; aoChegar = deixarNaArvore; }
   }
 
+  andarAte(destino, aoChegar);
+}
+
+function andarAte(destino, aoChegar = null) {
+  const { tela, eu, mundo, lugar } = vila;
   mundo.avancar();
   eu.caminho = acharCaminho(lugar.grade, eu, destino);
   const fim = eu.caminho.at(-1);
   if (fim) tela.marca = { ...fim, t: performance.now() };
   vila.aoChegar = aoChegar;
   vila.movimentoPendente = true; // sai já no próximo quadro, se houver ficha
+}
+
+// Os atalhos da faixa: ir para casa, ir para a árvore ou levar o presente até ela.
+async function irParaLugar(onde) {
+  const esta = vila;
+  if (esta.tela.foco) return;
+  if (onde === 'levar' && presente?.onde === 'dentro') { presente.onde = 'mao'; segurar(presente.embrulho); await espera(DURACAO_GESTO); }
+  if (vila !== esta) return;
+  if (esta.eu.local) await sairDaCasa();
+  if (vila !== esta) return;
+  const casa = esta.mapa.casas.find((k) => k.dono === sessao.eu.id);
+  if (onde === 'casa' && casa) andarAte({ x: casa.x, y: casa.y + 24 }, () => entrarNaCasa(casa));
+  if (onde === 'levar') andarAte({ x: ARVORE.x, y: ARVORE.y + 72 }, deixarNaArvore);
+  if (onde === 'arvore') { // cada um para num ponto diferente da roda
+    const volta = (sessao.eu.id * 2.4) % (Math.PI * 2);
+    andarAte({ x: ARVORE.x + Math.cos(volta) * 210, y: ARVORE.y + 40 + Math.sin(volta) * 95 });
+  }
 }
 
 // ---------- conversar ----------

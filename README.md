@@ -13,17 +13,28 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 ## Ligar o Supabase
 
 1. Crie o projeto em supabase.com (plano Free, região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql` e depois `supabase/02_amigo_secreto.sql`.
+2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql` e `supabase/03_noite.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
 3. Copie `supabase/participantes.exemplo.sql` para `supabase/participantes.sql`, troque os nomes e rode. **O resultado mostra o código de cada pessoa uma única vez**: copie na hora.
 4. Em **Connect**, copie a URL e a *publishable key* para `js/config.js`. Nunca use a *secret key* no site.
 
 Para acrescentar alguém, rode `cadastrar` de novo com o nome novo (quem já existe é ignorado). Para quem perdeu o código: `select public.trocar_codigo('Nome');`
 
+## A noite do dia 25
+
+Quem está marcado como organizador vê um botão vermelho com o próximo passo e o botão **Moderador**, com todas as fases. A ordem: premiação, sorteio na árvore, hora de embrulhar (15 minutos, com "+5 min"), abertura dos presentes e festa livre.
+
+- **Antes da festa:** no Moderador, em Premiação, cadastre cada categoria com os indicados, as imagens e o vencedor, ou importe todas de um `.json`. As imagens ficam no banco, nunca no repositório.
+- **Discurso:** depois de revelar, a tela fica parada até o apresentador apertar "Próxima categoria".
+- **Hora de embrulhar:** quando o último presente chega à árvore, a abertura começa sozinha. Se o tempo acabar antes, o apresentador decide.
+- **Sorteio:** participa quem está na vila na hora. Dá para desmarcar, tirar e incluir pessoas no Moderador.
+- **Testar com pouca gente:** em Moderador, "Ligar o modo teste" põe 5 bonecos no sorteio e inventa os vencedores. "Encerrar o teste" limpa tudo. **Encerre antes da festa.**
+- **Depois de um ensaio com gente de verdade:** "Zerar o ensaio" apaga o sorteio e os presentes. Categorias e cadastros ficam.
+
 ## Amigo secreto
 
 Depois do sorteio, cada um entra na própria casa, clica na mesa e monta o presente. Ele fica guardado no armário da pessoa, que pode pegá-lo na mão e deixá-lo embaixo da árvore da praça. Se o amigo de alguém mudar, o presente dessa pessoa é desfeito.
 
-Tudo no SQL Editor. Nenhuma destas funções mostra quem tirou quem; **não abra a tabela `sorteio`** se for participar.
+O Moderador faz tudo isso. Os comandos abaixo, no SQL Editor, são o plano B. Nenhuma destas funções mostra quem tirou quem; **não abra a tabela `sorteio`** se for participar.
 
 | Quando | Rodar |
 | --- | --- |
@@ -58,9 +69,14 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/inventario.js` | A janela de vasculhar o armário |
 | `js/opcoes.js` | Os botões de escolher cada parte |
 | `supabase/02_amigo_secreto.sql` | Sorteio e presentes |
-| `supabase/03_proposta_casas_premios.sql` | Tabelas propostas para casas e premiações (ainda sem uso) |
+| `js/noite.js` | Etapas da noite, faixa de aviso e painel do apresentador |
+| `js/palco.js` | As cenas grandes: premiação, sorteio e abertura |
+| `js/premios.js` | O editor de categorias do Moderador |
+| `js/trofeu.js`, `js/imagem.js` | Desenho do troféu; redução das imagens escolhidas |
+| `supabase/03_noite.sql` | Etapas da noite, prêmios e ações do apresentador |
+| `supabase/04_proposta_casas.sql` | Proposta para decorar casas e deixar recados (não precisa rodar) |
 
-Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`.
+Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`, `noite.js`, `palco.js`.
 
 ## Limites para lembrar
 

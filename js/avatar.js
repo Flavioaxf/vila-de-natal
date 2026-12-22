@@ -7,6 +7,7 @@
 // cresce para cima (y negativo). Assim "desenhar em x, y" = "pisar em x, y".
 
 import { desenharPresente } from './presente.js';
+import { desenharTrofeu } from './trofeu.js';
 
 export const OPCOES = {
   madeira: {
@@ -202,8 +203,8 @@ function corpoPronto(av, escala) {
 //   fase: avança enquanto anda e balança pernas e braços; 0 = parado
 //   dir:  1 olhando para a direita, -1 para a esquerda
 //   porta: 0 fechada, 1 escancarada; remexer: número que cresce = mãos lá dentro
-//   mao:  embrulho que está segurando
-export function desenharAvatar(c, av, x, y, { fase = 0, dir = 1, escala = 1, porta = 0, remexer = 0, mao = null } = {}) {
+//   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço
+export function desenharAvatar(c, av, x, y, { fase = 0, dir = 1, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false } = {}) {
   const passo = Math.sin(fase), pulo = Math.abs(passo) * 2.5;
   c.save();
   c.translate(x, y);
@@ -226,7 +227,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, dir = 1, escala = 1, por
     bola(c, mx, my + 2, 5, '#2f7a4b');
     caixa(c, mx - 4.5, my - 4, 9, 3, 1.5, '#f6ecd8');
   };
-  if (!remexer && !mao) braco(27, passo);
+  if (!remexer && !mao && !trofeu) braco(27, passo);
   c.drawImage(corpoPronto(av, escala), -PE_X, -PE_Y, LARG, ALT);
   if (porta > 0) desenharPortasAbertas(c, OPCOES.madeira[av.madeira], porta);
   if (remexer) {
@@ -241,6 +242,10 @@ export function desenharAvatar(c, av, x, y, { fase = 0, dir = 1, escala = 1, por
       linha(c, [[26, -45], [33, -37], [35, -30]], '#5a3820', 4.5);
       c.save(); c.translate(36, -31); c.scale(0.36, 0.36); desenharPresente(c, mao, 0, 0); c.restore();
       bola(c, 35, -28.5, 5, '#2f7a4b');
+    }
+    if (trofeu) {
+      c.beginPath(); c.moveTo(26, -45); c.quadraticCurveTo(40, -52, 42, -70); c.strokeStyle = '#5a3820'; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
+      desenharTrofeu(c, 42, -73, 0.27); bola(c, 42, -72, 5, '#2f7a4b'); caixa(c, 37.5, -69, 9, 3, 1.5, '#f6ecd8');
     }
     braco(-24, -passo);
   }

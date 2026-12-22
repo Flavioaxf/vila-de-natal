@@ -8,6 +8,7 @@ import { EMBRULHO, normalizarEmbrulho, embrulhoAleatorio, desenharPresente, avan
 import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { desenharGavetinha, desenharBraco } from './gavetinha.js';
 import { desenharAvatar } from './avatar.js';
+import { prepararImagem, carregar } from './imagem.js';
 
 const $ = (id) => document.getElementById(id);
 const PASSOS = [
@@ -43,35 +44,6 @@ class Animador {
       return k < 1;
     });
   }
-}
-
-// ---------- imagem escolhida ----------
-// A foto é redesenhada pequena aqui mesmo antes de subir: fica leve, perde
-// dados escondidos (como o local da foto) e mantém o fundo transparente do PNG.
-const MAX_IMAGEM = 150000;
-async function prepararImagem(arquivo) {
-  const url = URL.createObjectURL(arquivo);
-  try {
-    const img = await carregar(url);
-    for (const lado of [360, 280, 200, 140, 90]) {
-      const k = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
-      const cv = document.createElement('canvas');
-      cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      // navegador sem WebP (alguns iPhones) devolve PNG sozinho, que também serve
-      const dados = cv.toDataURL('image/webp', 0.85);
-      if (dados.length <= MAX_IMAGEM) return dados;
-    }
-    throw new Error('imagem grande demais');
-  } finally { URL.revokeObjectURL(url); }
-}
-function carregar(src) {
-  return new Promise((ok, falha) => {
-    const img = new Image();
-    img.onload = () => (img.naturalWidth ? ok(img) : falha(new Error('imagem vazia')));
-    img.onerror = () => falha(new Error('imagem inválida'));
-    img.src = src;
-  });
 }
 
 // ---------- a bancada ----------
@@ -121,7 +93,7 @@ export function abrirBancada(dados, avatar, salvar) {
         if (!vivo || vez !== leitura) return;
         imagem = nova; foto = pronta; mostrarFoto();
         anim.por('dentro', 0); if (passo === 1) anim.ir('dentro', 1, 600, 0, elastico);
-      } catch (e) { console.warn(e); if (vivo) $('bancada-erro').textContent = 'Não consegui abrir essa imagem. Tente um PNG ou JPG.'; }
+      } catch (e) { console.warn(e); if (vivo) $('bancada-erro').textContent = 'Este aparelho não abre esse tipo de imagem. Tire um print dela e use o print.'; }
     };
     $('presente-imagem-tirar').onclick = () => { leitura++; imagem = foto = null; mostrarFoto(); };
 

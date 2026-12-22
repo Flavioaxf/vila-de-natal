@@ -38,6 +38,12 @@ const real = {
     rpc('salvar_presente', { p_token: token, p_embrulho: embrulho, p_mensagem: mensagem, p_imagem: imagem, p_para: para }),
   porNaArvore: (token, sim) => rpc('por_na_arvore', { p_token: token, p_sim: sim }),
   presentesDaArvore: (token) => rpc('presentes_da_arvore', { p_token: token }),
+  noiteEstado: (token) => rpc('noite_estado', { p_token: token }),
+  presenteAberto: (token) => rpc('presente_aberto', { p_token: token }),
+  noiteAcao: (token, versao, acao, dados) => rpc('noite_acao', { p_token: token, p_versao: versao, p_acao: acao, p_dados: dados }),
+  listarPremios: (token) => rpc('listar_premios', { p_token: token }),
+  salvarPremio: (token, ordem, premio) => rpc('salvar_premio', { p_token: token, p_ordem: ordem, p_premio: premio }),
+  premioIndicados: (token) => rpc('premio_indicados', { p_token: token }),
 };
 
 const demoLista = DEMO.map((nome, i) => ({ id: i + 1, nome, lote: i }));
@@ -64,6 +70,7 @@ const demo = {
   salvarPresente: async (token, { embrulho, mensagem, imagem }) => { guardarDemo(token, { embrulho, mensagem, imagem, na_arvore: false }); return { ok: true }; },
   porNaArvore: async (token, sim) => { const p = demoPresente(token); if (p) guardarDemo(token, { ...p, na_arvore: sim }); return !!p; },
   presentesDaArvore: async () => demoLista.map((p) => demoPresente(p.id)).filter((p) => p?.na_arvore).map((p) => p.embrulho),
+  noiteEstado: async () => null, // as etapas da noite só existem com o banco de verdade
 };
 
 export const api = modoDemo ? demo : real;

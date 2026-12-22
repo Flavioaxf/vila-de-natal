@@ -58,13 +58,13 @@
   <main id="bancada" hidden>
     <canvas id="bancada-tela" role="img" aria-label="A Gavetinha montando o seu presente na mesa"></canvas>
     <section id="bancada-painel">
-      <div class="bancada-topo"><h2 id="bancada-titulo"></h2><p id="bancada-para"></p><p id="bancada-passo"></p></div>
+      <div class="bancada-topo"><h2 id="bancada-titulo"></h2><p id="bancada-para"></p><p id="bancada-passo"></p><p id="bancada-tempo"></p></div>
       <p id="bancada-mudou" class="alerta" role="status" hidden>Seu amigo secreto mudou, porque alguém entrou ou saiu do sorteio. O presente antigo foi desfeito.</p>
       <div id="parte-caixa"><div id="op-formato" class="opcoes" role="group" aria-label="Formato da caixa"></div></div>
       <div id="parte-dentro" class="parte-dentro">
         <div class="acoes">
           <label class="botao" for="presente-imagem"><span id="presente-imagem-nome">Escolher imagem</span></label>
-          <input id="presente-imagem" class="escondido" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <input id="presente-imagem" class="escondido" type="file" accept="image/*">
           <button id="presente-imagem-tirar" type="button">Tirar</button>
         </div>
         <label for="presente-mensagem">Mensagem</label>
@@ -87,7 +87,26 @@
   <main id="vila" hidden>
     <canvas id="tela" aria-label="Mapa da vila. Clique para andar."></canvas>
     <p id="carregando">Acendendo as luzes...</p>
-    <p id="estado" role="status" hidden>Conectando...</p>
+    <!-- Palco: premiação, sorteio e abertura dos presentes -->
+    <section id="palco" aria-label="Palco" hidden>
+      <canvas id="palco-tela" aria-hidden="true"></canvas>
+      <div class="palco-texto" aria-live="polite"><p id="palco-sobre"></p><h2 id="palco-titulo"></h2></div>
+      <div id="palco-cena"><ol id="palco-indicados" hidden></ol></div>
+      <div class="palco-texto" aria-live="polite"><p id="palco-legenda"></p></div>
+      <div class="acoes"><button id="palco-acao" type="button" class="principal" hidden></button><button id="palco-fechar" type="button">Ver a vila</button></div>
+    </section>
+    <p id="teste-aviso" title="Modo teste: nada aqui vale" hidden>TESTE</p>
+    <div id="avisos">
+      <p id="estado" role="status" hidden>Conectando...</p>
+      <div id="controle" hidden>
+        <button id="controle-seguir" type="button" class="principal"></button>
+        <button id="controle-tempo" type="button">+5 min</button>
+        <button id="controle-painel" type="button">Moderador</button>
+      </div>
+      <p id="controle-erro" class="erro" role="alert"></p>
+      <div id="faixa" hidden><span id="faixa-texto"></span><button id="faixa-ir" type="button" hidden></button></div>
+      <button id="abrir-palco" type="button" hidden>Voltar ao palco</button>
+    </div>
     <header>
       <div class="onde"><strong id="lugar">Vila de Natal</strong><button id="sair-casa" type="button" hidden>Sair da casa</button></div>
       <details id="menu">
@@ -119,6 +138,45 @@
       <button id="inventario-fechar" type="button">Fechar</button>
       <button id="inventario-acao" type="button" class="principal" hidden></button>
     </div>
+  </dialog>
+  <!-- Painel do apresentador: só organizadores abrem, e o banco confere de novo -->
+  <dialog id="painel" aria-labelledby="painel-titulo">
+    <div class="painel-topo"><h2 id="painel-titulo">Moderador</h2><button id="painel-fechar" type="button">Fechar</button></div>
+    <p id="painel-erro" class="alerta" role="status"></p>
+    <section>
+      <h3>Fases da noite</h3>
+      <div id="painel-fases"></div>
+      <button id="painel-voltar" type="button" hidden>Voltar um passo na premiação</button>
+      <p id="painel-teste-dica" class="dica"></p>
+      <button id="painel-teste" type="button"></button>
+    </section>
+    <section>
+      <h3>Amigo secreto</h3>
+      <p id="painel-dica" class="dica"></p>
+      <ul id="painel-pessoas"></ul>
+      <button id="painel-sortear" type="button" class="principal">Sortear agora</button>
+    </section>
+    <details>
+      <summary>Premiação (contém spoiler)</summary>
+      <div id="editor" hidden>
+        <label for="premio-qual">Categoria</label>
+        <select id="premio-qual"></select>
+        <label for="premio-nome">Nome da categoria</label>
+        <input id="premio-nome" maxlength="120" autocomplete="off" placeholder="Mais atrasado do ano">
+        <p class="dica">Indicados. Sem foto, aparece o armário de quem tem esse apelido na vila.</p>
+        <ul id="premio-indicados"></ul>
+        <datalist id="apelidos"></datalist>
+        <button id="premio-mais" type="button">Adicionar indicado</button>
+        <div class="acoes"><button id="premio-salvar" type="button" class="principal">Salvar categoria</button><button id="premio-apagar" type="button">Apagar</button></div>
+        <label for="premio-importar">Importar todas de um arquivo .json</label>
+        <input id="premio-importar" type="file" accept=".json,application/json">
+      </div>
+    </details>
+    <details>
+      <summary>Zerar o ensaio</summary>
+      <p class="dica">Apaga o sorteio e os presentes, e volta para a chegada. Categorias, vencedores e cadastros ficam.</p>
+      <button id="painel-zerar" type="button">Zerar o ensaio</button>
+    </details>
   </dialog>
   <div id="cortina" aria-hidden="true"></div>
 
