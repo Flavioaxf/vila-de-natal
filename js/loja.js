@@ -1,0 +1,239 @@
+// LOJA — a barraca da praça, a Dona Cômoda, as moedas e a janela de compras.
+// Preço e saldo de verdade moram no banco (04_loja.sql); aqui só se mostra.
+//
+// Na prateleira do fundo ficam as REFERÊNCIAS do grupo: não estão à venda, mas
+// dá para clicar e ver de perto. Para pôr outra, acrescente em REFERENCIAS.
+
+import { LOJA, MOEDAS } from './mapa.js';
+import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
+import { desenharAvatar } from './avatar.js';
+import { EMOTES } from './emotes.js';
+import { UTENSILIOS } from './utensilios.js';
+import { prepararCanvas } from './opcoes.js';
+
+const $ = (id) => document.getElementById(id);
+const TEXTO = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
+const escrever = (c, texto, x, y, fonte, cor) => { c.font = fonte; c.fillStyle = cor; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texto, x, y); };
+function estrela(c, x, y, r, cor, dentro = 0.48) { c.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * dentro : r, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fillStyle = cor; c.fill(); }
+
+// ---------- moedas ----------
+function moeda(c) { // com um armarinho cunhado
+  bola(c, 0, 0, 12, '#a87412'); bola(c, 0, -0.8, 11.4, '#f0c24e'); bola(c, 0, -0.8, 9, '#e0a92f');
+  caixa(c, -4.6, -6.8, 9.2, 11.6, 1.4, '#fbe3a0'); c.fillStyle = '#c48d1c'; c.fillRect(-0.6, -5.8, 1.2, 9.6); bola(c, -2, -1, 0.9, '#c48d1c'); bola(c, 2, -1, 0.9, '#c48d1c');
+}
+function moedaEstrela(c) { estrela(c, 0, 1, 19, '#a87412', 0.55); estrela(c, 0, 0, 17.5, '#ffd75e', 0.55); estrela(c, 0, 0, 10.5, '#fff0b8', 0.55); escrever(c, '5', 0, 1, `800 12px ${TEXTO}`, '#8a5c0a'); }
+
+const APANHA = 700; // a moeda sobe e some
+// Devolve as moedas como "coisas" que o mundo desenha junto com as pessoas.
+// pega: já é minha; em: quando peguei (para a animação).
+export function criarMoedas(pegas) {
+  const E = Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * 1.4;
+  const comum = carimbo(28, 28, 14, 14, E, moeda), rara = carimbo(44, 44, 22, 22, E, moedaEstrela);
+  return MOEDAS.map((m) => ({
+    ...m, pega: pegas.has(m.id), em: -1e9,
+    desenhar(c, t) {
+      const k = (performance.now() - this.em) / APANHA;
+      if (this.pega && k >= 1) return;
+      const sobe = this.pega ? k * 46 : Math.sin(t / 420 + m.id) * 3;
+      if (!this.pega) bola(c, m.x, m.y, 9, 'rgba(18,56,41,.2)', 3.5);
+      c.save(); c.globalAlpha = this.pega ? 1 - k * k : 1; c.translate(m.x, m.y - 18 - sobe);
+      if (this.pega) { c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#123829'; c.font = `800 17px ${TEXTO}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText(`+${m.valor}`, 0, -26); escrever(c, `+${m.valor}`, 0, -26, `800 17px ${TEXTO}`, '#ffd75e'); }
+      carimbar(c, m.valor > 1 ? rara : comum, 0, 0);
+      const brilho = t ? ((t / 1700 + m.id * 0.37) % 1) * 5 : 1; // um lampejo de vez em quando
+      if (brilho < 1) { c.globalAlpha *= Math.sin(brilho * Math.PI); estrela(c, 6, -7, 7, '#fff', 0.25); }
+      c.restore();
+    },
+  }));
+}
+
+// ---------- Dona Cômoda, a vendedora ----------
+// Origem no chão, 92 de altura.
+function donaComoda(c, x, y, { escala = 1, t = 0, fala = false } = {}) {
+  const respira = Math.sin(t / 560) * 0.9;
+  c.save(); c.translate(x, y); c.scale(escala, escala);
+  for (const s of [-1, 1]) caixa(c, s * 20 - 5, -10, 10, 10, 3, '#4d2620');
+  c.translate(0, respira);
+  for (const s of [-1, 1]) { c.strokeStyle = '#6e3b32'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 32, -42); c.quadraticCurveTo(s * 47, -32, s * 37, -17); c.stroke(); bola(c, s * 36, -16, 5.5, '#c8323a'); }
+  bola(c, 0, -80, 15, '#d9d4ca', 12); bola(c, 0, -92, 8.5, '#eeeae2'); // cabelo grisalho em coque
+  caixa(c, -34, -72, 68, 66, 6, '#94534a'); caixa(c, -38, -77, 76, 8, 3, '#6e3b32');
+  caixa(c, -29, -66, 58, 27, 5, '#b26a5e');
+  for (const gy of [-35, -20]) { caixa(c, -29, gy, 58, 12, 3, '#b26a5e'); bola(c, -13, gy + 6, 2.3, '#e8b23a'); bola(c, 13, gy + 6, 2.3, '#e8b23a'); }
+  // óculos redondos, sempre um pouco escorregados
+  const pisca = t && t % 4300 < 140;
+  for (const s of [-1, 1]) {
+    bola(c, s * 11, -55, 7.6, '#fff');
+    if (pisca) caixa(c, s * 11 - 5, -56, 10, 2, 1, '#3b1f19'); else bola(c, s * 11, -54, 3.3, '#2a1410');
+    c.strokeStyle = '#e8b23a'; c.lineWidth = 2; c.beginPath(); c.arc(s * 11, -55, 8, 0, Math.PI * 2); c.stroke();
+  }
+  c.beginPath(); c.moveTo(-3.4, -55); c.quadraticCurveTo(0, -58, 3.4, -55); c.stroke();
+  if (fala && Math.sin(t / 75) > -0.2) bola(c, 0, -43.5, 4, '#4a1512', 2.6 + Math.sin(t / 60)); else { c.strokeStyle = '#4a1512'; c.lineWidth = 1.9; c.beginPath(); c.arc(0, -46, 4, 0.3, Math.PI - 0.3); c.stroke(); }
+  // xale com um ramo de azevinho
+  poligono(c, [[-36, -40], [0, -24], [36, -40], [34, -30], [0, -13], [-34, -30]], '#2f7a4b'); c.strokeStyle = '#f6ecd8'; c.lineWidth = 1.5; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(-33, -32); c.lineTo(0, -16); c.lineTo(33, -32); c.stroke(); c.setLineDash([]);
+  for (const s of [-1, 1]) bola(c, s * 3.4, -19, 3, '#e0313b');
+  c.restore();
+}
+
+// ---------- a barraca na praça ----------
+function fundoDaBarraca(c) {
+  bola(c, 0, -2, 108, 'rgba(18,56,41,.2)', 13);
+  caixa(c, -88, -122, 176, 122, 3, '#5a3820'); c.fillStyle = 'rgba(255,226,170,.10)'; for (let x = -84; x < 84; x += 24) c.fillRect(x, -120, 11, 118);
+  for (const y of [-78]) caixa(c, -86, y, 172, 5, 1, '#9a6238');
+  // miudezas na prateleira: um gostinho do que há lá dentro
+  caixa(c, -78, -98, 9, 20, 1, '#c8323a'); caixa(c, -68, -101, 8, 23, 1, '#2f7a4b'); caixa(c, -59, -96, 9, 18, 1, '#e8b23a');
+  bola(c, 52, -86, 7, '#fafdfb', 8); bola(c, 66, -86, 7, '#d9c3a5', 8); for (const x of [52, 66]) for (const s of [-2.6, 2.6]) bola(c, x + s, -97, 1.8, x < 60 ? '#fafdfb' : '#d9c3a5', 5);
+}
+function frenteDaBarraca(c) {
+  for (const s of [-1, 1]) { caixa(c, s * 90 - 5, -128, 10, 128, 2, '#7b4a2a'); bola(c, s * 90, 0, 13, '#fff', 5); }
+  caixa(c, -96, -46, 192, 10, 3, '#c98a56'); caixa(c, -90, -37, 180, 37, 2, '#9a6238');
+  for (let x = -84; x < 84; x += 34) caixa(c, x, -31, 28, 25, 3, '#b37748');
+  // toldo listrado com pontas redondas
+  for (let i = 0; i < 9; i++) { const cor = i % 2 ? '#f6ecd8' : '#c8323a', x = -108 + i * 24; poligono(c, [[x + 6 - i * 1.35, -150], [x + 30 - (i + 1) * 1.35, -150], [x + 24, -116], [x, -116]], cor); bola(c, x + 12, -116, 12, cor, 8); }
+  c.beginPath(); c.moveTo(-104, -146); c.quadraticCurveTo(-60, -166, 0, -161); c.quadraticCurveTo(64, -167, 104, -146); c.quadraticCurveTo(84, -138, 66, -145); c.quadraticCurveTo(40, -136, 14, -145); c.quadraticCurveTo(-20, -135, -46, -145); c.quadraticCurveTo(-78, -137, -104, -146); c.closePath(); c.fillStyle = '#fafdfb'; c.fill();
+  // placa
+  for (const s of [-1, 1]) { c.strokeStyle = '#3b2414'; c.lineWidth = 2; c.beginPath(); c.moveTo(s * 26, -34); c.lineTo(s * 26, -28); c.stroke(); }
+  caixa(c, -36, -29, 72, 23, 4, '#123829'); c.strokeStyle = '#e8b23a'; c.lineWidth = 1.5; c.strokeRect(-33, -26, 66, 17); escrever(c, 'LOJA', 0, -17, `600 17px ${TITULO}`, '#f6ecd8');
+}
+export function criarBarraca(E) {
+  const fundo = carimbo(224, 180, 112, 166, E, fundoDaBarraca), frente = carimbo(240, 186, 120, 172, E, frenteDaBarraca), { x, y } = LOJA;
+  const LUZES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'];
+  return {
+    y, x0: x - 120, x1: x + 120, y0: y - 172, y1: y + 14,
+    desenhar(c, t) {
+      carimbar(c, fundo, x, y); donaComoda(c, x + 4, y - 20, { escala: 0.92, t }); carimbar(c, frente, x, y);
+      for (let i = 0; i < 9; i++) { c.globalAlpha = t && Math.floor(t / 460 + i) % 3 === 0 ? 0.35 : 1; bola(c, x - 96 + i * 24, y - 109, 3.4, LUZES[i % 4]); }
+      c.globalAlpha = 1;
+    },
+  };
+}
+
+// ---------- referências do grupo (não estão à venda) ----------
+// x, y: onde encosta na prateleira. Desenho com origem embaixo, no meio.
+function livroPocar(c) {
+  caixa(c, -27, -74, 54, 74, 3, '#0e5a66'); caixa(c, -27, -74, 7, 74, 2, '#093f48'); c.strokeStyle = '#ffd75e'; c.lineWidth = 1; c.strokeRect(-16, -70, 39, 66);
+  escrever(c, 'COMO', 3.5, -63, `800 7px ${TEXTO}`, '#f6ecd8'); escrever(c, 'POCAR', 3.5, -53.5, `800 10.5px ${TEXTO}`, '#ffd75e'); escrever(c, 'até desidratar', 3.5, -44.5, `700 5.3px ${TEXTO}`, '#f6ecd8');
+  // um copo d'água vazio e a última gota
+  c.beginPath(); c.moveTo(-5, -38); c.lineTo(12, -38); c.lineTo(9.5, -19); c.lineTo(-2.5, -19); c.closePath(); c.fillStyle = 'rgba(200,235,245,.4)'; c.fill(); c.strokeStyle = '#d7eff5'; c.lineWidth = 1.3; c.stroke();
+  c.beginPath(); c.moveTo(3.5, -32); c.quadraticCurveTo(8, -25, 3.5, -23); c.quadraticCurveTo(-1, -25, 3.5, -32); c.fillStyle = '#7fd0ea'; c.fill();
+  escrever(c, 'Manual completo', 3.5, -13.5, `600 4.4px ${TEXTO}`, '#f6ecd8'); escrever(c, 'por Ian', 3.5, -7.5, `italic 600 7px ${TITULO}`, '#ffd75e');
+}
+function coelhosCasados(c) {
+  bola(c, 0, -3, 32, '#e6d9bd', 5); caixa(c, -31, -4, 62, 4, 2, '#cdb88f'); // base de bolo
+  for (const [s, pelo, orelha] of [[-1, '#cdb59a', '#e8b7a8'], [1, '#fbf8f2', '#f3c1c4']]) {
+    const x = s * 13;
+    for (const d of [-4, 4]) { c.save(); c.translate(x + d, -46); c.rotate(d * 0.035); bola(c, 0, -9, 3.6, pelo, 12); bola(c, 0, -8, 1.8, orelha, 8.5); c.restore(); }
+    if (s < 0) { caixa(c, x - 10, -28, 20, 25, 7, '#26302d'); poligono(c, [[x - 4, -28], [x + 4, -28], [x, -13]], '#fff'); poligono(c, [[x, -25], [x - 5, -28], [x - 5, -22]], '#c8323a'); poligono(c, [[x, -25], [x + 5, -28], [x + 5, -22]], '#c8323a'); }
+    else { c.beginPath(); c.moveTo(x - 7, -28); c.lineTo(x + 7, -28); c.quadraticCurveTo(x + 11, -14, x + 17, -3); c.lineTo(x - 13, -3); c.quadraticCurveTo(x - 9, -14, x - 7, -28); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#d9dfe2'; c.lineWidth = 1; for (const d of [-5, 1, 7]) { c.beginPath(); c.moveTo(x + d * 0.5, -22); c.lineTo(x + d, -5); c.stroke(); } }
+    bola(c, x, -37, 11.5, pelo, 10.5); for (const d of [-4, 4]) bola(c, x + d, -38, 1.7, '#2a1d14'); bola(c, x, -34.5, 1.6, '#d9727a', 1.2); for (const d of [-7, 7]) bola(c, x + d, -34, 2.2, 'rgba(236,143,122,.55)');
+    if (s < 0) { caixa(c, x - 7, -57, 14, 9, 1.5, '#26302d'); caixa(c, x - 10, -49, 20, 2.6, 1, '#26302d'); }
+    else { c.beginPath(); c.moveTo(x - 9, -45); c.quadraticCurveTo(x + 17, -47, x + 18, -6); c.quadraticCurveTo(x + 13, -20, x + 10, -34); c.closePath(); c.fillStyle = 'rgba(255,255,255,.72)'; c.fill(); for (const d of [-6, -1, 4]) bola(c, x + d, -46.5, 2.5, '#f08ab0'); }
+  }
+  for (const [x, y] of [[-3, -17], [3, -17], [0, -20]]) bola(c, x, y, 3.4, '#e0596f'); // o buquê, entre os dois
+  c.fillStyle = '#e0313b'; c.beginPath(); c.moveTo(0, -58); c.bezierCurveTo(-11, -66, -5, -73, 0, -67); c.bezierCurveTo(5, -73, 11, -66, 0, -58); c.fill();
+}
+function manifesto(c) {
+  caixa(c, -25, -68, 50, 68, 2, '#b3202a'); caixa(c, -25, -68, 6, 68, 2, '#7f141c'); estrela(c, 3, -52, 8.5, '#ffd24a', 0.4);
+  escrever(c, 'MANIFESTO', 3, -36, `600 7.6px ${TITULO}`, '#f6ecd8'); escrever(c, 'COMUNISTA', 3, -28, `600 7.6px ${TITULO}`, '#f6ecd8');
+  c.fillStyle = '#ffd24a'; c.fillRect(-10, -22, 26, 1.2); escrever(c, 'Marx e Engels', 3, -15, `600 5.4px ${TITULO}`, '#f6ecd8'); escrever(c, '1848', 3, -8, `600 5.4px ${TITULO}`, '#ffd24a');
+}
+function cracha(c) { // pendurado num prego: a origem é embaixo
+  c.strokeStyle = '#1e5b9b'; c.lineWidth = 3; c.beginPath(); c.moveTo(-3, -58); c.lineTo(-11, -84); c.moveTo(3, -58); c.lineTo(11, -84); c.stroke(); c.beginPath(); c.moveTo(-11, -84); c.quadraticCurveTo(0, -90, 11, -84); c.stroke(); bola(c, 0, -87, 2.6, '#c9ccd0');
+  caixa(c, -3, -61, 6, 6, 1, '#9aa3a8'); caixa(c, -22, -56, 44, 56, 4, '#fdfdfb'); caixa(c, -22, -56, 44, 15, 4, '#e5602a'); c.fillStyle = '#e5602a'; c.fillRect(-22, -46, 44, 5);
+  escrever(c, 'ATACADÃO', 0, -47.5, `800 7px ${TEXTO}`, '#fff');
+  caixa(c, -10, -37, 20, 18, 2, '#dfe7ea'); c.save(); c.beginPath(); c.rect(-10, -37, 20, 18); c.clip(); c.translate(0, -8); c.scale(0.27, 0.27); desenharAvatar(c, { madeira: 'pinho', gorro: 'nenhum', acessorio: 'gravata' }, 0, 0, { escala: 1.6 }); c.restore();
+  escrever(c, 'FUNCIONÁRIO', 0, -13.5, `800 5px ${TEXTO}`, '#26302d'); c.fillStyle = '#26302d'; for (let i = 0; i < 15; i++) c.fillRect(-13 + i * 1.8, -9, i % 3 ? 0.7 : 1.2, 5);
+}
+export const REFERENCIAS = [
+  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: 'O manual do Ian? Edição de colecionador, não vendo. Leia com um copo de água do lado.' },
+  { titulo: 'Coelhos casados', x: 152, y: 98, desenhar: coelhosCasados, fala: 'Viva os noivos! Esse par é uma homenagem ao casamento do Coelho. Não tem preço.' },
+  { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: 'Vender o Manifesto? Aí você não entendeu o livro, meu bem.' },
+  { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: 'Alguém largou o crachá aqui e nunca mais voltou. O turno dele começa às seis.' },
+];
+
+// ---------- a janela ----------
+const L = 560, A = 270;
+const ehEmote = (id) => Object.hasOwn(EMOTES, id);
+const nomeDe = (id) => (EMOTES[id] ?? UTENSILIOS[id]).nome;
+const poseDe = (id, ms) => { const d = (EMOTES[id] ?? UTENSILIOS[id]).dura, k = ms % (d + 700); return ehEmote(id) ? (k < d ? { emote: { nome: id, ms: k } } : {}) : { item: id, uso: k < d ? k : -1 }; };
+const moedas = (n) => (n === 1 ? '1 moeda' : `${n} moedas`);
+
+function cenaDaLoja(c, t, falando, vista, desde) {
+  // parede, prateleiras e pisca-pisca
+  c.fillStyle = '#4a2d1b'; c.fillRect(0, 0, L, A); c.fillStyle = 'rgba(255,220,160,.06)'; for (let x = 0; x < L; x += 40) c.fillRect(x, 0, 19, A);
+  const luz = c.createRadialGradient(L / 2, 40, 20, L / 2, 90, 330); luz.addColorStop(0, 'rgba(255,205,120,.42)'); luz.addColorStop(1, 'rgba(255,205,120,0)'); c.fillStyle = luz; c.fillRect(0, 0, L, A);
+  for (const [x, w] of [[14, 186], [360, 186]]) for (const y of [98, 186]) { caixa(c, x, y, w, 8, 2, '#b37748'); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + 3, y + 8, w - 6, 5); }
+  for (const r of REFERENCIAS) { c.save(); c.translate(r.x, r.y); r.desenhar(c); c.restore(); }
+  // embaixo, a mercadoria
+  for (const [id, x, gira, k] of [['confete', 50, 0, 1.25], ['confete', 82, 0.1, 1.25], ['mao', 140, 0, 0.95], ['corneta', 404, -1.35, 1.15], ['corneta', 440, -1.45, 1.15]]) { c.save(); c.translate(x, 186 - (id === 'corneta' ? 20 : id === 'confete' ? 10 : 4)); c.scale(k, k); c.rotate(gira); UTENSILIOS[id].desenhar(c, -1, () => {}); c.restore(); }
+  for (const [x, cor] of [[480, '#e0596f'], [506, '#5ab4dc'], [532, '#8f6fc0']]) { caixa(c, x - 10, 158, 20, 28, 4, 'rgba(230,245,250,.5)'); caixa(c, x - 8, 168, 16, 16, 3, cor); caixa(c, x - 8, 153, 16, 6, 2, '#c49a66'); }
+  c.strokeStyle = '#123829'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 28; i++) c.lineTo(i * 20, 9 + Math.sin(i * 0.9) * 4); c.stroke();
+  for (let i = 0; i < 28; i++) { c.globalAlpha = t && Math.floor(t / 480 + i) % 3 === 0 ? 0.4 : 1; bola(c, i * 20 + 10, 12 + Math.sin(i * 0.9 + 0.4) * 4, 3.8, ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'][i % 4]); } c.globalAlpha = 1;
+  donaComoda(c, L / 2, 232, { escala: 1.75, t, fala: falando });
+  caixa(c, 0, 216, L, 12, 0, '#c98a56'); caixa(c, 0, 227, L, 50, 0, '#9a6238'); for (let x = 10; x < L; x += 78) caixa(c, x, 235, 66, 40, 4, '#b37748');
+  if (!vista) return;
+  // a referência vem para a frente, grande
+  const k = Math.min(1, (t ? t - desde : 1e4) / 260), s = 1 + 1.75 * (1 - (1 - k) ** 3), q = (s - 1) / 1.75;
+  c.fillStyle = `rgba(20,10,4,${0.62 * q})`; c.fillRect(0, 0, L, A);
+  c.save(); c.translate(vista.x + (L / 2 - vista.x) * q, vista.y + (248 - vista.y) * q); c.scale(s, s); vista.desenhar(c); c.restore();
+}
+
+// ganchos: avatar(), carteira(), comprar(id) -> { ok, erro }
+export function criarLoja(ganchos) {
+  const janela = $('loja'), lista = $('loja-itens'), botao = $('loja-comprar');
+  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let escolhido = null, vista = null, desde = 0, falaAte = 0, cartoes = [];
+
+  const dizer = (texto) => { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; };
+  function pintarEstado() {
+    const k = ganchos.carteira();
+    $('loja-saldo').textContent = moedas(k?.saldo ?? 0);
+    for (const x of cartoes) { const meu = k.itens.has(x.id); x.b.setAttribute('aria-pressed', x.id === escolhido); x.preco.textContent = meu ? 'É seu' : k.precos[x.id]; x.preco.classList.toggle('preco', !meu); }
+    botao.hidden = !escolhido || k.itens.has(escolhido);
+    if (!botao.hidden) { botao.textContent = `Comprar por ${k.precos[escolhido]}`; botao.disabled = k.saldo < k.precos[escolhido]; }
+  }
+  function escolher(id) {
+    const k = ganchos.carteira(), preco = k.precos[id];
+    escolhido = id; vista = null; pintarEstado();
+    if (k.itens.has(id)) dizer(`${nomeDe(id)} já é seu. Está em Emotes e itens.`);
+    else if (k.saldo < preco) dizer(`${nomeDe(id)} custa ${moedas(preco)}. Faltam ${preco - k.saldo}: procure pela vila.`);
+    else dizer(`${nomeDe(id)}? Boa escolha! São ${moedas(preco)}.`);
+  }
+  botao.onclick = async () => {
+    const id = escolhido; botao.disabled = true;
+    const r = await ganchos.comprar(id);
+    if (r.ok) dizer(`Prontinho! ${nomeDe(id)} está em Emotes e itens.`);
+    else dizer(r.erro === 'saldo' ? 'Ih, faltaram moedas. Confira seu saldo.' : 'A conexão falhou. Nada foi cobrado; tente de novo.');
+    pintarEstado();
+  };
+  $('loja-fechar').onclick = () => janela.close();
+  // Botões invisíveis por cima do desenho: mouse, toque e teclado sem conta de posição.
+  $('loja-referencias').replaceChildren(...REFERENCIAS.map((r) => {
+    const b = document.createElement('button'); b.type = 'button'; b.title = r.titulo; b.setAttribute('aria-label', `Ver de perto: ${r.titulo}`);
+    Object.assign(b.style, { left: `${((r.x - 38) / L) * 100}%`, top: `${((r.y - 88) / A) * 100}%`, width: `${(76 / L) * 100}%`, height: `${(94 / A) * 100}%` });
+    b.onclick = (ev) => { ev.stopPropagation(); if (vista === r) { vista = null; return; } vista = r; desde = performance.now(); escolhido = null; pintarEstado(); dizer(r.fala); };
+    return b;
+  }));
+  $('loja-cena').onclick = () => { vista = null; };
+
+  return {
+    aberta: () => janela.open, fechar: () => janela.close(),
+    abrir() {
+      const k = ganchos.carteira(); escolhido = vista = null;
+      cartoes = Object.keys(k.precos).filter((id) => EMOTES[id] || UTENSILIOS[id]).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {
+        const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span'), preco = document.createElement('b');
+        b.type = 'button'; nome.textContent = nomeDe(id); b.append(cv, nome, preco); b.onclick = () => escolher(id);
+        return { id, b, preco, cv };
+      });
+      lista.replaceChildren(...cartoes.map((x) => x.b));
+      pintarEstado(); janela.showModal(); janela.scrollTop = 0;
+      dizer(k.itens.size ? 'Voltou! Escolha à vontade.' : 'Bem-vindo! Escolha algo, ou espie minhas relíquias na prateleira.');
+      const c = prepararCanvas($('loja-tela'), L, A), telas = cartoes.map((x) => ({ id: x.id, c: prepararCanvas(x.cv, 64, 72) })), inicio = performance.now();
+      const quadro = (agora) => {
+        if (!janela.open) return;
+        cenaDaLoja(c, calma ? 0 : agora, agora < falaAte, vista, desde);
+        for (const x of telas) { x.c.clearRect(0, 0, 64, 72); x.c.save(); x.c.translate(ehEmote(x.id) ? 32 : 25, 66); x.c.scale(0.46, 0.46); desenharAvatar(x.c, ganchos.avatar(), 0, 0, { escala: 1, t: agora, ...poseDe(x.id, Math.max(0, agora - inicio)) }); x.c.restore(); }
+        requestAnimationFrame(quadro);
+      };
+      requestAnimationFrame(quadro);
+    },
+  };
+}

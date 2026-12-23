@@ -10,6 +10,7 @@
 import { MUNDO, PRACA, TELAO, ARVORE, ARMANDO, RENA, SINO, FOGUEIRA, FOGOS, LAGO, NEVE, ARCO, CLAREIRAS, noCaminho, sorteador } from './mapa.js';
 import { criarArmando } from './armando.js';
 import { criarAtracoes, criarPorCima, criarPinguim, desenharFogos, rotaDoTreno, SHOW, VAGAS } from './atracoes.js';
+import { criarBarraca } from './loja.js';
 import { desenharPresente, normalizarEmbrulho } from './presente.js';
 
 const LUZES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'];
@@ -259,6 +260,7 @@ export async function criarCenario(mapa) {
   mapa.enfeites.forEach((e) => por(enfeite[e.tipo], e.x, e.y, e.tamanho));
   const estado = { voo: null, gente: [], bolas: [] };
   objetos.push(...criarAtracoes(E, mexidos, estado));
+  objetos.push(criarBarraca(E));
   const luzesArco = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [Math.cos(a) * ARCO.meia, -92 + Math.sin(a) * 52]; });
   por(carimbo(160, 176, 80, 164, E, desenharArco), ARCO.x, ARCO.y, 1, luzesArco);
 
@@ -277,7 +279,7 @@ export async function criarCenario(mapa) {
   else if (parado) por(carimbo(114, 152, 58, 141, E, (c) => c.drawImage(parado, -58, -141, 114, 152)), ARMANDO.x, ARMANDO.y);
 
   objetos.sort((a, b) => a.y - b.y);
-  return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante,
+  return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante, moedas: [], // as moedas são de cada um: o main.js põe só as minhas
     pinguim: criarPinguim(E, mexidos), porCima: criarPorCima(E, estado),
     ceu(c, larg, alt, paraTela) {
       const ms = performance.now() - (mexidos.fogos ?? -1e9);

@@ -22,7 +22,7 @@ async function conectar() {
 
 async function rpc(funcao, parametros) {
   const { data, error } = await (await conectar()).rpc(funcao, parametros);
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return data;
 }
 
@@ -44,6 +44,9 @@ const real = {
   listarPremios: (token) => rpc('listar_premios', { p_token: token }),
   salvarPremio: (token, ordem, premio) => rpc('salvar_premio', { p_token: token, p_ordem: ordem, p_premio: premio }),
   premioIndicados: (token) => rpc('premio_indicados', { p_token: token }),
+  minhaCarteira: (token) => rpc('minha_carteira', { p_token: token }),
+  pegarMoeda: (token, moeda) => rpc('pegar_moeda', { p_token: token, p_moeda: moeda }),
+  comprar: (token, item) => rpc('comprar', { p_token: token, p_item: item }),
 };
 
 const demoLista = DEMO.map((nome, i) => ({ id: i + 1, nome, lote: i }));
@@ -55,7 +58,15 @@ const demoSessao = (id) => {
 };
 const demoPresente = (token) => JSON.parse(localStorage.getItem(`vila-demo-presente-${token}`) || 'null');
 const guardarDemo = (token, p) => localStorage.setItem(`vila-demo-presente-${token}`, JSON.stringify(p));
+// a loja da demonstração mora no navegador; a de verdade, no banco
+const PRECOS_DEMO = { confete: 8, corneta: 10, mao: 12, amor: 6, chorar: 6, cambalhota: 8, cochilar: 5 };
+const lojaDemo = (token) => JSON.parse(localStorage.getItem(`vila-demo-loja-${token}`) || '{"moedas":[],"itens":[]}');
+const saldoDemo = (k) => k.moedas.reduce((s, m) => s + (m > 40 ? 5 : 1), 0) - k.itens.reduce((s, i) => s + PRECOS_DEMO[i], 0);
+const guardarLoja = (token, k) => { localStorage.setItem(`vila-demo-loja-${token}`, JSON.stringify(k)); return { ok: true, saldo: saldoDemo(k) }; };
 const demo = {
+  minhaCarteira: async (token) => { const k = lojaDemo(token); return { ok: true, ...k, saldo: saldoDemo(k), precos: PRECOS_DEMO }; },
+  pegarMoeda: async (token, m) => { const k = lojaDemo(token); if (!k.moedas.includes(m)) k.moedas.push(m); return guardarLoja(token, k); },
+  comprar: async (token, item) => { const k = lojaDemo(token); if (saldoDemo(k) < PRECOS_DEMO[item]) return { ok: false, erro: 'saldo' }; if (!k.itens.includes(item)) k.itens.push(item); return guardarLoja(token, k); },
   listar: async () => demoLista,
   entrar: async (id, codigo) => (codigo === '0000' ? demoSessao(id) : { ok: false, erro: 'codigo' }),
   retomar: async (token) => demoSessao(token),

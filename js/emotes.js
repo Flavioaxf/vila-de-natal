@@ -6,11 +6,12 @@
 //   dura   quanto tempo leva (ms)
 //   pose   { maos: [esquerda, direita], pulo, inclina, fase, passada, cara }
 //          mão = [x, y] a partir do chão, ou null para deixar solta
+//   loja   true = precisa comprar na loja (o preço está no banco)
 //   solta  desenha o que sai do boneco (confete, notas...)
 
 import { UTENSILIOS, ehUtensilio, desenharConfete } from './utensilios.js';
 
-const { sin, cos, abs, PI } = Math;
+const { sin, cos, abs, min, max, PI } = Math;
 const CORES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a', '#ff9ad5'];
 
 function bola(c, x, y, r, cor) { c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fillStyle = cor; c.fill(); }
@@ -68,6 +69,42 @@ export const EMOTES = {
     },
     solta(c, ms) { fila(ms, 12, 700, 1500, (i, k) => { c.globalAlpha = 1 - k * k; nota(c, (i % 2 ? 1 : -1) * (38 + k * 12) + sin(k * 7) * 6, -72 - k * 46, CORES[[0, 2, 4][i % 3]]); }); },
   },
+  amor: {
+    nome: 'Mandar amor', dura: 3000, loja: true,
+    pose(ms) { const k = min(1, max(0, (ms - 700) / 350)); return { maos: [[-7, -40], [7 + k * 34, -44 - k * 14]], inclina: k * 0.06, pulo: k ? abs(sin(ms / 240)) * 3 : 0, cara: 'feliz' }; },
+    solta(c, ms) {
+      fila(ms - 650, 11, 170, 1500, (i, k) => {
+        c.globalAlpha = 1 - k ** 3; const r = 5 + (i % 3) * 2.2, x = sin(i * 2.3 + k * 4) * (16 + k * 26), y = -72 - k * 78;
+        c.save(); c.translate(x, y); c.rotate(sin(k * 6 + i) * 0.25); c.scale(min(1, k * 7), min(1, k * 7)); c.beginPath(); c.moveTo(0, r); c.bezierCurveTo(-r * 1.7, -r * 0.3, -r * 0.7, -r * 1.4, 0, -r * 0.4); c.bezierCurveTo(r * 0.7, -r * 1.4, r * 1.7, -r * 0.3, 0, r); c.fillStyle = ['#e0313b', '#f08ab0', '#ff6b7d'][i % 3]; c.fill(); c.restore();
+      });
+    },
+  },
+  chorar: {
+    nome: 'Chorar', dura: 3600, loja: true,
+    pose: (ms) => ({ maos: [[-17, -53 + sin(ms / 70) * 1.6], [18, -53 - sin(ms / 70) * 1.6]], inclina: sin(ms / 420) * 0.05, pulo: abs(sin(ms / 110)) * 1.6, cara: 'triste' }),
+    solta(c, ms) { // dois chafarizes e a poça que cresce
+      c.fillStyle = 'rgba(90,180,220,.5)'; const p = min(1, ms / 2200) * min(1, (3600 - ms) / 500); c.beginPath(); c.ellipse(0, 3, 42 * p, 9 * p, 0, 0, PI * 2); c.fill();
+      fila(ms, 40, 82, 640, (i, k) => { const s = i % 2 ? 1 : -1; c.globalAlpha = 1 - k * 0.4; bola(c, s * (13 + k * 34), -64 - sin(k * PI * 0.8) * 26 + k * k * 58, 3.6 - k, '#5ab4dc'); });
+    },
+  },
+  cambalhota: {
+    nome: 'Cambalhota', dura: 1900, loja: true,
+    pose(ms) { // agacha, gira no ar e cai de braços abertos
+      const k = min(1, max(0, (ms - 260) / 760)), caiu = ms > 1020;
+      return { maos: caiu ? [[-40, -66], [40, -66]] : [[-15, -38], [15, -38]], pulo: sin(k * PI) * 58, roda: k * k * (3 - 2 * k) * PI * 2 * (k < 1 ? 1 : 0), cara: 'feliz' };
+    },
+    solta(c, ms) { // poeira de neve na queda e a comemoração
+      const k = (ms - 1000) / 520; if (k > 0 && k < 1) { c.globalAlpha = 1 - k; for (const s of [-1, 1]) for (const i of [1, 2, 3]) bola(c, s * (16 + k * 15 * i), -2 - sin(k * PI) * 5 * i, 6 - i, '#fff'); }
+      fila(ms - 1020, 5, 60, 720, (i, q) => { c.globalAlpha = 1 - q; const a = -PI / 2 + (i - 2) * 0.55, d = 62 + q * 34; c.save(); c.translate(cos(a) * d, -48 + sin(a) * d); c.rotate(q * 3); c.fillStyle = CORES[i]; for (const g of [0, 1]) { c.rotate(g * PI / 2); c.fillRect(-7, -1.6, 14, 3.2); } c.restore(); });
+    },
+  },
+  cochilar: {
+    nome: 'Cochilar', dura: 7000, loja: true,
+    pose: (ms) => ({ maos: [null, null], inclina: 0.1 + sin(ms / 620) * 0.05, cara: 'dorme' }),
+    solta(c, ms) {
+      fila(ms, 9, 760, 1900, (i, k) => { c.globalAlpha = sin(k * PI); c.font = `800 ${12 + k * 13}px "DM Sans", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#f6ecd8'; const x = 30 + k * 24 + sin(k * 6) * 5, y = -84 - k * 44; c.strokeText('z', x, y); c.fillStyle = '#2c5a7c'; c.fillText('z', x, y); });
+    },
+  },
 };
 export const ehEmote = (nome) => Object.hasOwn(EMOTES, nome);
 
@@ -124,13 +161,15 @@ export function criarPlateia(canvas, desenharAvatar) {
 // ---------- menu ----------
 // Duas fileiras: emotes e utensílios. Cada botão mostra o SEU boneco fazendo
 // aquilo. A animação só roda com o menu aberto.
-export function criarMenu({ avatar, item, escolher, pegar, ficarAberto, desenharAvatar, preparar }) {
+// preco(id): quanto custa, ou null se a pessoa já pode usar
+export function criarMenu({ avatar, item, preco, trancado, escolher, pegar, ficarAberto, desenharAvatar, preparar }) {
   const botao = document.getElementById('abrir-emotes'), menu = document.getElementById('emotes');
-  let tecla = 0;
+  const TECLAS = [...Object.keys(EMOTES).filter((id) => !EMOTES[id].loja), ...Object.keys(UTENSILIOS)]; // 1 a 5 e 6 a 9
   const criar = (lista, clicar, posePara) => Object.entries(lista).map(([id, e]) => {
     const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span');
-    b.type = 'button'; nome.textContent = e.nome; b.title = `${e.nome} (tecla ${++tecla})`; b.append(cv, nome);
-    b.onclick = () => clicar(id);
+    const tecla = TECLAS.indexOf(id) + 1;
+    b.type = 'button'; nome.textContent = e.nome; b.title = tecla ? `${e.nome} (tecla ${tecla})` : e.nome; b.append(cv, nome);
+    b.onclick = () => { if (preco(id)) { trancado(id); abrir(false); } else clicar(id); };
     return { id, b, cv, nome, e, posePara };
   });
   const gestos = criar(EMOTES, (id) => { escolher(id); if (!ficarAberto()) abrir(false); }, (id, ms) => ({ emote: { nome: id, ms: ms % EMOTES[id].dura } }));
@@ -143,6 +182,7 @@ export function criarMenu({ avatar, item, escolher, pegar, ficarAberto, desenhar
     menu.hidden = !sim; botao.setAttribute('aria-expanded', sim);
     if (!sim) return;
     for (const t of objetos) { const meu = item() === t.id; t.b.setAttribute('aria-pressed', meu); t.nome.textContent = meu ? 'Guardar' : t.e.nome; }
+    for (const t of telas) { const p = preco(t.id); t.b.classList.toggle('trancado', !!p); if (p) { const n = document.createElement('b'); n.className = 'preco'; n.textContent = p; t.nome.replaceChildren(n); } else if (gestos.includes(t)) t.nome.textContent = t.e.nome; }
     const inicio = performance.now(), prontas = telas.map((t) => ({ ...t, c: preparar(t.cv, 64, 72) }));
     const quadro = (agora) => {
       if (menu.hidden) return;
@@ -160,8 +200,9 @@ export function criarMenu({ avatar, item, escolher, pegar, ficarAberto, desenhar
     if (ev.key === 'Escape') { abrir(false); return; }
     // teclas 1, 2, 3...: só quando não se está escrevendo nem com janela aberta
     if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || ev.target.closest?.('input, textarea, select, dialog') || document.querySelector('dialog[open]')) return;
-    const t = telas[Number(ev.key) - 1];
-    if (t && gestos.includes(t)) escolher(t.id); else if (t) t.b.click();
+    const id = /^[1-9]$/.test(ev.key) && TECLAS[ev.key - 1], t = id && telas.find((x) => x.id === id);
+    if (!t) return;
+    if (preco(id)) trancado(id); else if (gestos.includes(t)) escolher(id); else t.b.click();
   });
   return { fechar: () => abrir(false) };
 }

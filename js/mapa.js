@@ -14,6 +14,7 @@ export const LAGO = { x: 1690, y: 1425, rx: 170, ry: 78 };
 export const FOGOS = { x: 1265, y: 1700 };
 export const NEVE = { x: 1130, y: 1010 };
 export const ARCO = { x: 1400, y: 1350, meia: 62 };
+export const LOJA = { x: 1650, y: 1120 };
 export const noGelo = (x, y) => ((x - LAGO.x) / LAGO.rx) ** 2 + ((y - LAGO.y) / LAGO.ry) ** 2 < 1;
 
 // ---------- terrenos ----------
@@ -43,6 +44,25 @@ export function sorteador(semente) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// ---------- moedas ----------
+// 40 comuns (valem 1) e 5 estrelas escondidas (valem 5). O número (id) é o que
+// o banco guarda, então a posição de cada uma nunca pode depender de quantas
+// casas existem: só usamos chão que jamais vira terreno.
+export const MOEDAS = (() => {
+  const r = sorteador(777), lista = [], pontos = [PRACA, RENA, SINO, FOGUEIRA, FOGOS, NEVE, ARCO, LOJA, ARMANDO, ARVORE, TELAO];
+  const perto = (x, y) => TERRENOS.some((t) => (Math.abs(x - t.x) < 135 && y > t.y - 180 && y < t.y + 22) || (y > t.y + 34 && y < t.y + 76)); // casa, e a linha dos postes
+  while (lista.length < 40) {
+    const x = Math.round(110 + r() * (MUNDO.largura - 220)), y = Math.round(225 + r() * (MUNDO.altura - 350));
+    if (perto(x, y) || pontos.some((p) => Math.hypot(x - p.x, (y - p.y) * 1.3) < 135) || Math.hypot((x - LAGO.x) / (LAGO.rx + 30), (y - LAGO.y) / (LAGO.ry + 25)) < 1) continue;
+    if (Math.abs(x - TELAO.x) < 250 && y > 560 && y < 800) continue; // tapada pelo telão
+    if (lista.some((m) => Math.hypot(x - m.x, y - m.y) < 120)) continue;
+    lista.push({ id: lista.length + 1, x, y, valor: 1 });
+  }
+  // no meio do gelo, atrás do telão, atrás da loja e em dois cantos da floresta
+  [[LAGO.x, LAGO.y], [TELAO.x + 60, 745], [LOJA.x + 20, LOJA.y - 58], [118, 218], [MUNDO.largura - 118, MUNDO.altura - 78]].forEach(([x, y], i) => lista.push({ id: 41 + i, x, y, valor: 5 }));
+  return lista;
+})();
 
 // Pegada de um objeto no chão, usada como obstáculo.
 export const chao = (x, y, meiaLargura, fundo) => ({ x0: x - meiaLargura, x1: x + meiaLargura, y0: y - fundo, y1: y });
@@ -101,7 +121,7 @@ export function criarMapa(participantes) {
     chao(ARCO.x - ARCO.meia, ARCO.y, 7, 8), chao(ARCO.x + ARCO.meia, ARCO.y, 7, 8),
     chao(TELAO.x, TELAO.y, TELAO.largura / 2 + 8, 26),
     chao(ARVORE.x, ARVORE.y + 48, 118, 88), // a árvore e a pilha de presentes na frente dela
-    chao(ARMANDO.x, ARMANDO.y, 34, 18),
+    chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38),
   ];
 
   return { casas, caminhos, pinheiros, postes, enfeites, grade: criarGrade(obstaculos, MUNDO, 170) };
@@ -172,6 +192,7 @@ function espalharEnfeites({ casas, caminhos, postes, pinheiros }) {
       && !noCaminho(caminhos, x, y, 30)
       && !casas.some((c) => Math.abs(x - c.x) < 125 && y > c.y - 175 && y < c.y + 70)
       && !atracoes.some((a) => Math.abs(x - a.x) < 200 && Math.abs(y - a.y) < 105)
+      && !MOEDAS.some((m) => Math.hypot(x - m.x, (y - m.y) * 1.4) < 60)
       && ![...postes, ...pinheiros, ...lista].some((p) => Math.hypot(x - p.x, (y - p.y) * 1.4) < 72);
     if (livre) lista.push({ x: Math.round(x), y: Math.round(y), tipo, tamanho: 0.85 + k * 0.4 });
   }

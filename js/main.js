@@ -2,7 +2,7 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO } from './mapa.js';
+import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { Mundo, Tela, DURACAO_GESTO } from './mundo.js';
@@ -12,8 +12,9 @@ import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { abrirBancada, fecharBancada } from './bancada.js';
 import { abrirInventario } from './inventario.js';
 import { ATRACOES } from './atracoes.js';
-import { ehEmote, criarMenu, criarPlateia } from './emotes.js';
+import { EMOTES, ehEmote, criarMenu, criarPlateia } from './emotes.js';
 import { UTENSILIOS, ehUtensilio, ALCANCE } from './utensilios.js';
+import { criarLoja, criarMoedas } from './loja.js';
 import { criarNoite } from './noite.js';
 
 const $ = (id) => document.getElementById(id);
@@ -157,8 +158,65 @@ $('abrir-inventario').onclick = () => {
       vila.rede.enviar('mao', { id: sessao.eu.id, mao: null, arvore: true });
       atualizarArvore();
     },
-  });
+  }, [...(carteira?.itens ?? [])]);
 };
+
+// ===================== MOEDAS E LOJA =====================
+// { saldo, itens: Set, precos: { id: preço } }. null = a loja ainda não existe
+// neste banco (falta rodar o 04_loja.sql): sem moedas, e tudo fica liberado.
+let carteira = null;
+
+async function carregarCarteira(tentativas = 4) {
+  carteira = null; $('saldo').hidden = true;
+  try {
+    const k = await api.minhaCarteira(sessao.token);
+    if (!k?.ok || !vila) return;
+    carteira = { saldo: k.saldo, itens: new Set(k.itens), precos: k.precos };
+    vila.cenario.moedas = criarMoedas(new Set(k.moedas));
+    $('saldo').hidden = false; mostrarSaldo();
+  } catch (e) {
+    console.warn('Sem loja:', e.message);
+    // pode ter sido só um soluço da conexão; se a função não existir, desiste
+    const deQuem = vila;
+    if (tentativas > 1 && e.code !== 'PGRST202') setTimeout(() => { if (vila && vila === deQuem) carregarCarteira(tentativas - 1); }, 5000);
+  }
+}
+const mostrarSaldo = () => { $('saldo').textContent = carteira.saldo; };
+// Quanto falta pagar para usar isto; null = já pode.
+const precoDe = (id) => (carteira && (EMOTES[id] ?? UTENSILIOS[id])?.loja && !carteira.itens.has(id) ? carteira.precos[id] : null);
+
+// Passou por cima, é sua. A tela responde na hora; se o banco falhar, a moeda volta.
+let semPegarAte = 0;
+function colherMoedas() {
+  const { eu, cenario } = vila, agora = performance.now();
+  if (!carteira || eu.local || eu.voo || agora < semPegarAte) return;
+  for (const m of cenario.moedas) {
+    if (m.pega || Math.abs(m.x - eu.x) > 34 || Math.abs(m.y - eu.y) > 28) continue;
+    m.pega = true; m.em = agora; carteira.saldo += m.valor; mostrarSaldo();
+    const minha = carteira;
+    api.pegarMoeda(sessao.token, m.id).then((r) => { if (!r?.ok) throw new Error(r?.erro); }).catch((e) => {
+      console.warn('Moeda não guardada:', e.message);
+      m.pega = false; m.em = -1e9; minha.saldo -= m.valor; semPegarAte = performance.now() + 4000;
+      if (carteira === minha) { mostrarSaldo(); avisar('A conexão falhou e a moeda voltou para o lugar.'); }
+    });
+  }
+}
+
+const loja = criarLoja({
+  avatar: () => sessao.eu.avatar, carteira: () => carteira,
+  async comprar(id) {
+    const minha = carteira;
+    try {
+      const r = await api.comprar(sessao.token, id);
+      if (r.ok) { minha.itens.add(id); minha.saldo = r.saldo; if (carteira === minha) mostrarSaldo(); }
+      return r;
+    } catch (e) { console.error(e); return { ok: false, erro: 'conexao' }; }
+  },
+});
+function abrirLoja() {
+  virarPara(LOJA.x);
+  if (carteira) loja.abrir(); else avisar('A loja ainda está arrumando as prateleiras. Volte mais tarde!');
+}
 
 async function mandarParaArvore(sim) {
   try {
@@ -292,6 +350,7 @@ async function abrirVila() {
   rede.entrar(cartao());
   atualizarArvore();
   carregarInventario();
+  carregarCarteira();
 
   vila.relogio = setInterval(() => { mandarMovimento(); conferirPresenca(); }, 1000);
   $('carregando').hidden = true;
@@ -303,6 +362,8 @@ async function abrirVila() {
     voava = !!eu.voo;
     if (vila.movimentoPendente) mandarMovimento();
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
+    colherMoedas();
+    if (loja.aberta() && !$('palco').hidden) loja.fechar(); // a premiação começou
     if (!$('vila').hidden) {
       tela.medir(agora - antes);
       tela.desenhar(mundo, vila.lugar, eu, agora, Math.min(0.1, (agora - antes) / 1000));
@@ -320,7 +381,7 @@ async function fecharVila() {
   noite.fechar();
   vila = null;
   fecharBancada();
-  $('inventario').close();
+  $('inventario').close(); loja.fechar();
   menuEmotes.fechar(); plateia.limpar(); atualizarUsar();
   clearInterval(relogio); clearTimeout(respostaMarcada); cancelAnimationFrame(quadro);
   await rede.sair();
@@ -495,7 +556,8 @@ const plateia = criarPlateia($('plateia'), desenharAvatar);
 const menuEmotes = criarMenu({
   avatar: () => sessao.eu.avatar, item: () => vila?.eu.item, desenharAvatar, preparar: prepararCanvas,
   ficarAberto: () => !$('palco').hidden, // no discurso, aplaudir várias vezes seguidas
-  escolher: fazerEmote, pegar: pegarItem,
+  escolher: fazerEmote, pegar: pegarItem, preco: precoDe,
+  trancado: (id) => avisar(`${(EMOTES[id] ?? UTENSILIOS[id]).nome} custa ${precoDe(id)} moedas na loja da praça.`),
 });
 let ultimoEmote = 0;
 function fazerEmote(nome) {
@@ -579,6 +641,7 @@ function oQueHaEm(destino) {
     // Clicar em qualquer parte de uma casa leva até a porta e entra. (A da frente ganha.)
     const casa = vila.mapa.casas.filter((k) => perto(k, 86, 146)).sort((a, b) => b.y - a.y)[0];
     if (casa) { destino = { x: casa.x, y: casa.y + 24 }; aoChegar = () => entrarNaCasa(casa); }
+    else if (perto(LOJA, 100, 165, 8)) { destino = { x: Math.min(LOJA.x + 60, Math.max(LOJA.x - 60, eu.x)), y: LOJA.y + 34 }; aoChegar = abrirLoja; }
     else if (perto(ARMANDO, 50, 130)) {
       // para do lado de onde você veio; ele olha, dá tchau e fala
       destino = { x: ARMANDO.x + (eu.x < ARMANDO.x ? -72 : 72), y: ARMANDO.y + 24 };
@@ -629,7 +692,11 @@ async function irParaLugar(onde) {
 }
 
 // ---------- conversar ----------
-const avisar = (texto) => { $('chat-erro').textContent = texto; };
+let limparAviso = 0;
+const avisar = (texto) => { // some sozinho: no celular ele fica por cima dos botões
+  $('chat-erro').textContent = texto; clearTimeout(limparAviso);
+  if (texto) limparAviso = setTimeout(() => { $('chat-erro').textContent = ''; }, 2500 + texto.length * 45);
+};
 let ultimaFala = 0;
 $('form-chat').addEventListener('submit', (ev) => {
   ev.preventDefault();

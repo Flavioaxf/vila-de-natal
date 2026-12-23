@@ -13,7 +13,7 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 ## Ligar o Supabase
 
 1. Crie o projeto em supabase.com (plano Free, região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql` e `supabase/03_noite.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
+2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql` e `supabase/04_loja.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
 3. Copie `supabase/participantes.exemplo.sql` para `supabase/participantes.sql`, troque os nomes e rode. **O resultado mostra o código de cada pessoa uma única vez**: copie na hora.
 4. Em **Connect**, copie a URL e a *publishable key* para `js/config.js`. Nunca use a *secret key* no site.
 
@@ -29,6 +29,14 @@ Quem está marcado como organizador vê um botão vermelho com o próximo passo 
 - **Sorteio:** participa quem está na vila na hora. Dá para desmarcar, tirar e incluir pessoas no Moderador.
 - **Testar com pouca gente:** em Moderador, "Ligar o modo teste" põe 5 bonecos no sorteio e inventa os vencedores. "Encerrar o teste" limpa tudo. **Encerre antes da festa.**
 - **Depois de um ensaio com gente de verdade:** "Zerar o ensaio" apaga o sorteio e os presentes. Categorias e cadastros ficam.
+
+## Moedas e loja
+
+São 45 moedas, e cada pessoa pega cada uma uma única vez: 40 comuns (valem 1) e 5 estrelas escondidas (valem 5). O total é 65, e a loja inteira custa 55. O saldo é calculado no banco.
+
+- **Antes da festa, para apagar as moedas dos testes:** `select public.zerar_loja();`
+- **Mudar um preço:** `update public.itens set preco = 7 where id = 'confete';`
+- **Relíquias da prateleira:** acrescente em `REFERENCIAS`, em `js/loja.js`.
 
 ## Amigo secreto
 
@@ -78,7 +86,8 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/premios.js` | O editor de categorias do Moderador |
 | `js/trofeu.js`, `js/imagem.js` | Desenho do troféu; redução das imagens escolhidas |
 | `supabase/03_noite.sql` | Etapas da noite, prêmios e ações do apresentador |
-| `supabase/04_proposta_casas.sql` | Proposta para decorar casas e deixar recados (não precisa rodar) |
+| `js/loja.js` | A barraca, a Dona Cômoda, as moedas, as compras e as relíquias da prateleira |
+| `supabase/04_loja.sql` | Moedas achadas, compras e preços |
 
 Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`, `noite.js`, `palco.js`.
 

@@ -6,6 +6,8 @@
 import { desenharAvatar, OPCOES } from './avatar.js';
 import { desenharPresente } from './presente.js';
 import { prepararCanvas } from './opcoes.js';
+import { EMOTES } from './emotes.js';
+import { UTENSILIOS } from './utensilios.js';
 
 const $ = (id) => document.getElementById(id);
 const L = 360, A = 300;
@@ -18,8 +20,9 @@ const trecho = (t, de, ate) => limitar((t - de) / (ate - de)); // em que ponto d
 const suave = (k) => k * k * (3 - 2 * k);
 const salta = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; // passa um pouco do ponto e volta
 
+// compras: o que veio da loja, para mostrar nas prateleiras
 // item: { embrulho, onde: 'dentro' | 'mao' | 'arvore' } ou null
-export function abrirInventario(avatar, item, acoes) {
+export function abrirInventario(avatar, item, acoes, compras = []) {
   const janela = $('inventario'), canvas = $('inventario-tela');
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const madeira = OPCOES.madeira[avatar.madeira];
@@ -61,7 +64,7 @@ export function abrirInventario(avatar, item, acoes) {
       c.save(); c.globalAlpha = alfa;
       const k = 0.72 + 0.28 * mergulho; // o interior chega crescendo
       c.translate(L / 2, A / 2); c.scale(k, k); c.translate(-L / 2, -A / 2);
-      desenharInterior(c, madeira, t, calma);
+      desenharInterior(c, madeira, t, calma, compras, avatar);
       if (t < FIM && !naMao) desenharBusca(c, t);
       if (t >= ACHA) (temPresente ? desenharAchado : desenharNada)(c, t - ACHA, item?.embrulho, calma, volta);
       c.restore();
@@ -76,7 +79,7 @@ export function abrirInventario(avatar, item, acoes) {
       mao: ['Seu presente está na sua mão. Clique na árvore da praça para deixá-lo lá.', 'Guardar no armário', acoes.guardar],
       arvore: ['Só umas meias velhas. Seu presente está embaixo da árvore.', 'Buscar o presente', acoes.buscar],
     };
-    const [texto, botao, acao] = casos[item?.onde] ?? ['Só umas meias velhas. Faça seu presente na bancada da sua casa.'];
+    const [texto, botao, acao] = casos[item?.onde] ?? [`${compras.length ? 'Suas compras e umas meias velhas.' : 'Só umas meias velhas.'} O presente do amigo secreto você faz na bancada da sua casa.`];
     acoes.fica = item?.onde === 'dentro'; // sai do armário segurando o presente
     $('inventario-texto').textContent = texto;
     $('inventario-acao').hidden = !acao;
@@ -109,6 +112,19 @@ function meiaVelha(c, i) {
 }
 // Meias largadas nas prateleiras: [x, linha do chão, giro].
 const LARGADAS = [[92, 122, -0.12], [250, 122, 0.1], [140, 206, 1.45], [268, 206, -0.08], [84, 284, 0.1], [206, 284, -1.4], [286, 284, 0.06]];
+// Onde ficam as compras, e como cada uma aparece: utensílio inteiro, emote numa
+// foto da própria pessoa fazendo o gesto.
+const VAGAS = [[158, 122], [204, 122], [66, 206], [196, 206], [236, 206], [140, 284], [252, 284]];
+function desenharCompra(c, id, avatar) {
+  if (UTENSILIOS[id]) {
+    const [y, giro, k] = { confete: [-9, 0.08, 1.15], mao: [-4, -0.06, 0.92], corneta: [-19, -1.35, 1.05] }[id] ?? [-6, 0, 1];
+    c.translate(0, y); c.rotate(giro); c.scale(k, k); UTENSILIOS[id].desenhar(c, -1, () => {}); return;
+  }
+  if (!EMOTES[id]) return;
+  caixa(c, -19, -50, 38, 50, 2, '#f6ecd8'); caixa(c, -15.5, -46.5, 31, 35, 1, '#2f6b55');
+  c.beginPath(); c.rect(-15.5, -46.5, 31, 35); c.clip(); c.translate(0, -12); c.scale(0.29, 0.29);
+  desenharAvatar(c, avatar, 0, 0, { escala: 2, emote: { nome: id, ms: EMOTES[id].dura * 0.45 } });
+}
 // Meias que voam para fora na procura: [hora, para que lado].
 const VOANDO = [[1350, -1], [1590, 0.8], [1830, -0.5], [2070, 1.1], [2310, -0.9]];
 
@@ -118,7 +134,7 @@ function maoEm(t, s) {
   return { x: L / 2 + s * 62 + Math.sin(k * 1.3) * 62, y: 168 + Math.sin(k * 0.62 + s) * 78 + Math.sin(k * 3.1) * 9 };
 }
 
-function desenharInterior(c, m, t, calma) {
+function desenharInterior(c, m, t, calma, compras, avatar) {
   // fundo com luz quente vinda de cima
   const luz = c.createRadialGradient(L / 2, 30, 20, L / 2, 120, 260);
   luz.addColorStop(0, '#7a4f2e'); luz.addColorStop(1, '#2a1a10');
@@ -144,6 +160,7 @@ function desenharInterior(c, m, t, calma) {
     const susto = maos.reduce((maior, h) => Math.max(maior, Math.exp(-((h.x - x) ** 2 + (h.y - y + 18) ** 2) / 2600)), 0);
     c.save(); c.translate(x, y - Math.abs(Math.sin(t / 60 + i)) * susto * 9); c.rotate(giro + Math.sin(t / 45 + i) * susto * 0.28); if (Math.abs(giro) > 1) c.translate(giro > 0 ? -22 : 11, 20); meiaVelha(c, i); c.restore();
   });
+  compras.slice(0, VAGAS.length).forEach((id, i) => { c.save(); c.translate(...VAGAS[i]); desenharCompra(c, id, avatar); c.restore(); });
   // laterais e as portas escancaradas
   for (const [x, s] of [[0, 1], [L, -1]]) {
     c.beginPath(); c.moveTo(x, 0); c.lineTo(x + s * 22, 0); c.lineTo(x + s * 15, A); c.lineTo(x, A); c.closePath(); c.fillStyle = m.claro; c.fill();

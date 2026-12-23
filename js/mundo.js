@@ -279,7 +279,7 @@ export class Tela {
     // Intercala objetos (já ordenados) e pessoas pela linha do chão.
     const pessoas = [...mundo.pessoas.values()]
       .filter((p) => p.local === eu.local && !p.voo && p.x > vis.x0 - 60 && p.x < vis.x1 + 60 && p.y > vis.y0 - 10 && p.y < vis.y1 + 130)
-      .concat(cenario.pinguim ?? []).sort((a, b) => a.y - b.y);
+      .concat(cenario.pinguim ?? [], (cenario.moedas ?? []).filter((m) => m.x > vis.x0 - 30 && m.x < vis.x1 + 30 && m.y > vis.y0 - 10 && m.y < vis.y1 + 90)).sort((a, b) => a.y - b.y);
     const t = this.calma ? 0 : agora;
     cenario.falante.olhar = eu; // cada pessoa vê o Armando olhando para ela
     let i = 0;

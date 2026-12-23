@@ -107,10 +107,16 @@ legend { font-weight: 700; padding: 0 0 6px; }
 #emotes [aria-pressed="true"] { border-color: var(--dourado); }
 #emotes button { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 4px 4px 6px; border-color: transparent; font-size: .8rem; }
 #emotes button:hover { background: var(--verde-claro); }
+#emotes .trancado canvas { opacity: .38; }
 #emotes canvas { width: 64px; height: 72px; }
 #plateia { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 #vila:not(:has(#palco:not([hidden]))) #plateia { display: none; }
+#saldo { margin-left: auto; margin-right: 8px; line-height: 44px; padding: 0 13px; border-radius: 10px; background: rgb(18 56 41 / .95); }
+body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
+.preco { font-weight: 800; color: #ffd75e; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.preco::before { content: ""; display: inline-block; width: .82em; height: .82em; margin-right: .36em; border-radius: 50%; background: #f0c24e; border: .13em solid #a87412; vertical-align: -.09em; }
 #menu { pointer-events: auto; position: relative; margin-left: auto; }
+#saldo:not([hidden]) + #menu { margin-left: 0; }
 #quantos { list-style: none; white-space: nowrap; cursor: pointer; line-height: 44px; padding: 0 16px; border-radius: 10px; background: rgb(18 56 41 / .95); font-weight: 700; }
 #quantos::-webkit-details-marker { display: none; }
 #quantos::after { content: ""; display: inline-block; margin-left: 9px; border: 5px solid transparent; border-top-color: currentColor; translate: 0 3px; }
@@ -133,6 +139,21 @@ legend { font-weight: 700; padding: 0 0 6px; }
 #teste-aviso { position: absolute; top: calc(20px + env(safe-area-inset-top)); left: 50%; translate: -50%; z-index: 2; pointer-events: none; background: var(--dourado); color: #2a1d14; font-weight: 700; font-size: .85rem; padding: 2px 12px; border-radius: 8px; }
 #controle { display: flex; gap: 8px; }
 #controle button:not(.principal), #abrir-palco { background: rgb(18 56 41 / .95); }
+#loja { margin: auto; width: min(94vw, 620px); max-height: 94dvh; overflow-y: auto; border: 0; border-radius: 16px; padding: 16px 18px 18px; background: var(--verde); color: var(--creme); }
+#loja::backdrop { background: rgb(8 28 20 / .6); }
+#loja-saldo { margin-left: auto; font-size: 1.05rem; }
+#loja-cena { position: relative; margin-top: 10px; cursor: default; }
+#loja-titulo:focus { outline: none; }
+#loja-tela { display: block; width: 100%; aspect-ratio: 560 / 270; border-radius: 10px; }
+#loja-referencias button { position: absolute; min-height: 0; padding: 0; border-color: transparent; }
+#loja-referencias button:hover { background: rgb(255 226 160 / .16); }
+#loja-fala { min-height: 3em; margin: 10px 0; font-weight: 500; }
+#loja-itens { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
+#loja-itens button { display: grid; justify-items: center; align-content: start; gap: 1px; padding: 4px 2px 7px; min-width: 0; font-size: .76rem; line-height: 1.2; background: var(--verde-claro); border-color: transparent; }
+#loja-itens [aria-pressed="true"] { border-color: var(--dourado); }
+#loja-itens canvas { width: 64px; height: 72px; }
+#loja-itens b:not(.preco) { color: var(--rosado); }
+#loja .acoes { justify-content: flex-end; }
 #controle-erro { background: var(--verde); padding: 4px 12px; border-radius: 10px; }
 #faixa { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; min-height: 44px; border-radius: 10px; background: var(--creme); color: var(--verde); font-weight: 700; font-variant-numeric: tabular-nums; }
 #faixa:has([hidden]) { padding-right: 16px; }
@@ -205,6 +226,9 @@ legend { font-weight: 700; padding: 0 0 6px; }
   #bancada-painel { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
   .acoes-vila { bottom: calc(66px + env(safe-area-inset-bottom)); }
   #palco { padding-bottom: calc(122px + env(safe-area-inset-bottom)); } /* espaço para emotes e chat */
+  #loja-itens { grid-template-columns: repeat(4, 1fr); }
+  .onde strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  #saldo { margin-right: 6px; padding: 0 10px; }
   #emotes canvas { width: 54px; height: 61px; }
   #emotes button { padding: 4px 1px 6px; font-size: .72rem; }
   #vila header strong { font-size: 1.25rem; padding: 0 12px; }

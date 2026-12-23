@@ -109,6 +109,7 @@
     </div>
     <header>
       <div class="onde"><strong id="lugar">Vila de Natal</strong><button id="sair-casa" type="button" hidden>Sair da casa</button></div>
+      <span id="saldo" class="preco" role="status" aria-label="Suas moedas" hidden>0</span>
       <details id="menu">
         <summary id="quantos">1 pessoa</summary>
         <div class="menu-painel">
@@ -144,6 +145,14 @@
       <button id="inventario-fechar" type="button">Fechar</button>
       <button id="inventario-acao" type="button" class="principal" hidden></button>
     </div>
+  </dialog>
+  <!-- Loja: a cena é desenhada em js/loja.js; os botões invisíveis ficam por cima das relíquias -->
+  <dialog id="loja" aria-labelledby="loja-titulo">
+    <div class="painel-topo"><h2 id="loja-titulo" tabindex="-1" autofocus>Loja da Dona Cômoda</h2><b id="loja-saldo" class="preco"></b></div>
+    <div id="loja-cena"><canvas id="loja-tela" aria-hidden="true"></canvas><div id="loja-referencias"></div></div>
+    <p id="loja-fala" role="status"></p>
+    <div id="loja-itens" role="group" aria-label="À venda"></div>
+    <div class="acoes"><button id="loja-fechar" type="button">Fechar</button><button id="loja-comprar" type="button" class="principal" hidden></button></div>
   </dialog>
   <!-- Painel do apresentador: só organizadores abrem, e o banco confere de novo -->
   <dialog id="painel" aria-labelledby="painel-titulo">

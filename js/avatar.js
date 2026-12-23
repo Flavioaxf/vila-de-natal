@@ -175,11 +175,18 @@ function desenharPortasAbertas(c, m, porta) {
 }
 
 // Troca olhos e boca por cima do rosto pronto. 'feliz': olhinhos fechados e
-// sorriso; 'rindo': boca escancarada.
+// sorriso; 'rindo': boca escancarada; 'triste': choro; 'dorme': cochilo.
 function desenharCara(c, m, cara, ms) {
   for (const x of [-9, 10]) {
     bola(c, x, -62, 4.9, m.claro, 5.5);
-    c.beginPath(); c.moveTo(x - 4, -60.5); c.quadraticCurveTo(x, -66.5, x + 4, -60.5); c.strokeStyle = '#4a2c18'; c.lineWidth = 1.9; c.lineCap = 'round'; c.stroke();
+    const arco = cara === 'dorme' ? -57.5 : -66.5; // dormindo, a pálpebra curva para baixo
+    c.beginPath(); c.moveTo(x - 4, -61); c.quadraticCurveTo(x, arco, x + 4, -61); c.strokeStyle = '#4a2c18'; c.lineWidth = 1.9; c.lineCap = 'round'; c.stroke();
+  }
+  if (cara === 'triste' || cara === 'dorme') {
+    bola(c, 0.5, -54, 7.5, m.claro, 4.6); // apaga o sorriso
+    if (cara === 'dorme') { bola(c, 0.5, -53.5, 2.6, '#5a1e1e', 1.8 + Math.sin(ms / 420)); return; }
+    c.beginPath(); c.moveTo(-5.5, -50.5); c.quadraticCurveTo(0.5, -58 + Math.sin(ms / 60), 6.5, -50.5); c.strokeStyle = '#5a1e1e'; c.lineWidth = 2.2; c.lineCap = 'round'; c.stroke();
+    return;
   }
   if (cara !== 'rindo') return;
   const abre = 5.5 + Math.abs(Math.sin(ms / 75)) * 2.2;
@@ -248,6 +255,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   c.beginPath(); c.ellipse(2, 0, 28 - pulo - (gesto?.pulo ?? 0) * 0.4, 7 - pulo * 0.3 - (gesto?.pulo ?? 0) * 0.1, 0, 0, Math.PI * 2); c.fill();
   c.scale(Math.abs(dir) < 0.12 ? 0.12 : dir, 1);
   if (gesto) c.translate(0, -gesto.pulo); // o boneco sai do chão, a sombra fica
+  if (gesto?.roda) { c.translate(0, -46); c.rotate(gesto.roda); c.translate(0, 46); }
   if (susto) c.translate(0, -Math.sin(susto * Math.PI) * 17);
 
   // Cada pé passa meia volta no chão, indo para trás, e meia volta no ar, indo

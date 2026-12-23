@@ -18,13 +18,14 @@ const mistura = (a, b, k) => a + (b - a) * k;
 // Número "sorteado", mas sempre o mesmo para o mesmo i.
 const acaso = (i) => { const v = sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
+// loja: true = precisa comprar (o preço está no banco)
 // dura: quanto o uso leva (ms); verbo: texto do botão
 // guarda/usa: onde a mão fica ([x, y] a partir do chão) e quanto o objeto gira
 // desenhar(c, ms, desvira): origem na mão; ms = -1 quando só está segurando.
 //   desvira() anula o espelhamento, para números e letras não saírem ao contrário
 export const UTENSILIOS = {
   confete: {
-    nome: 'Confete', verbo: 'Estourar confete', dura: 1300,
+    loja: true, nome: 'Confete', verbo: 'Estourar confete', dura: 1300,
     guarda: { mao: [36, -33], gira: 0.3 },
     usa: (ms) => ({ mao: [41, -62 + (ms > 260 ? max(0, 1 - (ms - 260) / 220) * 9 : 0)], gira: 0.28 }),
     desenhar(c, ms) {
@@ -38,7 +39,7 @@ export const UTENSILIOS = {
     },
   },
   mao: {
-    nome: 'Mão nº 1', verbo: 'Torcer', dura: 2600,
+    loja: true, nome: 'Mão nº 1', verbo: 'Torcer', dura: 2600,
     guarda: { mao: [40, -40], gira: 0.1 },
     usa: (ms) => ({ mao: [42 + sin(ms / 130) * 9, -70 - abs(cos(ms / 130)) * 5], gira: 0.12 + sin(ms / 130) * 0.42, cresce: 1.3 }),
     desenhar(c, ms, desvira) {
@@ -61,7 +62,7 @@ export const UTENSILIOS = {
     },
   },
   corneta: {
-    nome: 'Corneta', verbo: 'Tocar corneta', dura: 1500,
+    loja: true, nome: 'Corneta', verbo: 'Tocar corneta', dura: 1500,
     guarda: { mao: [36, -30], gira: -1.05 },
     usa: (ms) => ({ mao: [29, -55 + sin(ms / 28) * 0.8], gira: -0.16 + sin(ms / 34) * 0.025 }),
     desenhar(c, ms, desvira) {
