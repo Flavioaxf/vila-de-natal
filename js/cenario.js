@@ -194,7 +194,7 @@ function desenharTelao(c, arte) {
   } else {
     c.fillStyle = '#f6ecd8'; c.font = `600 38px ${TITULO}`; c.fillText('Armário Awards', 0, -120);
   }
-  c.fillStyle = '#f2cc5c'; c.font = `700 13px ${TEXTO}`; c.fillText('25 de dezembro, aqui na praça', 0, -56);
+  c.fillStyle = '#f2cc5c'; c.font = `700 13px ${TEXTO}`; c.fillText('27 de dezembro, aqui na praça', 0, -56);
   c.beginPath(); c.moveTo(-l / 2 - 8, -194); c.quadraticCurveTo(-l / 4, -214, 0, -200); c.quadraticCurveTo(l / 4, -212, l / 2 + 8, -194); c.closePath(); c.fillStyle = '#fff'; c.fill();
 }
 
@@ -305,6 +305,8 @@ export async function criarCenario(mapa) {
       if (!p || p.local) return;
       if (nome === 'fogueira') mundo.agir(p, 'fogueira', FOGUEIRA.x);
       if (nome === 'neve') { estado.bolas.push({ x: NEVE.x, y: NEVE.y - 45, p, t0: agora + 250 }); p.nevadoEm = agora + 770; }
+      if (nome === 'danca') recantos.falantes.danca.puxar(); // responde sempre, seja quem for que mexeu
+      if (nome === 'tambor') { if (recantos.tocar(p, mundo)) mundo.agir(p, 'tambor'); else mundo.gesticular(p, 'aplaudir'); }
       if (/^p\d/.test(nome)) p.nevadoEm = agora + 650;
       if (nome === 'rena') {
         estado.voo ??= { t0: agora, ids: [] };

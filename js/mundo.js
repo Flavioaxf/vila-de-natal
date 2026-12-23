@@ -5,6 +5,7 @@ import { criarNevasca } from './cenario.js';
 import { noGelo } from './mapa.js';
 import { rotaDoTreno } from './atracoes.js';
 import { emoteDe } from './emotes.js';
+import { batuque, DURA as BATUQUE } from './batuque.js';
 import { usoDe, criarEfeito, desenharEfeitos, chegadaDaBola } from './utensilios.js';
 
 export const VELOCIDADE = 200; // pixels do mundo por segundo
@@ -19,6 +20,7 @@ const FONTE = '"DM Sans", system-ui, sans-serif';
 export class Mundo {
   pessoas = new Map();
   pegadas = []; // marcas na neve, que somem sozinhas
+  temNeve = () => true; // o main.js troca pela conta de verdade, que conhece o mapa
   riscos = []; // riscos de patins no gelo: { x0, y0, x1, y1, t }
   efeitos = []; // confete e bolas de neve no ar (ver utensilios.js)
   #relogio = performance.now();
@@ -132,6 +134,7 @@ export class Mundo {
     if (patina) this.riscar(p, p.x, p.y, agora); else p.risco = null;
     if (andando) p.acao = null;
     else if (p.fila) { p.acao = { ...p.fila, t0: agora }; if (p.fila.olhar) p.dir = p.fila.olhar > p.x ? 1 : -1; p.fila = null; }
+    if (p.acao?.tipo === 'tambor' && agora - p.acao.t0 > BATUQUE) p.acao = null;
     p.passada += ((andando && !patina ? 1 : 0) - p.passada) * (1 - Math.exp(-dt * (andando && !patina ? 14 : 10)));
     if ((!andando || patina) && p.passada < 0.02) p.passada = p.fase = 0;
     p.giro += (p.dir - p.giro) * (1 - Math.exp(-dt * 16));
@@ -143,7 +146,8 @@ export class Mundo {
     p.fase += dt * 12.5 * p.passada;
     const passos = Math.floor(p.fase / Math.PI);
     if (passos !== antes && andando && !patina && p.local === 0 && dt < 0.25) {
-      this.pegadas.push({ x: p.x + p.dir * 8 + (passos % 2 ? 5 : -5), y: p.y + (passos % 2 ? 1.5 : -3), t: agora });
+      const x = p.x + p.dir * 8 + (passos % 2 ? 5 : -5), y = p.y + (passos % 2 ? 1.5 : -3);
+      if (this.temNeve(x, y)) this.pegadas.push({ x, y, t: agora }); // só a neve fofa marca
       if (this.pegadas.length > 260) this.pegadas.shift();
     }
   }
@@ -181,6 +185,8 @@ function pose(p, agora) {
   const s = (agora - p.sustoEm) / 420; extra.susto = s > 0 && s < 1 ? s : 0;
   // 6 s assando, 3 s comendo, e pega outro
   if (p.acao?.tipo === 'fogueira') { const q = ((agora - p.acao.t0) % 9000) / 1000; extra.assado = q < 6 ? q / 6 : 1 + (q - 6) / 3; }
+  // no tambor as mãos estão ocupadas: o que ela segurava volta quando acabar
+  if (p.acao?.tipo === 'tambor') return { ...extra, item: null, tocando: batuque(agora - p.acao.t0) };
   return { ...extra, ...vasculhada(p, agora) };
 }
 function vasculhada(p, agora) {
@@ -343,6 +349,7 @@ export class Tela {
 
   #nome(p, souEu) {
     if (p.voo) { p = { nome: p.nome, x: p.x - p.dir * (74 - p.voo.ids.indexOf(p.id) * 27), y: p.y - p.alto - 160 - p.voo.ids.indexOf(p.id) * 23 }; }
+    if (p.acao?.tipo === 'tambor') p = { nome: p.nome, x: p.x, y: p.y + 27 }; // embaixo do tambor, e não em cima
     const { c } = this, f = Math.max(13, 11.5 / this.zoom); // nunca fica miúdo no celular
     c.font = `700 ${f}px ${FONTE}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const w = c.measureText(p.nome).width + 14;

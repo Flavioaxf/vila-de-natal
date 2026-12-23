@@ -650,8 +650,10 @@ function corpoPronto(av, escala) {
 //   emote: { nome, ms } do gesto que está fazendo (ver emotes.js)
 //   item: utensílio na mão; uso: há quantos ms está sendo usado (-1 = não está)
 //   susto: 0 a 1, o pulinho de quem ouviu a corneta
+//   tocando: o batuque do tambor (ver batuque.js). Aqui sai o corpo, sem os braços;
+//     desenharBatida os põe depois, por cima do tambor
 //   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço
-export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null, item = null, uso = -1, susto = 0 } = {}) {
+export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null, item = null, uso = -1, susto = 0, tocando = null, soBracos = false } = {}) {
   const { luva, bota } = OPCOES.cor[av.cor] ?? OPCOES.cor.classica, membro = OPCOES.madeira[av.madeira].braco ?? '#5a3820';
   // Todo braço passa por aqui. O caminho começa no ombro: a manga curta é um
   // tracejado que só pinta o começo dele.
@@ -672,8 +674,22 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     if (punho && av.acessorio !== 'granada') caixa(c, mx - 4.5, my + punho - 1.5, 9, 3, 1.5, '#f6ecd8');
     if (lado < 0 && av.acessorio === 'relogio') { if (punho) relogio(c, mx, my + punho + Math.sign(punho) * 2); else relogio(c, mx - 6.5, my - 0.5); } // sem punho, o braço vem deitado
   };
-  const gesto = emote ? EMOTES[emote.nome].pose(emote.ms) : null;
-  if (gesto) {
+  if (soBracos) { // por cima do tambor: braços, baquetas e mãos
+    c.save(); c.translate(x, y); c.scale(Math.abs(dir) < 0.12 ? 0.12 : dir, 1); c.translate(0, -tocando.pulo);
+    tocando.maos.forEach((m, i) => {
+      const lado = i ? 1 : -1, ombro = -45 + tocando.agacha, ex = lado * 42, ey = (ombro + m.y) / 2 + 7;
+      riscarBraco(() => { c.moveTo(lado * 23, ombro); c.quadraticCurveTo(ex, ey, m.x, m.y); });
+      if (tocando.segura) {
+        const cabo = [m.x - (m.pontaX - m.x) * 0.25, m.y - (m.pontaY - m.y) * 0.25];
+        linha(c, [cabo, [m.pontaX, m.pontaY]], '#8a5a34', 3.8); linha(c, [cabo, [m.pontaX, m.pontaY]], '#d9a066', 2.2); bola(c, m.pontaX, m.pontaY, 3.4, '#f6ecd8');
+      }
+      mostrarMao(lado, m.x, m.y, 5.4, m.y < -55 ? 4.5 : -4.5, ex, ey);
+    });
+    c.restore(); return;
+  }
+  const gesto = emote ? EMOTES[emote.nome].pose(emote.ms) : tocando;
+  if (tocando && !emote) inclina = tocando.inclina;
+  if (emote) {
     // entra e sai do gesto aos poucos, para não dar tranco
     const k = Math.min(1, emote.ms / 160, (EMOTES[emote.nome].dura - emote.ms) / 200);
     fase = gesto.fase ?? 0; passada = (gesto.passada ?? 0) * k; inclina = (gesto.inclina ?? 0) * k; x += (gesto.lado ?? 0) * k;
@@ -735,7 +751,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   };
   const pega = item && !mao && !trofeu && !remexer && !sentado && !porta ? poseDoItem(item, uso, gesto?.maos[1]) : null;
   const maosDoGesto = () => {
-    if (!gesto || remexer) return;
+    if (!gesto || remexer || gesto === tocando) return;
     gesto.maos.forEach((m, i) => {
       if (!m || (i && (mao || trofeu || pega))) return;
       const lado = i ? 1 : -1, alto = m[1] < -55, canto = gesto.cotovelos?.[i]; // erguida, o cotovelo abre para fora
@@ -755,7 +771,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   if (gesto?.atras) maosDoGesto();
   if (!remexer) { if (livre(0)) braco(-1, -passo); if (!mao && !trofeu && !sentado && !pega && livre(1)) braco(1, passo); }
   c.drawImage(corpo, -PE_X, -PE_Y, LARG, ALT);
-  if (gesto?.cara) desenharCara(c, OPCOES.madeira[av.madeira], gesto.cara, emote.ms);
+  if (gesto?.cara) desenharCara(c, OPCOES.madeira[av.madeira], gesto.cara, emote?.ms ?? gesto.ms);
   else if (t && (t + semente * 900) % 3900 < 130) { // piscada
     for (const ox of [-9, 10]) { bola(c, ox, -62, 4.8, OPCOES.madeira[av.madeira].claro, 5.4); linha(c, [[ox - 3.5, -61], [ox + 3.5, -61]], '#4a2c18', 1.5); }
   }
@@ -819,3 +835,6 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   if (susto) { c.font = '800 24px "DM Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#f6ecd8'; c.fillStyle = '#c8323a'; c.strokeText('!', x - 34, y - 104); c.fillText('!', x - 34, y - 104); }
   if (emote) { c.save(); c.translate(x, y); soltarEmote(c, emote, dir); c.restore(); }
 }
+
+// Segunda metade de quem toca tambor (a primeira é o desenharAvatar com "tocando").
+export const desenharBatida = (c, av, x, y, dir, tocando) => desenharAvatar(c, av, x, y, { dir, tocando, soBracos: true });

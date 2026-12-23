@@ -8,7 +8,8 @@
 
 import { RECANTOS } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
-import { desenharAvatar } from './avatar.js';
+import { desenharAvatar, desenharBatida } from './avatar.js';
+import { batuque, sons, DURA } from './batuque.js';
 
 const { sin, cos, PI, abs, floor } = Math;
 const TEXTO = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
@@ -19,12 +20,19 @@ const { toppers, tambor, bruto, filosofo, danca, moto } = RECANTOS;
 // pessoa fica. "pensa" sai no balão de quem clicou.
 export const TOQUES = {
   toppers: { ...toppers, alcance: [58, 165], para: { x: toppers.x - 44, y: toppers.y + 20 }, pensa: ['(Entalharam isso com capricho. Quem assina uma árvore não pretende ser esquecido.)', '(Sete letras no tronco. A árvore não reclamou, então deve concordar.)', '(Dá para sentir as letras com a mão. Alguém passou uma tarde inteira aqui.)'] },
-  tambor: { ...tambor, alcance: [34, 70], para: { x: tambor.x - 62, y: tambor.y + 8 } },
+  tambor: { ...tambor, alcance: [34, 110], para: lugarNoTambor },
   bruto: { ...bruto, alcance: [58, 125], para: { x: bruto.x - 78, y: bruto.y + 16 } },
   filosofo: { ...filosofo, alcance: [44, 118], para: { x: filosofo.x - 70, y: filosofo.y + 14 } },
   danca: { ...danca, alcance: [50, 118], para: { x: danca.x - 78, y: danca.y + 14 } },
   moto: { ...moto, alcance: [52, 62], para: { x: moto.x - 74, y: moto.y - 6 }, pensa: ['(O rastro faz três curvas. A rua, nenhuma.)', '(O motor já esfriou. A história, pelo jeito, ainda não.)', '(Quem deixou isto aqui voltou a pé. E em zigue-zague.)'] },
 };
+
+// O tambor é de um por vez: quem chega depois fica do lado e bate palma.
+const ATRAS_DO_TAMBOR = { x: tambor.x, y: tambor.y - 26 };
+const noTambor = (p) => { const fim = p.caminho.at(-1) ?? p; return !p.local && Math.hypot(fim.x - ATRAS_DO_TAMBOR.x, fim.y - ATRAS_DO_TAMBOR.y) < 16; };
+function lugarNoTambor(eu, pessoas) {
+  return pessoas.some((p) => p.id !== eu.id && noTambor(p)) ? { x: tambor.x + (eu.x < tambor.x ? -66 : 66), y: tambor.y + 26 } : ATRAS_DO_TAMBOR;
+}
 
 // ---------- as falas ----------
 // Cada conversa é uma fila de balões, ditos um depois do outro.
@@ -37,14 +45,7 @@ const FALAS_BRUTO = [
   ['Já morri quarenta e duas vezes para o mesmo sujeito. Hoje eu volto lá.'],
   ['Não é fralda. É armadura leve. Bem leve.'],
 ];
-const FALAS_DANCA = [
-  ['Oxe, que frio da zorra é esse, meu rei? Cadê o sol que tava aqui?', 'Eu saí de casa de chinelo, viu? De chinelo! Ninguém me avisou de neve nenhuma.'],
-  ['Subi ladeira, desci ladeira, e a barraca era do lado. Tô retado!', 'Mas não paro não, que se eu parar eu congelo.'],
-  ['Dezesseis moedas num par de luva? Ave Maria! Com isso eu fazia a feira da semana.', 'E ainda levava troco e uma fofoca.'],
-  ['Esse passo aqui fui eu que inventei. Ninguém copia porque ninguém consegue.', 'Dizem que tá errado. Errado tá quem fica parado, minha gente.'],
-  ['Que festa é essa que só tem biscoito? Cadê o dendê?', 'Tô reclamando não, viu? Tô só dizendo. Dançando e dizendo.'],
-  ['Me botaram do lado de um lago duro. Lago du-ro! Quem é que mergulha nisso?', 'O pinguim tá rindo de mim. Eu tô vendo, visse?'],
-];
+const FALAS_DANCA = [['Várias queixas.']]; // só sabe dizer isso
 const FALAS_FILOSOFO = [
   ['Veja você: entregaram a coisa mais poderosa do mundo a um sujeitinho descalço, e tudo o que ele queria era voltar para a horta. Isso, meu caro, é liberdade.',
     'Porque livre não é quem pode tudo. Quem pode tudo vira empregado daquilo que pode. Repare que o senhor da torre nunca tirou um dia de férias.',
@@ -153,11 +154,12 @@ function pedestal(c) { // um toco com o anel em cima
 
 // ---------- montagem ----------
 export function criarRecantos(E, mexidos) {
+  let musico = null; // quem está (ou esteve por último) no tambor
   const s = {
     arvore: carimbo(170, 200, 85, 186, E, arvoreEntalhada), tambor: carimbo(70, 64, 35, 54, E, corpoDoTambor), magrelo: carimbo(70, 140, 35, 130, E, magrelo),
     porrete: carimbo(76, 140, 38, 122, E, porrete), moto: carimbo(250, 80, 156, 62, E, motoCaida), toco: carimbo(40, 34, 20, 28, E, pedestal),
   };
-  const falantes = { bruto: criarFalante(bruto, 132, FALAS_BRUTO, false), danca: criarFalante(danca, 124, FALAS_DANCA, true), filosofo: criarFalante(filosofo, 124, FALAS_FILOSOFO, true) };
+  const falantes = { bruto: criarFalante(bruto, 132, FALAS_BRUTO, false), danca: criarFalante(danca, 124, FALAS_DANCA, false), filosofo: criarFalante(filosofo, 124, FALAS_FILOSOFO, true) };
   const novo = (nome, [esq, dir, cima, baixo], desenhar) => { const { x, y } = RECANTOS[nome]; return { y, x0: x - esq, x1: x + dir, y0: y - cima, y1: y + baixo, desenhar(c, t) { c.save(); c.translate(x, y); desenhar(c, t, t && mexidos[nome] ? performance.now() - mexidos[nome] : 1e9); c.restore(); } }; };
 
   const objetos = [
@@ -165,14 +167,23 @@ export function criarRecantos(E, mexidos) {
       const k = ms / 1200; c.save(); if (k < 1) c.rotate(sin(k * 30) * 0.02 * (1 - k)); carimbar(c, s.arvore, 0, 0); c.restore();
       if (k < 1) { c.globalAlpha = 1 - k; for (let i = 0; i < 12; i++) bola(c, sin(i * 2.7) * 56, -120 + (i % 4) * 14 + k * k * 105, 4 - (i % 3), '#fff'); }
     }),
-    novo('tambor', [70, 70, 130, 10], (c, t, ms) => {
-      const k = ms / 1500, bate = [0, 0.16, 0.24, 0.44, 0.52].map((b) => k - b).filter((q) => q >= 0 && q < 0.1).at(-1), funda = bate === undefined ? 0 : 1 - bate / 0.1; // tum, tá-tá, tum-tum
-      c.save(); c.scale(1 + funda * 0.05, 1 - funda * 0.07); carimbar(c, s.tambor, 0, 0); bola(c, 0, -46, 25, '#f3e6cb', 7.5); bola(c, 0, -46 + funda * 1.5, 17, '#fff8e6', 4.8); c.restore();
-      for (const l of [-1, 1]) { // baquetas: tocam sozinhas para quem bateu
-        const sobe = k < 0.62 ? abs(sin(k * 38 + l)) * 16 : 0; c.save(); c.translate(l * 14, -52 - sobe); c.rotate(l * (k < 0.62 ? 0.5 : 1.25)); caixa(c, -2, -26, 4, 27, 2, '#c98a56'); bola(c, 0, 1, 4.4, '#f6ecd8'); c.restore();
+    novo('tambor', [80, 80, 150, 12], (c) => {
+      // Quem toca está atrás: o corpo já saiu antes do tambor, e os braços vêm por cima.
+      const agora = performance.now(), ms = musico?.acao?.tipo === 'tambor' ? agora - musico.acao.t0 : -1, b = ms >= 0 && ms < DURA ? batuque(ms) : null, funda = b?.funda ?? 0;
+      c.save(); c.scale(1 + funda * 0.025, 1 - funda * 0.03); carimbar(c, s.tambor, 0, 0); c.restore();
+      bola(c, 0, -46, 25, '#f3e6cb', 7.5); bola(c, 0, -46 + funda * 1.6, 17 + funda * 3, funda > 0.3 ? '#fffdf4' : '#fff8e6', 4.8);
+      if (!b?.segura) for (const l of [-1, 1]) { // descansando, cruzadas no couro
+        c.lineCap = 'round'; for (const [cor, larg] of [['#8a5a34', 3.8], ['#d9a066', 2.2]]) { c.strokeStyle = cor; c.lineWidth = larg; c.beginPath(); c.moveTo(l * 21, -43.5); c.lineTo(l * -9, -49.5); c.stroke(); } bola(c, l * -9, -49.5, 3.4, '#f6ecd8');
       }
-      c.font = `800 17px ${TEXTO}`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4;
-      ['TUM', 'tá', 'tá', 'TUM', 'TUM'].forEach((som, i) => { const q = (k - [0, 0.16, 0.24, 0.44, 0.52][i]) / 0.46; if (q < 0 || q > 1) return; c.globalAlpha = 1 - q * q; const x = [-30, 22, 38, -14, 28][i], y = -70 - q * 44; c.strokeStyle = '#f6ecd8'; c.fillStyle = i % 2 ? '#123829' : '#c8323a'; c.strokeText(som, x, y); c.fillText(som, x, y); });
+      if (!b) return;
+      if (funda > 0) { c.globalAlpha = funda; for (const l of [-1, 0, 1]) bola(c, l * 14, -50 - (1 - funda) * 13 - abs(l) * -3, 1.8, '#fff'); c.globalAlpha = 1; } // a nevinha do couro pula
+      desenharBatida(c, musico.avatar, musico.x - tambor.x, musico.y - tambor.y, musico.giro, b);
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#f6ecd8';
+      sons(ms, (texto, i, k, forte) => { // saem pelos lados, para não tapar o rosto
+        const l = i % 2 ? 1 : -1; c.globalAlpha = 1 - k * k; c.font = `800 ${forte ? 17 : 13}px ${TEXTO}`; c.fillStyle = forte ? '#c8323a' : '#123829';
+        const x = l * (46 + k * 14 + (i % 3) * 4), y = -44 - k * 42; c.strokeText(texto, x, y); c.fillText(texto, x, y);
+      });
+      c.globalAlpha = 1;
     }),
     novo('bruto', [80, 110, 235, 12], (c, t, ms) => {
       // Mal aguenta o porrete: treme o tempo todo. Clicado, tenta erguer, falha, e a
@@ -208,9 +219,14 @@ export function criarRecantos(E, mexidos) {
       if (passo === 6) { dx = 26 * sin(q * PI * 6); gira = 0.34 * sin(q * PI * 6 + 1); dy = 2; }
       c.save(); c.translate(t ? dx : 0, t ? -dy : 0); c.rotate(t ? gira : 0);
       desenharAvatar(c, { madeira: 'amarelo', rosto: 'sapeca', gorro: 'palha', acessorio: 'escuros', cor: 'trocada' }, 0, 0, { t, semente: 4, escala: E, dir, emote: t ? { nome: 'dancar', ms } : null }); c.restore();
-      if (t && passo === 3) { c.font = `800 18px ${TITULO}`; c.textAlign = 'center'; c.fillStyle = '#c8323a'; c.globalAlpha = 1 - q; c.fillText('ai, a coluna!', 34, -112 - q * 10); }
     }),
     novo('moto', [160, 98, 66, 20], (c, t, ms) => { carimbar(c, s.moto, 0, 0); if (ms < 1600) { c.globalAlpha = 1 - ms / 1600; bola(c, 35, -36, 20 + sin(ms / 60) * 4, 'rgba(255,230,150,.6)'); } }), // o farol ainda pisca
   ];
-  return { objetos, falantes };
+  // Começa a tocar? Só quem está atrás do tambor, e se ninguém estiver tocando.
+  const tocar = (p, mundo) => {
+    const ocupado = musico && musico !== p && mundo.pessoas.get(musico.id) === musico && [musico.acao, musico.fila].some((a) => a?.tipo === 'tambor');
+    if (ocupado || !noTambor(p)) return false;
+    musico = p; return true;
+  };
+  return { objetos, falantes, tocar };
 }

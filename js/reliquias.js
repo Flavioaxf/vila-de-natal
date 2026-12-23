@@ -18,13 +18,25 @@ function cuecaDeQueijo(c) { // num cabidinho, com furos e uma pontinha derretend
   c.strokeStyle = '#d9a52a'; c.lineWidth = 1.4; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 27, -20); c.quadraticCurveTo(s * 13, -18, s * 7, -5); c.stroke(); } c.beginPath(); c.moveTo(0, -38); c.lineTo(0, -5); c.stroke();
   c.beginPath(); c.moveTo(-26, -19); c.quadraticCurveTo(-26, -8, -23.5, -8); c.quadraticCurveTo(-21, -8, -21, -18); c.closePath(); c.fillStyle = '#f4c542'; c.fill();
 }
-function panoDeChao(c) { // pendurado num prego, com pegadas e manchas
+function panoDeChao(c) { // rosa, pendurado num prego. Foi esfregado, mas a mancha venceu
   bola(c, 0, -60, 2.6, '#c9ccd0');
   const pano = () => { c.beginPath(); c.moveTo(0, -60); c.quadraticCurveTo(17, -54, 24, -43); c.quadraticCurveTo(20, -24, 26, -4); c.lineTo(17, -8); c.lineTo(9, -1); c.lineTo(0, -7); c.lineTo(-10, 0); c.lineTo(-17, -7); c.lineTo(-26, -3); c.quadraticCurveTo(-20, -26, -24, -43); c.quadraticCurveTo(-16, -55, 0, -60); c.closePath(); };
-  pano(); c.fillStyle = '#d9d2bf'; c.fill(); c.save(); pano(); c.clip(); c.strokeStyle = 'rgba(110,100,80,.3)'; c.lineWidth = 0.8; for (let i = -60; i < 0; i += 5) { c.beginPath(); c.moveTo(-28, i); c.lineTo(28, i); c.stroke(); } for (let i = -25; i < 28; i += 5) { c.beginPath(); c.moveTo(i, -60); c.lineTo(i, 0); c.stroke(); }
-  for (const [x, y, r, a] of [[-11, -30, 11, 0.6], [12, -15, 9, 0.55], [8, -40, 6, 0.4], [-16, -10, 6, 0.5]]) { c.globalAlpha = a; bola(c, x, y, r, '#6b5136', r * 0.75); bola(c, x + r * 0.8, y + r * 0.5, r * 0.4, '#6b5136'); } c.globalAlpha = 0.75; // e a marca de um tênis
-  c.translate(-2, -26); c.rotate(0.5); bola(c, 0, -5, 5, '#4a3722', 7); bola(c, 0, 8, 4, '#4a3722', 4.4); c.fillStyle = '#d9d2bf'; for (const y of [-9, -5.5, -2]) c.fillRect(-5, y, 10, 1.1); c.restore();
-  c.strokeStyle = 'rgba(80,70,50,.4)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-1, -58); c.quadraticCurveTo(-7, -44, -10, -30); c.moveTo(2, -58); c.quadraticCurveTo(9, -46, 11, -34); c.stroke();
+  pano(); c.fillStyle = '#ef9fbb'; c.fill(); c.save(); pano(); c.clip();
+  c.strokeStyle = 'rgba(170,70,110,.22)'; c.lineWidth = 0.8; for (let i = -60; i < 0; i += 5) { c.beginPath(); c.moveTo(-28, i); c.lineTo(28, i); c.stroke(); } for (let i = -25; i < 28; i += 5) { c.beginPath(); c.moveTo(i, -60); c.lineTo(i, 0); c.stroke(); }
+  // Uma mancha lavada não tem contorno: é um amarelo-esverdeado que se espalhou,
+  // com uma linha bem fraca onde a água secou.
+  const mancha = (x, y, rx, ry, semente, forca) => {
+    c.save(); c.translate(x, y); c.scale(1, ry / rx); c.beginPath();
+    for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, d = rx * (1 + Math.sin(a * 2 + semente) * 0.12 + Math.sin(a * 5 + semente * 2) * 0.07 + Math.sin(a * 9 + semente) * 0.035); c.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+    c.closePath(); const g = c.createRadialGradient(-rx * 0.2, 0, 0, 0, 0, rx * 1.15); g.addColorStop(0, `rgba(222,206,88,${forca * 0.62})`); g.addColorStop(0.6, `rgba(196,190,62,${forca * 0.8})`); g.addColorStop(1, `rgba(160,158,44,${forca})`);
+    c.fillStyle = g; c.fill(); c.strokeStyle = `rgba(128,118,40,${forca * 0.45})`; c.lineWidth = 0.7; c.stroke(); c.restore();
+  };
+  mancha(0, -27, 23, 17, 0.6, 0.6); mancha(-3, -31, 14, 10, 2, 0.72); mancha(11, -15, 10, 8, 4, 0.7); mancha(-15, -10, 8, 6, 1, 0.66); // uma por cima da outra
+  c.lineCap = 'round'; for (const [x, y, ate, l] of [[-9, -22, -4, 3], [-2, -20, -9, 2.2], [6, -20, -3, 3.2], [15, -14, -5, 2.4]]) { c.strokeStyle = 'rgba(164,160,46,.62)'; c.lineWidth = l; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 1.5, (y + ate) / 2, x - 0.5, ate); c.stroke(); } // escorridos
+  for (const [x, y, w, l] of [[-19, -36, 27, 3.4], [-16, -29, 31, 2.6], [-12, -22, 26, 3]]) { c.strokeStyle = 'rgba(243,170,196,.5)'; c.lineWidth = l; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 7, x + w, y - 1); c.stroke(); } // onde esfregaram, o rosa quase voltou
+  for (const [x, y, r, cor] of [[-9, -33, 1.1, 'rgba(201,112,46,.8)'], [3, -25, 0.9, 'rgba(110,125,45,.8)'], [7, -34, 0.8, 'rgba(201,112,46,.7)'], [13, -14, 1, 'rgba(201,112,46,.75)'], [-15, -11, 0.8, 'rgba(110,125,45,.75)']]) bola(c, x, y, r, cor, r * 0.8); // o que não saiu de jeito nenhum
+  c.restore();
+  c.strokeStyle = 'rgba(150,55,95,.4)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-1, -58); c.quadraticCurveTo(-9, -50, -14, -42); c.moveTo(2, -58); c.quadraticCurveTo(11, -49, 15, -38); c.stroke();
 }
 function biscoitoMordido(c) { // um passarinho, no pratinho, sem um pedaço das costas
   bola(c, 0, -3, 27, '#e4e9ea', 4.5); bola(c, 0, -4.4, 20, '#cfd8da', 2.8);
@@ -83,7 +95,7 @@ export const DA_COMODA = [ // na prateleira de baixo
 ];
 export const DO_CABIDEIRO = [
   { titulo: 'Cueca de queijo', x: 52, y: 98, desenhar: cuecaDeQueijo, fala: 'Sim, é queijo. Não, não pergunte. Esta peça já tirou muita gente do sério.' },
-  { titulo: 'Pano de chão', x: 120, y: 98, desenhar: panoDeChao, fala: 'Chegou aqui branquinho. Aí veio um convidado, e olhe só o estado.' },
+  { titulo: 'Pano de chão', x: 120, y: 98, desenhar: panoDeChao, fala: 'Já esfreguei três vezes. O rosa voltou. A lembrança daquela noite, infelizmente, também.' },
 ];
 export const DA_POLTRONA = [
   { titulo: 'Fatia de bolo', x: 88, y: 62, desenhar: fatiaDeBolo, fala: 'Guardei esta fatia para quem faltou no aniversário. Já faz um tempinho, meu bem. Eu não comeria.' },

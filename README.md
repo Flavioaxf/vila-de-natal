@@ -1,6 +1,6 @@
 # Vila de Natal
 
-Mundinho multiplayer no navegador para a confraternização de 25/12/2026.
+Mundinho multiplayer no navegador para a confraternização de 27/12/2026.
 
 ## Rodar no computador
 
@@ -19,7 +19,7 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 
 Para acrescentar alguém, rode `cadastrar` de novo com o nome novo (quem já existe é ignorado). Para quem perdeu o código: `select public.trocar_codigo('Nome');`
 
-## A noite do dia 25
+## A noite do dia 27
 
 Quem está marcado como organizador vê um botão vermelho com o próximo passo e o botão **Moderador**, com todas as fases. A ordem: premiação, sorteio na árvore, hora de embrulhar (15 minutos, com "+5 min"), abertura dos presentes e festa livre.
 

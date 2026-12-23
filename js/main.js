@@ -2,7 +2,7 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA } from './mapa.js';
+import { criarMapa, acharCaminho, temNeve, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { CASA_PADRAO, normalizarCasa, pecaDaCasa } from './decoracao.js';
@@ -413,7 +413,7 @@ async function abrirVila() {
 
   const mapa = criarMapa(participantes);
   const cenario = await criarCenario(mapa);
-  const mundo = new Mundo();
+  const mundo = new Mundo(); mundo.temNeve = (x, y) => temNeve(mapa, x, y);
   const eu = mundo.por(sessao.eu.id, { ...sessao.eu, ...lugarDeChegada(mapa.grade) });
   const tela = new Tela($('tela'));
   const rede = modoDemo ? new RedeDemo(sessao.canal) : new RedeSupabase(sessao.canal);
@@ -607,7 +607,7 @@ $('voltar').onclick = () => abrirVila();
 const FALAS_ARMANDO = [
   'Bem-vindo à Vila de Natal! Pode andar à vontade.',
   'Este troféu? É de ouro. O armário, no caso.',
-  'Dia 25 eu abro as portas no telão. Capricha na roupa!',
+  'Dia 27 eu abro as portas no telão. Capricha na roupa!',
   'Prenderam meu cachecol na porta de novo...',
 ];
 let falaDaVez = 0;

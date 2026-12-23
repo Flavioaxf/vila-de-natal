@@ -22,7 +22,7 @@ export const CABANA = { x: 2692, y: 345 }; // no canto da floresta, longe de tud
 // "chao" é a pegada: [meia largura, fundo].
 export const RECANTOS = {
   toppers: { x: 1510, y: 1680, chao: [32, 14] }, tambor: { x: 970, y: 1440, chao: [24, 14] }, bruto: { x: 2290, y: 960, chao: [30, 16] },
-  filosofo: { x: 2670, y: 1840, chao: [26, 14] }, danca: { x: 1810, y: 1660, chao: [36, 16] }, moto: { x: 1402, y: 2004, chao: [48, 18] }, // atrás dos pinheiros do sul
+  filosofo: { x: 2670, y: 1840, chao: [26, 14] }, danca: { x: 1810, y: 1660, chao: [36, 16] }, moto: { x: 1352, y: 1942, chao: [48, 18] }, // espiando entre dois pinheiros do sul
 };
 export const noGelo = (x, y) => ((x - LAGO.x) / LAGO.rx) ** 2 + ((y - LAGO.y) / LAGO.ry) ** 2 < 1;
 
@@ -138,7 +138,9 @@ export function criarMapa(participantes) {
     chao(FOGUEIRA.x, FOGUEIRA.y + 10, 38, 26), chao(FOGUEIRA.x - 81, FOGUEIRA.y + 4, 20, 12), chao(FOGUEIRA.x + 81, FOGUEIRA.y + 4, 20, 12),
     chao(ARCO.x - ARCO.meia, ARCO.y, 7, 8), chao(ARCO.x + ARCO.meia, ARCO.y, 7, 8),
     chao(TELAO.x, TELAO.y, TELAO.largura / 2 + 8, 26),
-    chao(ARVORE.x, ARVORE.y + 48, 118, 88), // a árvore e a pilha de presentes na frente dela
+    // a árvore e, na frente, a pilha de presentes. A largura deixa passar dos dois lados,
+    // entre ela e as lojas: se aumentar, a passagem fecha e todos dão a volta na praça.
+    chao(ARVORE.x, ARVORE.y + 2, 78, 42), chao(ARVORE.x, ARVORE.y + 48, 108, 46),
     chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38), chao(ADERECOS.x, ADERECOS.y, 78, 36), chao(MOVEIS.x, MOVEIS.y, 80, 34), chao(CABANA.x, CABANA.y, 62, 52),
     ...Object.values(RECANTOS).map((p) => chao(p.x, p.y, ...p.chao)),
   ];
@@ -218,6 +220,13 @@ export function noCaminho(caminhos, x, y, folga = 0) {
   return caminhos.some((k) => k.some((p) => Math.abs(p.x - x) < 90 && Math.hypot(p.x - x, p.y - y) < p.r + folga));
 }
 
+// O chão em (x, y) é de neve fofa, daquela que marca o pé? Praça, trilhas e
+// clareiras são de chão batido, e no lago só há gelo.
+export function temNeve({ caminhos }, x, y) {
+  const dentro = (o, folga) => ((x - o.x) / (o.rx + folga)) ** 2 + ((y - o.y) / (o.ry + folga)) ** 2 < 1;
+  return !dentro(PRACA, 14) && !dentro(LAGO, 12) && !CLAREIRAS.some((k) => dentro(k, 0)) && !noCaminho(caminhos, x, y, 8);
+}
+
 // Preenche os vazios com enfeites pequenos. Sorteia pontos e joga fora os que
 // cairiam em cima de rua, casa, atração ou outro enfeite.
 function espalharEnfeites({ casas, caminhos, postes, pinheiros }) {
@@ -245,7 +254,8 @@ export function lugarDeChegada(grade) {
 
 // ---------- achar caminho (A*) ----------
 // O mundo vira um tabuleiro de quadradinhos: 1 = bloqueado, 0 = livre.
-const CEL = 20;
+// Com 10 de lado, ainda se acha passagem num vão estreito entre duas coisas.
+const CEL = 10;
 
 // "topo" é até onde vai a parte de cima que não se pisa (pinheiros ou parede).
 export function criarGrade(obstaculos, { largura, altura }, topo) {
@@ -255,7 +265,7 @@ export function criarGrade(obstaculos, { largura, altura }, topo) {
     const x = c * CEL + CEL / 2, y = l * CEL + CEL / 2;
     const fora = x < 40 || x > largura - 40 || y < topo || y > altura - 40;
     // a folga é a largura do boneco: ele não encosta a barriga na parede
-    if (fora || obstaculos.some((o) => x > o.x0 - 18 && x < o.x1 + 18 && y > o.y0 - 8 && y < o.y1 + 12)) bloqueio[l * cols + c] = 1;
+    if (fora || obstaculos.some((o) => x > o.x0 - 14 && x < o.x1 + 14 && y > o.y0 - 8 && y < o.y1 + 12)) bloqueio[l * cols + c] = 1;
   }
   return { cols, lins, bloqueio };
 }
@@ -280,7 +290,7 @@ function celulaLivre(g, i) {
 
 // Dá para ir em linha reta de a até b sem bater em nada?
 function caminhoLivre(g, a, b) {
-  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6);
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4);
   for (let i = 1; i <= n; i++) {
     if (g.bloqueio[celulaDe(g, a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n)]) return false;
   }
