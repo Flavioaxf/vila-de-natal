@@ -29,16 +29,21 @@ create table if not exists public.premios (
 );
 
 -- indicados: [{ "nome": "...", "imagem": "data:image/webp;base64,..." ou null }]
--- vencedor: nome de um dos indicados, ou vazio enquanto a votação não fecha
+-- vencedores: nomes de indicados. Mais de um = empate, e todos levam. Vazio
+-- enquanto a votação não fecha. ("vencedor" é o primeiro deles: vem da versão
+-- em que só podia haver um, e serve para aproveitar o que já estava marcado.)
 alter table public.premios add column if not exists indicados jsonb not null default '[]';
 alter table public.premios alter column vencedor drop not null;
+alter table public.premios add column if not exists vencedores jsonb not null default '[]';
+update public.premios set vencedores = jsonb_build_array(vencedor) where vencedor is not null and vencedores = '[]';
 drop function if exists public.salvar_premios(uuid, jsonb); -- versão antiga
 
 -- Modo teste: bonecos completam o sorteio, e os vencedores são inventados na
 -- hora (assim ninguém descobre os de verdade testando).
 alter table public.participantes add column if not exists teste boolean not null default false;
 alter table public.noite add column if not exists teste boolean not null default false;
-alter table public.noite add column if not exists vencedor_teste text;
+alter table public.noite drop column if exists vencedor_teste; -- versão antiga
+alter table public.noite add column if not exists vencedores_teste jsonb not null default '[]';
 
 -- Igual à do 01, mas os bonecos não aparecem na entrada nem ganham casa.
 create or replace function public.listar_participantes()
@@ -56,7 +61,7 @@ revoke all on public.noite, public.premios from anon, authenticated;
 
 -- ---------- O que todos podem perguntar ----------
 
--- O retrato da noite para QUEM pergunta. O vencedor só vai junto depois de
+-- O retrato da noite para QUEM pergunta. Quem venceu só vai junto depois de
 -- revelado, e a lista de quem falta embrulhar só vai para organizadores.
 create or replace function public.noite_estado(p_token uuid)
 returns jsonb
@@ -66,24 +71,28 @@ declare
   v_eu int := public._quem(p_token);
   n public.noite;
   v_org boolean;
-  v_venc text;
+  v_nomes jsonb := '[]';
+  v_venc jsonb;
 begin
   if v_eu is null then return null; end if;
   select * into n from public.noite where id = 1;
   select organizador into v_org from public.participantes where id = v_eu;
   if n.premio_revelado then
-    v_venc := case when n.teste then n.vencedor_teste else (select vencedor from public.premios where ordem = n.premio_ordem) end;
+    v_nomes := case when n.teste then n.vencedores_teste else (select vencedores from public.premios where ordem = n.premio_ordem) end;
   end if;
+  -- cada vencedor com o seu armário: pelo apelido do indicado ou, sem ele, pelo nome
+  select coalesce(jsonb_agg(jsonb_build_object('nome', v.nome, 'avatar', (
+           select p.avatar from public.participantes p where lower(p.nome) = lower(coalesce(
+             (select x->>'apelido' from public.premios pr, jsonb_array_elements(pr.indicados) x where pr.ordem = n.premio_ordem and x->>'nome' = v.nome), v.nome)))) order by v.i), '[]'::jsonb)
+    into v_venc from jsonb_array_elements_text(v_nomes) with ordinality as v(nome, i);
   return jsonb_build_object(
     'versao', n.versao, 'etapa', n.etapa, 'organizador', v_org, 'teste', n.teste,
     -- horários em milissegundos; "agora" corrige celulares com relógio errado
     'agora', floor(extract(epoch from clock_timestamp()) * 1000),
     'termina', floor(extract(epoch from n.termina_em) * 1000),
     'premio', (select jsonb_build_object('n', pr.ordem, 'categoria', pr.categoria, 'v', md5(pr.indicados::text), 'revelado', n.premio_revelado,
-                 'vencedor', v_venc,
-                 -- o armário da pessoa: pelo apelido do indicado ou, sem ele, pelo nome
-                 'avatar', (select p.avatar from public.participantes p where lower(p.nome) = lower(coalesce(
-                    (select x->>'apelido' from jsonb_array_elements(pr.indicados) x where x->>'nome' = v_venc), v_venc))))
+                 'vencedores', v_venc,
+                 'vencedor', v_venc->0->'nome', 'avatar', v_venc->0->'avatar') -- para quem ainda está com o site antigo aberto
                from public.premios pr where pr.ordem = n.premio_ordem),
     'premios', (select count(*) from public.premios),
     'sorteio_n', n.sorteio_n,
@@ -150,10 +159,11 @@ returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   select case when public._organizador(p_token) then
-    (select coalesce(jsonb_agg(jsonb_build_object('categoria', categoria, 'vencedor', vencedor, 'indicados', indicados) order by ordem), '[]'::jsonb) from public.premios) end;
+    (select coalesce(jsonb_agg(jsonb_build_object('categoria', categoria, 'vencedor', vencedor, 'vencedores', vencedores, 'indicados', indicados) order by ordem), '[]'::jsonb) from public.premios) end;
 $$;
 
--- Salva UMA categoria: { categoria, vencedor (ou null), indicados: [{ nome, imagem, apelido }] }.
+-- Salva UMA categoria: { categoria, vencedores: [nomes], indicados: [{ nome, imagem, apelido }] }.
+-- (O site antigo manda "vencedor", um só: também serve.)
 -- "apelido" é opcional: liga o indicado ao armário de quem tem esse nome na vila.
 -- Uma por vez, para os dois organizadores poderem editar sem atropelar um ao outro.
 -- p_premio null apaga a categoria e as seguintes andam uma posição.
@@ -163,7 +173,8 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_ind jsonb := coalesce(p_premio->'indicados', '[]'::jsonb);
-  v_venc text := nullif(trim(p_premio->>'vencedor'), '');
+  v_venc jsonb := case when jsonb_typeof(p_premio->'vencedores') = 'array' then p_premio->'vencedores'
+                       when trim(p_premio->>'vencedor') <> '' then jsonb_build_array(trim(p_premio->>'vencedor')) else '[]' end;
   v_limpo jsonb; v_total int; n public.noite;
 begin
   if not public._organizador(p_token) then return jsonb_build_object('ok', false, 'erro', 'Só organizadores'); end if;
@@ -192,12 +203,15 @@ begin
     if (select count(distinct lower(x->>'nome')) from jsonb_array_elements(v_limpo) x) < jsonb_array_length(v_limpo) then
       return jsonb_build_object('ok', false, 'erro', 'Há dois indicados com o mesmo nome');
     end if;
-    if v_venc is not null and not exists (select 1 from jsonb_array_elements(v_limpo) x where x->>'nome' = v_venc) then
-      return jsonb_build_object('ok', false, 'erro', 'O vencedor precisa ser um dos indicados');
+    if exists (select 1 from jsonb_array_elements_text(v_venc) v where not exists (select 1 from jsonb_array_elements(v_limpo) x where x->>'nome' = trim(v))) then
+      return jsonb_build_object('ok', false, 'erro', 'Quem vence precisa ser um dos indicados');
     end if;
-    insert into public.premios (ordem, categoria, vencedor, indicados) values (p_ordem, trim(p_premio->>'categoria'), v_venc, v_limpo)
-      on conflict (ordem) do update set categoria = excluded.categoria, vencedor = excluded.vencedor, indicados = excluded.indicados;
-    if v_venc is null and n.premio_ordem = p_ordem then update public.noite set premio_revelado = false where id = 1; end if;
+    -- sem repetição e na ordem dos indicados
+    select coalesce(jsonb_agg(x->>'nome' order by i), '[]'::jsonb) into v_venc
+      from jsonb_array_elements(v_limpo) with ordinality as t(x, i) where x->>'nome' in (select trim(v) from jsonb_array_elements_text(v_venc) v);
+    insert into public.premios (ordem, categoria, vencedor, vencedores, indicados) values (p_ordem, trim(p_premio->>'categoria'), v_venc->>0, v_venc, v_limpo)
+      on conflict (ordem) do update set categoria = excluded.categoria, vencedor = excluded.vencedor, vencedores = excluded.vencedores, indicados = excluded.indicados;
+    if v_venc = '[]' and n.premio_ordem = p_ordem then update public.noite set premio_revelado = false where id = 1; end if;
   end if;
   update public.noite set versao = versao + 1 where id = 1;
   return jsonb_build_object('ok', true);
@@ -292,8 +306,11 @@ begin
   when 'premio_revelar' then
     if n.premio_ordem is null then raise exception 'Mostre uma categoria antes'; end if;
     if n.teste then
-      n.vencedor_teste := coalesce((select x->>'nome' from public.premios pr, jsonb_array_elements(pr.indicados) x where pr.ordem = n.premio_ordem order by gen_random_uuid() limit 1), 'Vencedor de teste');
-    elsif (select vencedor from public.premios where ordem = n.premio_ordem) is null then raise exception 'Marque o vencedor desta categoria no Moderador'; end if;
+      -- de cada três sorteios de teste, mais ou menos um dá empate
+      select coalesce(jsonb_agg(s.nome), '["Vencedor de teste"]') into n.vencedores_teste from (
+        select x->>'nome' as nome from public.premios pr, jsonb_array_elements(pr.indicados) x where pr.ordem = n.premio_ordem
+        order by gen_random_uuid() limit (case when random() < 0.35 then 2 else 1 end)) s;
+    elsif (select vencedores from public.premios where ordem = n.premio_ordem) = '[]' then raise exception 'Marque o vencedor desta categoria no Moderador'; end if;
     n.premio_revelado := true;
   when 'premio_voltar' then -- um passo atrás, para desfazer um clique errado
     if n.premio_revelado then n.premio_revelado := false;
@@ -332,7 +349,7 @@ begin
     -- some o sorteio e os presentes; ficam categorias, vencedores e cadastros
     delete from public.sorteio where true;
     delete from public.presentes where true;
-    n.etapa := 'chegada'; n.termina_em := null; n.premio_ordem := null; n.premio_revelado := false; n.vencedor_teste := null;
+    n.etapa := 'chegada'; n.termina_em := null; n.premio_ordem := null; n.premio_revelado := false; n.vencedores_teste := '[]';
     n.sorteio_n := n.sorteio_n + 1; n.vez_id := null; n.vez_aberta := false;
     if p_acao = 'teste' then
       n.teste := coalesce((p_dados->>'ligar')::boolean, false);
@@ -350,7 +367,7 @@ begin
 
   update public.noite set versao = n.versao + 1, etapa = n.etapa, termina_em = n.termina_em, premio_ordem = n.premio_ordem,
     premio_revelado = n.premio_revelado, sorteio_n = n.sorteio_n, vez_id = n.vez_id, vez_aberta = n.vez_aberta,
-    teste = n.teste, vencedor_teste = n.vencedor_teste where id = 1;
+    teste = n.teste, vencedores_teste = n.vencedores_teste where id = 1;
   return jsonb_build_object('ok', true);
 exception
   when raise_exception then return jsonb_build_object('ok', false, 'erro', sqlerrm);

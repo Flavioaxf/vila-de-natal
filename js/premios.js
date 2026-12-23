@@ -1,5 +1,6 @@
 // PRÊMIOS — o editor de categorias dentro do Painel do apresentador.
-// Cada categoria tem nome, indicados (nome + imagem) e o vencedor marcado.
+// Cada categoria tem nome, indicados (nome + imagem) e quem venceu. Dois ou mais
+// marcados = empate, e todos levam o prêmio.
 // "Importar" lê um arquivo .json com todas de uma vez:
 //   [{ "categoria": "...", "indicados": [{ "nome": "...", "imagem": "data:...", "apelido": "..." }] }]
 // (o apelido é opcional: liga a pessoa ao armário dela na vila)
@@ -10,6 +11,10 @@ import { prepararImagem } from './imagem.js';
 const $ = (id) => document.getElementById(id);
 
 // ganchos: token(), dizer(texto), aoSalvar(), nomes() -> apelidos cadastrados
+// Os vencedores de uma categoria. O banco antigo (e um .json) pode trazer só um.
+const quemVenceu = (p) => p?.vencedores ?? (p?.vencedor ? [p.vencedor] : []);
+const situacao = (n) => (n > 1 ? ` (empate de ${n})` : n ? '' : ' (sem vencedor)');
+
 export function criarEditor(ganchos) {
   let lista = [], atual = 0, rascunho = null, sujo = false;
 
@@ -22,9 +27,10 @@ export function criarEditor(ganchos) {
   function abrir(i) {
     atual = i; sujo = false;
     const p = lista[i];
-    rascunho = p ? structuredClone(p) : { categoria: '', vencedor: null, indicados: [{ nome: '', imagem: null }, { nome: '', imagem: null }] };
+    rascunho = p ? structuredClone(p) : { categoria: '', indicados: [{ nome: '', imagem: null }, { nome: '', imagem: null }] };
+    for (const x of rascunho.indicados) x.venceu = quemVenceu(p).includes(x.nome);
     $('premio-qual').replaceChildren(
-      ...lista.map((x, n) => new Option(`${n + 1}. ${x.categoria}${x.vencedor ? '' : ' (sem vencedor)'}`, n, false, n === i)),
+      ...lista.map((x, n) => new Option(`${n + 1}. ${x.categoria}${situacao(quemVenceu(x).length)}`, n, false, n === i)),
       new Option('+ Nova categoria', lista.length, false, i === lista.length));
     $('premio-nome').value = rascunho.categoria;
     $('premio-apagar').hidden = !p;
@@ -46,13 +52,13 @@ export function criarEditor(ganchos) {
       };
       const nome = Object.assign(document.createElement('input'), { value: ind.nome, maxLength: 60, placeholder: 'Indicado' });
       nome.setAttribute('list', 'apelidos'); nome.setAttribute('aria-label', `Nome do indicado ${i + 1}`);
-      const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'premio-vencedor', checked: !!ind.nome && ind.nome === rascunho.vencedor });
-      nome.oninput = () => { if (radio.checked) rascunho.vencedor = nome.value.trim(); ind.nome = nome.value.trim(); sujo = true; };
-      radio.onchange = () => { rascunho.vencedor = ind.nome; sujo = true; };
-      const venceu = document.createElement('label'); venceu.className = 'premio-venceu'; venceu.append(radio, 'Venceu');
+      const marca = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!ind.venceu });
+      nome.oninput = () => { ind.nome = nome.value.trim(); sujo = true; };
+      marca.onchange = () => { ind.venceu = marca.checked; sujo = true; };
+      const venceu = document.createElement('label'); venceu.className = 'premio-venceu'; venceu.append(marca, 'Venceu');
       const tirar = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: 'Tirar indicado' });
       tirar.setAttribute('aria-label', `Tirar ${ind.nome || `indicado ${i + 1}`}`);
-      tirar.onclick = () => { if (rascunho.vencedor === ind.nome) rascunho.vencedor = null; rascunho.indicados.splice(i, 1); sujo = true; pintar(); };
+      tirar.onclick = () => { rascunho.indicados.splice(i, 1); sujo = true; pintar(); };
       li.append(foto, nome, venceu, tirar);
       return li;
     }));
@@ -60,7 +66,8 @@ export function criarEditor(ganchos) {
   }
 
   async function salvar(ordem, premio) {
-    const r = await api.salvarPremio(ganchos.token(), ordem, premio);
+    // o banco de antes do empate só entende "vencedor"; o novo prefere a lista
+    const r = await api.salvarPremio(ganchos.token(), ordem, premio && { ...premio, vencedor: premio.vencedores[0] ?? null });
     if (!r.ok) throw Object.assign(new Error(r.erro), { doBanco: true });
   }
   // Trava os botões, mostra o erro e recarrega a lista no fim.
@@ -78,8 +85,8 @@ export function criarEditor(ganchos) {
   $('premio-mais').onclick = () => { rascunho.indicados.push({ nome: '', imagem: null }); pintar(); $('premio-indicados').lastChild.querySelector('input:not([type])').focus(); };
   $('premio-salvar').onclick = () => tentar(async () => {
     // linhas totalmente vazias são ignoradas
-    const indicados = rascunho.indicados.filter((x) => x.nome || x.imagem);
-    await salvar(atual + 1, { categoria: rascunho.categoria, vencedor: rascunho.vencedor || null, indicados });
+    const linhas = rascunho.indicados.filter((x) => x.nome || x.imagem), vencedores = linhas.filter((x) => x.venceu).map((x) => x.nome);
+    await salvar(atual + 1, { categoria: rascunho.categoria, vencedores, indicados: linhas.map(({ venceu, ...x }) => x) });
     await carregar(); await ganchos.aoSalvar();
     return 'Categoria salva.';
   });
@@ -101,9 +108,9 @@ export function criarEditor(ganchos) {
         ganchos.dizer(`Importando ${i + 1} de ${novas.length}...`);
         const indicados = [];
         for (const x of n.indicados ?? []) indicados.push({ nome: x.nome, apelido: x.apelido, imagem: x.imagem ? await prepararImagem(await (await fetch(x.imagem)).blob()) : null });
-        // se a categoria já existia com o vencedor marcado, ele continua
-        const vencedor = n.vencedor ?? antigas.find((a) => a.categoria === n.categoria)?.vencedor;
-        await salvar(i + 1, { categoria: n.categoria, vencedor: indicados.some((x) => x.nome === vencedor) ? vencedor : null, indicados });
+        // se a categoria já existia com vencedores marcados, eles continuam
+        const marcados = quemVenceu(n).length ? quemVenceu(n) : quemVenceu(antigas.find((a) => a.categoria === n.categoria));
+        await salvar(i + 1, { categoria: n.categoria, vencedores: marcados.filter((v) => indicados.some((x) => x.nome === v)), indicados });
       }
       for (let i = antigas.length; i > novas.length; i--) await salvar(i, null);
       await carregar(0); await ganchos.aoSalvar();

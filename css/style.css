@@ -184,6 +184,7 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #palco-indicados li { animation: none; } }
 #palco-legenda { font-size: clamp(1.05rem, 2.6vw, 1.5rem); font-weight: 700; min-height: 1.5em; max-height: 6.2em; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-line; }
 #palco-legenda.destaque { font: 600 clamp(2rem, 6vw, 3.2rem)/1.1 var(--titulo); color: #f7cf63; }
+#palco-legenda.juntos { font-size: clamp(1.35rem, 3.6vw, 2.1rem); padding-bottom: .2em; } /* a folga evita uma barra de rolagem à toa */
 /* com o palco aberto, a conversa fica estreita (ou some) para não cobrir a legenda */
 @media (min-width: 701px) {
   #vila:has(#palco:not([hidden])) .chat { width: 300px; }

@@ -8,7 +8,7 @@
 // Se um aviso se perder, uma pergunta a cada 15 s põe todos em dia.
 
 import { api } from './api.js';
-import { Palco, VENCEU } from './palco.js';
+import { Palco, VENCEU, EMPATE } from './palco.js';
 import { criarEditor } from './premios.js';
 import { carregar } from './imagem.js';
 import { normalizarAvatar } from './avatar.js';
@@ -74,9 +74,11 @@ export function criarNoite(ganchos) {
       // enquanto as imagens baixam, a cortina fica fechada
       if (cartela?.v !== p.v || cartela.n !== p.n) { buscarCartela(p); return { ...base, chave: `p${p.n}c`, tipo: 'vazio', cortinaFechada: true }; }
       if (!p.revelado) return { ...base, chave: `p${p.n}${p.v}`, tipo: 'vazio', fecharCortina: true, indicados: cartela.lista, legenda: cartela.lista.length ? 'Os indicados são...' : '' };
-      const quem = cartela.lista.find((x) => x.nome === p.vencedor);
-      return { ...base, chave: `p${p.n}r`, tipo: 'vencedor', discurso: true, foto: quem?.foto, avatar: p.avatar && normalizarAvatar(p.avatar),
-        legenda: 'E o Armário vai para...', depois: { ms: VENCEU, legenda: p.vencedor, destaque: true } };
+      // mais de um vencedor = empate: primeiro o susto, depois sobem todos
+      const vencedores = (p.vencedores ?? [{ nome: p.vencedor, avatar: p.avatar }]).map((v) => ({ nome: v.nome, avatar: v.avatar && normalizarAvatar(v.avatar), foto: cartela.lista.find((x) => x.nome === v.nome)?.foto }));
+      const empate = vencedores.length > 1, nomes = new Intl.ListFormat('pt-BR').format(vencedores.map((v) => v.nome));
+      return { ...base, chave: `p${p.n}r`, tipo: 'vencedor', discurso: true, vencedores, legenda: 'E o Armário vai para...',
+        depois: empate ? [{ ms: VENCEU, legenda: 'Deu empate!', destaque: true }, { ms: VENCEU + EMPATE, legenda: nomes, destaque: true, juntos: true }] : [{ ms: VENCEU, legenda: nomes, destaque: true }] };
     }
     if (e.etapa === 'sorteio' && e.sorteados) {
       const base = { chave: `s${e.sorteio_n}`, tipo: 'gorro', nomes: ganchos.online().map((p) => p.nome).slice(0, 14), titulo: 'Sorteio do amigo secreto' };

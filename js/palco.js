@@ -19,10 +19,11 @@ const trecho = (t, de, dura) => Math.min(1, Math.max(0, (t - de) / dura));
 const suave = (k) => k * k * (3 - 2 * k);
 const quique = (k) => (k >= 1 ? 1 : 1 + 2 ** (-9 * k) * Math.sin((k * 9 - 0.75) * 2.1));
 export const VENCEU = 2600; // em que momento da cena o envelope revela o nome
+export const EMPATE = 1900; // no empate, quanto tempo o suspense dura a mais
 const CORES = ['#c8323a', '#e8b23a', '#f6ecd8', '#3b8a5a', '#5ab4dc'];
 
 export class Palco {
-  cena = null; #t0 = 0; #abriu = 0; #cortina = 0; #fechando = false; #antes = 0; #espera = 0; #quadro = 0;
+  cena = null; #t0 = 0; #abriu = 0; #cortina = 0; #fechando = false; #antes = 0; #espera = []; #quadro = 0;
   constructor() {
     this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
     new ResizeObserver(() => this.#medir()).observe($('palco-tela'));
@@ -36,24 +37,24 @@ export class Palco {
     this.cena = cena;
     if (nova) {
       this.#t0 = performance.now() - (animar && !this.calma ? 0 : FIM);
-      clearTimeout(this.#espera);
+      this.#espera.forEach(clearTimeout);
       this.#textos(cena);
       this.#indicados(cena, animar && !this.calma);
       // a cortina só reabre depois de ter fechado de todo
       this.#fechando = !!cena.fecharCortina && animar && !this.calma;
       // "depois" troca o texto na hora certa da animação, para não dar spoiler
-      if (cena.depois) this.#espera = setTimeout(() => this.#textos({ ...cena, ...cena.depois }), Math.max(0, cena.depois.ms - this.tempo));
+      this.#espera = [cena.depois ?? []].flat().map((d) => setTimeout(() => this.#textos({ ...cena, ...d }), Math.max(0, d.ms - this.tempo)));
     }
     if ($('palco').hidden) { $('palco').hidden = false; this.#medir(); }
     if (!this.#quadro) this.#quadro = requestAnimationFrame(this.#pintar);
   }
   esconder() {
     this.cena = null; $('palco').hidden = true;
-    clearTimeout(this.#espera); cancelAnimationFrame(this.#quadro); this.#quadro = 0;
+    this.#espera.forEach(clearTimeout); cancelAnimationFrame(this.#quadro); this.#quadro = 0;
   }
-  #textos({ sobre = '', titulo = '', legenda = '', destaque = false, aoMostrar }) {
+  #textos({ sobre = '', titulo = '', legenda = '', destaque = false, juntos = false, aoMostrar }) {
     $('palco-sobre').textContent = sobre; $('palco-titulo').textContent = titulo; $('palco-legenda').textContent = legenda;
-    $('palco-legenda').classList.toggle('destaque', destaque);
+    $('palco-legenda').classList.toggle('destaque', destaque); $('palco-legenda').classList.toggle('juntos', juntos); // juntos: vários nomes, letra menor
     aoMostrar?.();
   }
   // Os indicados são HTML por cima do canvas: o texto fica nítido, quebra linha
@@ -86,7 +87,7 @@ export class Palco {
     const { teatro } = this.cena;
     if (teatro) teatroFundo(c, larg, alt, chao, this.calma ? 0 : agora); else fundo(c, larg, alt, chao);
     c.save(); c.translate(larg / 2, chao); c.scale(z, z);
-    CENAS[this.cena.tipo](c, Math.max(0, t), this.cena, agora);
+    CENAS[this.cena.tipo](c, Math.max(0, t), this.cena, agora, Math.min(area.width, larg * 0.84) / z);
     c.restore();
     if (teatro) {
       const dt = agora - this.#antes, alvo = this.#fechando || this.cena.cortinaFechada ? 0 : 1;
@@ -203,6 +204,32 @@ function papel(c, x, y, w, h, texto, giro = 0) {
   c.restore();
 }
 
+// ---------- quem venceu ----------
+function pedestal(c, x, k, brota) { // vencedor que não é da vila (um meme, uma dupla)
+  c.save(); c.translate(x, 0); c.scale(k, k);
+  c.fillStyle = '#7b4a2a'; c.fillRect(-34, -62, 68, 62); c.fillStyle = '#9a6238'; c.fillRect(-40, -70, 80, 10);
+  desenharTrofeu(c, 0, -70, 0.85 * brota); c.restore();
+}
+const naBeira = (agora, i = 0) => Math.abs(Math.sin(agora / 420 + i)) * -3; // o balancinho de quem está feliz
+function sozinho(c, t, { avatar, foto }, agora) {
+  const k = quique(trecho(t, 0, 900)), anda = trecho(t, 0, 1000), px = foto ? 74 : 0;
+  if (foto) { c.save(); c.translate(avatar ? -78 : -62, -132); c.scale(k, k); quadro(c, foto, 0, 0, avatar ? 138 : 165); c.restore(); }
+  if (!avatar) { pedestal(c, px + 22, 1, k); return; }
+  boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? naBeira(agora) : 0, 1.6, { trofeu: true, fase: anda < 1 ? agora / 90 : 0 });
+  microfone(c, px - 34, -78);
+}
+// Lado a lado, cada um com a sua foto em cima. largura: quanto cabe na tela.
+function empatados(c, t, gente, agora, largura) {
+  const n = gente.length, vaga = Math.min(largura / n, 190), k = Math.min(1.12, vaga / 118), lado = Math.min(vaga - 20, 98);
+  gente.forEach(({ avatar, foto }, i) => {
+    const x = (i - (n - 1) / 2) * vaga, dt = t - i * 450, brota = quique(trecho(dt, 0, 900)), anda = trecho(dt, 0, 1000); if (dt < 0) return;
+    if (foto) { c.save(); c.translate(x, -112 * k - 14 - lado / 2); c.scale(brota, brota); quadro(c, foto, 0, 0, lado); c.restore(); }
+    const px = x - 6 * k; // o troféu erguido pesa para a direita
+    if (avatar) boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? naBeira(agora, i) : 0, k, { trofeu: true, fase: anda < 1 ? agora / 90 : 0 });
+    else pedestal(c, x, k * 0.72, brota);
+  });
+}
+
 // ---------- as cenas ----------
 const CENAS = {
   // Só o Armando esperando.
@@ -213,32 +240,25 @@ const CENAS = {
   // O Armando abre a cerimônia com o troféu na mão.
   mestre(c, t, cena, agora) { boneco(c, AVATAR_PADRAO, 0, Math.abs(Math.sin(agora / 900)) * -2, 1.75, { trofeu: true }); },
 
-  // O envelope treme e abre; o vencedor sobe ao palco com o troféu e fica ali,
-  // no microfone, pelo tempo que o discurso durar.
-  vencedor(c, t, { avatar, foto }, agora) {
-    if (t < VENCEU) {
+  // O envelope treme e abre; quem venceu sobe ao palco com o troféu e fica ali,
+  // no microfone, pelo tempo que o discurso durar. No empate, o papel do envelope
+  // segura o suspense por mais um instante e cada um entra na sua vez.
+  vencedor(c, t, { vencedores }, agora, largura) {
+    const n = vencedores.length, inicio = VENCEU + (n > 1 ? EMPATE : 0);
+    if (t < inicio) {
       const abre = suave(trecho(t, VENCEU - 700, 600)), treme = t < VENCEU - 700 ? Math.sin(t / 22) * Math.min(4, t / 350) : 0;
+      const sobe = quique(trecho(t, VENCEU, 700));
       c.save(); c.translate(treme, -118); c.rotate(treme * 0.008); c.scale(1.25, 1.25);
-      c.fillStyle = '#fff8e8'; c.fillRect(-46, -10 - 46 * abre, 92, 60);
+      if (n > 1 && t > VENCEU) papel(c, 0, -14 - 34 * sobe, 96, 62, 'EMPATE!'); else { c.fillStyle = '#fff8e8'; c.fillRect(-46, -10 - 46 * abre, 92, 60); }
       c.fillStyle = '#e8b23a'; c.beginPath(); c.roundRect(-58, -18, 116, 76, 4); c.fill();
       c.strokeStyle = '#b8892e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-58, 56); c.lineTo(0, 14); c.lineTo(58, 56); c.stroke();
-      c.fillStyle = '#f2cc5c'; c.beginPath(); c.moveTo(-58, -17); c.lineTo(58, -17); c.lineTo(0, -17 + 44 * (1 - 2 * abre)); c.fill(); c.stroke();
+      if (!(n > 1 && t > VENCEU)) { c.fillStyle = '#f2cc5c'; c.beginPath(); c.moveTo(-58, -17); c.lineTo(58, -17); c.lineTo(0, -17 + 44 * (1 - 2 * abre)); c.fill(); c.stroke(); }
       if (abre < 0.4) { c.fillStyle = '#c8323a'; c.beginPath(); c.arc(0, 24, 9, 0, Math.PI * 2); c.fill(); }
       c.restore();
       return;
     }
-    const k = quique(trecho(t, VENCEU, 900)), anda = trecho(t, VENCEU, 1000);
-    const px = foto ? 74 : 0;
-    if (foto) { c.save(); c.translate(avatar ? -78 : -62, -132); c.scale(k, k); quadro(c, foto, 0, 0, avatar ? 138 : 165); c.restore(); }
-    if (avatar) {
-      boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? Math.abs(Math.sin(agora / 420)) * -3 : 0, 1.6, { trofeu: true, fase: anda < 1 ? agora / 90 : 0 });
-      microfone(c, px - 34, -78);
-    } else {
-      // vencedor que não é da vila (um meme, uma dupla): o troféu fica no pedestal
-      c.fillStyle = '#7b4a2a'; c.fillRect(px + 22 - 34, -62, 68, 62); c.fillStyle = '#9a6238'; c.fillRect(px + 22 - 40, -70, 80, 10);
-      desenharTrofeu(c, px + 22, -70, 0.85 * k);
-    }
-    confete(c, t - VENCEU);
+    if (n > 1) empatados(c, t - inicio, vencedores, agora, largura); else sozinho(c, t - inicio, vencedores[0], agora);
+    confete(c, t - inicio);
   },
 
   // Os nomes giram e caem no gorro; ele chacoalha; sobe um papel dobrado.

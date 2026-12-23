@@ -23,7 +23,7 @@ Para acrescentar alguém, rode `cadastrar` de novo com o nome novo (quem já exi
 
 Quem está marcado como organizador vê um botão vermelho com o próximo passo e o botão **Moderador**, com todas as fases. A ordem: premiação, sorteio na árvore, hora de embrulhar (15 minutos, com "+5 min"), abertura dos presentes e festa livre.
 
-- **Antes da festa:** no Moderador, em Premiação, cadastre cada categoria com os indicados, as imagens e o vencedor, ou importe todas de um `.json`. As imagens ficam no banco, nunca no repositório.
+- **Antes da festa:** no Moderador, em Premiação, cadastre cada categoria com os indicados, as imagens e quem venceu (no empate, marque todos: cada um sobe com o seu troféu), ou importe todas de um `.json`. As imagens ficam no banco, nunca no repositório.
 - **Discurso:** depois de revelar, a tela fica parada até o apresentador apertar "Próxima categoria".
 - **Hora de embrulhar:** quando o último presente chega à árvore, a abertura começa sozinha. Se o tempo acabar antes, o apresentador decide.
 - **Sorteio:** participa quem está na vila na hora. Dá para desmarcar, tirar e incluir pessoas no Moderador.
