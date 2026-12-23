@@ -45,6 +45,13 @@ São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) 
 - **Adereço novo:** desenhe em `js/avatar.js`, marque com `loja: true` e ponha o preço no `04_loja.sql` com o id `parte-valor` (ex.: `gorro-mago`). O `04_loja.sql` pode ser rodado de novo sem perder dados.
 - Se rodar o `01_vila.sql` de novo, rode o `04_loja.sql` em seguida.
 
+## Som
+
+Não há arquivos de áudio: `js/som.js` monta cada som com ondas e ruído, e a música são cantigas de Natal em domínio público escritas como notas em `CANTIGAS`. O navegador só libera o som depois do primeiro clique ou toque. A música para durante a premiação, para não atrapalhar os discursos.
+
+- **Som novo:** acrescente em `SONS`, em `js/som.js`. Para tocá-lo num gesto, ponha uma linha em `GESTOS`, `USOS` ou `TOQUES`, em `js/sonoplastia.js`: `[quando em ms, 'nome do som', { vol, tom }]`.
+- **Volumes de fábrica:** `PADRAO`, em `js/som.js`. Cada pessoa muda os seus no menu, e a escolha fica guardada no navegador dela.
+
 ## Amigo secreto
 
 Depois do sorteio, cada um entra na própria casa, clica na mesa e monta o presente. Ele fica guardado no armário da pessoa, que pode pegá-lo na mão e deixá-lo embaixo da árvore da praça. Se o amigo de alguém mudar, o presente dessa pessoa é desfeito.
@@ -99,6 +106,9 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/cabideiro.js` | A loja de adereços: a barraca, o Seu Cabideiro e o espelho de provar |
 | `js/poltrona.js` | A loja de coisas para casa: a barraca, a Tia Poltrona e o quadro que mostra a sua casa |
 | `js/decoracao.js` | O catálogo da casa (parede, piso, tapete, móveis...) e o desenho de cada peça |
+| `js/geek.js` | O desenho das peças geek da casa (o catálogo e os nomes ficam em `decoracao.js`) |
+| `js/som.js` | Fabrica todos os sons e a música na hora, sem arquivo de áudio; volumes |
+| `js/sonoplastia.js` | Olha a vila a cada quadro e decide quando cada som toca |
 | `js/mamulengo.js` | A sombra que aparece atrás das árvores, a lamparina e a cabana abandonada |
 | `js/recantos.js` | As referências espalhadas pelo mapa: desenho, clique e falas |
 | `js/reliquias.js` | As relíquias do grupo expostas nas lojas |

@@ -9,6 +9,7 @@ import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { desenharGavetinha, desenharBraco } from './gavetinha.js';
 import { desenharAvatar } from './avatar.js';
 import { prepararImagem, carregar } from './imagem.js';
+import { tocar } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 const PASSOS = [
@@ -100,6 +101,7 @@ export function abrirBancada(dados, avatar, salvar) {
     // ----- passos -----
     // Repete só o pedaço da montagem que a escolha afeta.
     function refazer(parte) {
+      tocar({ formato: 'madeira', papel: 'papel', estampa: 'papel', fita: 'fita', laco: 'fita', enfeite: 'brilho' }[parte]);
       if (parte === 'formato') { anim.por('caixa', 0.6); anim.ir('caixa', 1, 700, 0, elastico); }
       if (parte === 'papel' || parte === 'estampa') { anim.por('papel', 0); anim.ir('papel', 1, 900); }
       if (parte === 'fita') amarrar(0);

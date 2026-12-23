@@ -121,7 +121,13 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 .preco { font-weight: 800; color: #ffd75e; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .preco::before { content: ""; display: inline-block; width: .82em; height: .82em; margin-right: .36em; border-radius: 50%; background: #f0c24e; border: .13em solid #a87412; vertical-align: -.09em; }
 #menu { pointer-events: auto; position: relative; margin-left: auto; }
-#saldo:not([hidden]) + #menu { margin-left: 0; }
+#saldo:not([hidden]) ~ #menu, #som + #menu { margin-left: 0; }
+#som { pointer-events: auto; width: 44px; padding: 0; display: grid; place-items: center; margin: 0 8px 0 auto; border: 0; background: rgb(18 56 41 / .95); }
+#saldo:not([hidden]) + #som { margin-left: 0; }
+#som svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+#som[aria-pressed="true"] .ondas, #som[aria-pressed="false"] .corte { display: none; }
+.som-opcoes { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 12px; font-weight: 500; }
+.som-opcoes input { padding: 0; min-height: 40px; background: transparent; accent-color: var(--dourado); }
 #quantos { list-style: none; white-space: nowrap; cursor: pointer; line-height: 44px; padding: 0 16px; border-radius: 10px; background: rgb(18 56 41 / .95); font-weight: 700; }
 #quantos::-webkit-details-marker { display: none; }
 #quantos::after { content: ""; display: inline-block; margin-left: 9px; border: 5px solid transparent; border-top-color: currentColor; translate: 0 3px; }
@@ -240,6 +246,8 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
   .onde button { white-space: nowrap; }
   .onde strong { grid-column: 1 / -1; justify-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(100%, 44vw); }
   #saldo { margin-right: 6px; padding: 0 10px; }
+  #som { display: none; } /* no celular o espaço é curto: o som fica dentro do menu */
+  #saldo[hidden] ~ #menu { margin-left: auto; }
   #emotes canvas { width: 54px; height: 61px; }
   #emotes button { padding: 4px 1px 6px; font-size: .72rem; }
   #vila header strong { font-size: 1.25rem; padding: 0 12px; }

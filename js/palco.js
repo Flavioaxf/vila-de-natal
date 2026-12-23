@@ -11,6 +11,7 @@ import { desenharAvatar, AVATAR_PADRAO } from './avatar.js';
 import { desenharPresente, EMBRULHO } from './presente.js';
 import { prepararCanvas } from './opcoes.js';
 import { desenharTrofeu } from './trofeu.js';
+import { tocar, calar } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 const FIM = 1e7;
@@ -22,8 +23,19 @@ export const VENCEU = 2600; // em que momento da cena o envelope revela o nome
 export const EMPATE = 1900; // no empate, quanto tempo o suspense dura a mais
 const CORES = ['#c8323a', '#e8b23a', '#f6ecd8', '#3b8a5a', '#5ab4dc'];
 
+// Os sons de cada cena, já no tempo da animação: [ms, som, opções].
+function trilhaDaCena({ tipo, vencedores = [], indicados = [], aberto, tirou, fecharCortina, chave }, calma) {
+  const empate = vencedores.length > 1, fim = calma ? 0 : VENCEU + (empate ? EMPATE : 0);
+  if (tipo === 'mestre') return [[0, 'cortina'], [900, 'fanfarra', { vol: 0.8 }], [2600, 'aplausos', { vol: 0.7 }]];
+  if (tipo === 'vazio') return fecharCortina ? [[0, 'cortina'], [700, 'cortina', { vol: 0.8 }], ...indicados.map((_, i) => [calma ? 0 : 1300 + i * (indicados.length > 5 ? 500 : 900), 'balao', { vol: 1, tom: 1 + i * 0.06 }])] : [];
+  if (tipo === 'vencedor') return [...(calma ? [] : [[0, 'rufo', { dura: VENCEU / 1000 - 0.1 }]]), ...(empate && !calma ? [[VENCEU, 'suspense']] : []), [fim, 'fanfarra'], [fim + 900, 'aplausos']];
+  if (tipo === 'gorro') return tirou ? [[0, 'papel'], [calma ? 0 : 700, 'achado', { vol: 0.8 }]] : /fora$/.test(chave) ? [] : [[0, 'cortina', { vol: 0.5 }], ...[900, 1700, 2500, 3300].map((em) => [em, 'papel']), [4600, 'brilho']];
+  if (tipo === 'abertura') return aberto ? [[0, 'rasgar'], [600, 'papel'], [calma ? 0 : 2400, 'fanfarra', { vol: 0.8 }], [calma ? 900 : 3300, 'aplausos', { vol: 0.8 }]] : [[0, 'guizo'], [220, 'guizo'], [440, 'brilho']];
+  return [[0, 'brilho']];
+}
+
 export class Palco {
-  cena = null; #t0 = 0; #abriu = 0; #cortina = 0; #fechando = false; #antes = 0; #espera = []; #quadro = 0;
+  cena = null; #t0 = 0; #abriu = 0; #cortina = 0; #fechando = false; #antes = 0; #espera = []; #quadro = 0; #sons = [];
   constructor() {
     this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
     new ResizeObserver(() => this.#medir()).observe($('palco-tela'));
@@ -40,6 +52,7 @@ export class Palco {
       this.#espera.forEach(clearTimeout);
       this.#textos(cena);
       this.#indicados(cena, animar && !this.calma);
+      this.#sons.forEach(calar); this.#sons = animar ? trilhaDaCena(cena, this.calma).map(([em, som, o]) => tocar(som, { em, ...o })) : [];
       // a cortina só reabre depois de ter fechado de todo
       this.#fechando = !!cena.fecharCortina && animar && !this.calma;
       // "depois" troca o texto na hora certa da animação, para não dar spoiler
@@ -50,7 +63,7 @@ export class Palco {
   }
   esconder() {
     this.cena = null; $('palco').hidden = true;
-    this.#espera.forEach(clearTimeout); cancelAnimationFrame(this.#quadro); this.#quadro = 0;
+    this.#espera.forEach(clearTimeout); this.#sons.forEach(calar); this.#sons = []; cancelAnimationFrame(this.#quadro); this.#quadro = 0;
   }
   #textos({ sobre = '', titulo = '', legenda = '', destaque = false, juntos = false, aoMostrar }) {
     $('palco-sobre').textContent = sobre; $('palco-titulo').textContent = titulo; $('palco-legenda').textContent = legenda;

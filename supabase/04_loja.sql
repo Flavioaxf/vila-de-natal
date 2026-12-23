@@ -39,7 +39,15 @@ insert into public.itens (id, preco) values
   ('piso-carpete', 6), ('piso-gelo', 10), ('tapete-estrela', 6), ('tapete-biscoito', 8),
   ('tapete-persa', 8), ('sofa-florido', 10), ('sofa-balanco', 8), ('sofa-pufes', 6),
   ('canto-piano', 14), ('canto-aquario', 10), ('canto-fliperama', 14), ('quadro-retrato', 6),
-  ('quadro-cuco', 8), ('luz-pisca', 6), ('luz-globo', 14)
+  ('quadro-cuco', 8), ('luz-pisca', 6), ('luz-globo', 14),
+  -- a ala geek da Tia Poltrona (ver js/geek.js)
+  ('parede-quadrinho', 8), ('parede-codigo', 8), ('parede-blocos', 10),
+  ('piso-tatame', 6), ('piso-grama', 8), ('piso-nave', 10),
+  ('tapete-controle', 8), ('tapete-radar', 8), ('tapete-circulo', 10),
+  ('sofa-kotatsu', 10), ('sofa-gamer', 12), ('sofa-trono', 14),
+  ('canto-espadao', 10), ('canto-estante', 12), ('canto-setup', 14), ('canto-portal', 16),
+  ('quadro-procurado', 6), ('quadro-vidas', 6), ('quadro-katanas', 8),
+  ('luz-lanternas', 8), ('luz-neon', 10), ('luz-esferas', 14)
 on conflict (id) do update set preco = excluded.preco;
 
 -- Cada moeda do mapa tem um número. A chave dupla (pessoa, moeda) é o que

@@ -9,6 +9,7 @@
 
 import { caixa, bola, poligono } from './cenario.js';
 import { desenharAvatar } from './avatar.js';
+import * as GEEK from './geek.js';
 
 const { sin, cos, PI } = Math;
 const CREME = '#f6ecd8', OURO = '#e8b23a', MADEIRA = '#7b4a2a', LUZES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'];
@@ -17,13 +18,20 @@ const acaso = (i) => { const v = sin(i * 91.7 + 4.3) * 43758.5453; return v - Ma
 
 // A primeira opção de cada parte é a de graça.
 export const CASA = {
-  parede: { verde: { nome: 'Papel verde' }, noite: { nome: 'Céu estrelado', loja: true }, bengala: { nome: 'Listras de bengala', loja: true }, floral: { nome: 'Papel florido', loja: true } },
-  piso: { tabua: { nome: 'Tábuas' }, xadrez: { nome: 'Piso xadrez', loja: true }, carpete: { nome: 'Carpete vinho', loja: true }, gelo: { nome: 'Piso de gelo', loja: true } },
-  tapete: { redondo: { nome: 'Tapete redondo' }, estrela: { nome: 'Tapete estrela', loja: true }, biscoito: { nome: 'Tapete de biscoito', loja: true }, persa: { nome: 'Tapete da vovó', loja: true } },
-  sofa: { nenhum: { nome: 'Nada' }, florido: { nome: 'Sofá florido', loja: true }, balanco: { nome: 'Cadeira de balanço', loja: true }, pufes: { nome: 'Dois pufes', loja: true } },
-  canto: { nenhum: { nome: 'Nada' }, piano: { nome: 'Piano', loja: true }, aquario: { nome: 'Aquário', loja: true }, fliperama: { nome: 'Fliperama', loja: true } },
-  quadro: { nenhum: { nome: 'Nada' }, retrato: { nome: 'Retrato chique', loja: true }, cuco: { nome: 'Relógio cuco', loja: true } },
-  luz: { nenhum: { nome: 'Nada' }, pisca: { nome: 'Pisca-pisca', loja: true }, globo: { nome: 'Globo de festa', loja: true } },
+  parede: { verde: { nome: 'Papel verde' }, noite: { nome: 'Céu estrelado', loja: true }, bengala: { nome: 'Listras de bengala', loja: true }, floral: { nome: 'Papel florido', loja: true },
+    quadrinho: { nome: 'Página de quadrinho', loja: true }, codigo: { nome: 'Chuva de código', loja: true }, blocos: { nome: 'Colinas de blocos', loja: true } },
+  piso: { tabua: { nome: 'Tábuas' }, xadrez: { nome: 'Piso xadrez', loja: true }, carpete: { nome: 'Carpete vinho', loja: true }, gelo: { nome: 'Piso de gelo', loja: true },
+    tatame: { nome: 'Tatame', loja: true }, grama: { nome: 'Grama de blocos', loja: true }, nave: { nome: 'Convés da nave', loja: true } },
+  tapete: { redondo: { nome: 'Tapete redondo' }, estrela: { nome: 'Tapete estrela', loja: true }, biscoito: { nome: 'Tapete de biscoito', loja: true }, persa: { nome: 'Tapete da vovó', loja: true },
+    controle: { nome: 'Tapete de controle', loja: true }, radar: { nome: 'Radar de esferas', loja: true }, circulo: { nome: 'Círculo da troca justa', loja: true } },
+  sofa: { nenhum: { nome: 'Nada' }, florido: { nome: 'Sofá florido', loja: true }, balanco: { nome: 'Cadeira de balanço', loja: true }, pufes: { nome: 'Dois pufes', loja: true },
+    kotatsu: { nome: 'Mesa com cobertor', loja: true }, gamer: { nome: 'Cadeira de três horas', loja: true }, trono: { nome: 'Trono pontudo', loja: true } },
+  canto: { nenhum: { nome: 'Nada' }, piano: { nome: 'Piano', loja: true }, aquario: { nome: 'Aquário', loja: true }, fliperama: { nome: 'Fliperama', loja: true },
+    espadao: { nome: 'Espada exagerada', loja: true }, estante: { nome: 'Estante de raridades', loja: true }, setup: { nome: 'Mesa de três telas', loja: true }, portal: { nome: 'Porta para outro lugar', loja: true } },
+  quadro: { nenhum: { nome: 'Nada' }, retrato: { nome: 'Retrato chique', loja: true }, cuco: { nome: 'Relógio cuco', loja: true },
+    procurado: { nome: 'Cartaz de procurado', loja: true }, vidas: { nome: 'Três vidas', loja: true }, katanas: { nome: 'Trio de espadas', loja: true } },
+  luz: { nenhum: { nome: 'Nada' }, pisca: { nome: 'Pisca-pisca', loja: true }, globo: { nome: 'Globo de festa', loja: true },
+    lanternas: { nome: 'Lanternas de festival', loja: true }, neon: { nome: 'Letreiro de neon', loja: true }, esferas: { nome: 'Sete esferas', loja: true } },
 };
 export const CASA_PADRAO = Object.fromEntries(Object.entries(CASA).map(([parte, opcoes]) => [parte, Object.keys(opcoes)[0]]));
 
@@ -183,14 +191,20 @@ export function luzesDoGlobo(c, t, x0, y0, x1, y1) {
   c.globalAlpha = 1;
 }
 
+// A ala geek mora em outro arquivo; daqui em diante, é tudo uma coisa só.
+Object.assign(PAREDES, GEEK.PAREDES); Object.assign(PISOS, GEEK.PISOS); Object.assign(TAPETES, GEEK.TAPETES);
+Object.assign(SOFAS, GEEK.SOFAS); Object.assign(CANTOS, GEEK.CANTOS); Object.assign(QUADROS, GEEK.QUADROS); Object.assign(LUMINARIAS, GEEK.LUMINARIAS);
+// Luzes que atravessam a parede de lado a lado; as outras ficam num ponto só.
+export const FIOS = ['pisca', 'lanternas', 'esferas'];
+
 // Uma peça sozinha, para os cartões da loja (64 x 72).
 export function miniaturaDaCasa(c, { parte, valor }, t) {
   const amostra = (pintar, k) => { c.save(); c.beginPath(); c.roundRect(5, 9, 54, 54, 8); c.clip(); c.translate(5, 9); c.scale(k, k); pintar(c, 54 / k, 54 / k); c.restore(); };
   if (parte === 'parede') return amostra(PAREDES[valor], 0.55);
   if (parte === 'piso') return amostra(PISOS[valor], 0.36);
   const [x, y, k, desenhar] = {
-    tapete: [32, 38, 0.146, TAPETES], sofa: [32, 60, valor === 'florido' ? 0.27 : 0.35, SOFAS], canto: [32, 64, valor === 'fliperama' ? 0.32 : 0.31, CANTOS],
-    quadro: [32, valor === 'cuco' ? 36 : 37, 0.54, QUADROS], luz: valor === 'globo' ? [32, 42, 0.8, LUMINARIAS] : [4, 24, 0.75, LUMINARIAS],
+    tapete: [32, 38, 0.146, TAPETES], sofa: [32, 60, { florido: 0.27, kotatsu: 0.29, gamer: 0.31, trono: 0.28 }[valor] ?? 0.35, SOFAS], canto: [32, 64, { fliperama: 0.32, estante: 0.32, espadao: 0.31, portal: 0.32 }[valor] ?? 0.31, CANTOS],
+    quadro: [32, valor === 'cuco' ? 36 : 37, { katanas: 0.46, vidas: 0.46 }[valor] ?? 0.54, QUADROS], luz: { globo: [32, 42, 0.8, LUMINARIAS], neon: [32, 37, 0.58, LUMINARIAS], lanternas: [2, 18, 1, LUMINARIAS], esferas: [0, 14, 0.8, LUMINARIAS] }[valor] ?? [4, 24, 0.75, LUMINARIAS],
   }[parte];
-  c.save(); c.translate(x, y); c.scale(k, k); if (valor === 'pisca') LUMINARIAS.pisca(c, t, 75); else desenhar[valor](c, t); c.restore();
+  c.save(); c.translate(x, y); c.scale(k, k); if (FIOS.includes(valor)) LUMINARIAS[valor](c, t, { lanternas: 60, esferas: 80 }[valor] ?? 75); else desenhar[valor](c, t); c.restore();
 }

@@ -18,6 +18,8 @@ import { UTENSILIOS, ehUtensilio, ALCANCE } from './utensilios.js';
 import { criarLoja, criarMoedas } from './loja.js';
 import { criarCabana, falaDoMamulengo, falaDaCabanaVazia, LOCAL_CABANA, ENTRADA_CABANA, SAIDA_CABANA, CAVALETE, CANTINHO, LAMPARINA } from './mamulengo.js';
 import { criarNoite } from './noite.js';
+import { criarSonoplastia } from './sonoplastia.js';
+import { volumes, mudarVolume, tocar } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CHAT = 120;
@@ -440,6 +442,7 @@ async function abrirVila() {
     aoMudarArvore: atualizarArvore,
   });
   cenario.mamulengo.hora = vila.noite.agora;
+  vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden, emNeve: (x, y) => temNeve(mapa, x, y) });
   try { cenario.mamulengo.luz = sessionStorage.getItem('vila-lamparina') === String(eu.id); } catch { /* começa sem luz */ }
   rede.entrar(cartao());
   atualizarArvore();
@@ -459,6 +462,7 @@ async function abrirVila() {
     if (vila.contarMamulengo && vila.orcamento.gastar()) { vila.contarMamulengo = false; rede.enviar('mexer', { id: sessao.eu.id, o: 'mamulengo' }); }
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
     colherMoedas();
+    vila.sonoplastia.quadro(agora);
     if (loja.aberta() && !$('palco').hidden) loja.fechar(); // a premiação começou
     if (!$('vila').hidden) {
       tela.medir(agora - antes);
@@ -474,7 +478,7 @@ async function abrirVila() {
 async function fecharVila() {
   if (!vila) return;
   const { rede, relogio, quadro, respostaMarcada, noite } = vila;
-  noite.fechar();
+  noite.fechar(); vila.sonoplastia.fechar();
   vila = null;
   fecharBancada();
   $('inventario').close(); loja.fechar();
@@ -866,6 +870,19 @@ $('sair').onclick = async () => {
   api.sair(token).catch(console.error);
   iniciar();
 };
+
+// ---------- som ----------
+function pintarSom() {
+  for (const [id, k] of [['som-musica', 'musica'], ['som-sons', 'sons']]) $(id).value = Math.round(volumes[k] * 100);
+  $('som-mudo').textContent = volumes.mudo ? 'Ligar o som' : 'Silenciar tudo';
+  $('som').setAttribute('aria-pressed', volumes.mudo); $('som').title = $('som-mudo').textContent; $('som').setAttribute('aria-label', $('som-mudo').textContent);
+}
+for (const [id, k] of [['som-musica', 'musica'], ['som-sons', 'sons']]) {
+  $(id).oninput = () => { mudarVolume({ [k]: $(id).value / 100, mudo: false }); pintarSom(); };
+  $(id).onchange = () => { if (k === 'sons') tocar('moeda'); }; // uma amostra do volume novo
+}
+$('som').onclick = $('som-mudo').onclick = () => { mudarVolume({ mudo: !volumes.mudo }); pintarSom(); };
+pintarSom();
 
 // ---------- tamanho da tela ----------
 // visualViewport é a parte realmente visível: encolhe quando o teclado do

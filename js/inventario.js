@@ -8,6 +8,7 @@ import { desenharPresente } from './presente.js';
 import { prepararCanvas } from './opcoes.js';
 import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
+import { tocar, calar } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 const L = 360, A = 300;
@@ -34,12 +35,14 @@ export function abrirInventario(avatar, item, acoes, compras = []) {
   $('inventario-texto').textContent = 'Vasculhando...';
   $('inventario-acao').hidden = true; $('inventario-acao').disabled = false;
   janela.showModal();
+  // a porta range, as mãos reviram tudo e, no fim, o que aparecer. Pulou? Cala o resto.
+  let sons = calma ? [] : [tocar('porta', { em: ABRE }), ...(naMao ? [] : [1350, 1720, 2090, 2400].map((em) => tocar('papel', { em, vol: 0.8 })))];
   const c = prepararCanvas(canvas, L, A);
   // Com pressa? Um toque pula para o achado.
   canvas.onclick = () => { if (!achou) inicio = Math.min(inicio, performance.now() - ACHA); };
 
   const quadro = (agora) => {
-    if (!janela.open) return;
+    if (!janela.open) { sons.forEach(calar); return; }
     const bruto = agora - inicio, volta = saindo ? suave(limitar((agora - saindo) / SAIDA)) : 0;
     if (saindo && agora - saindo >= SAIDA) { janela.close(); aoSair?.(); return; }
     // Se o presente já está na mão, não há o que procurar: pula a busca.
@@ -75,6 +78,7 @@ export function abrirInventario(avatar, item, acoes, compras = []) {
   };
 
   function mostrarAchado() {
+    sons.forEach(calar); sons = []; tocar(temPresente ? 'brilho' : 'floco');
     const casos = {
       dentro: ['Achou! Seu presente de amigo secreto.', 'Pegar na mão', acoes.pegar],
       mao: ['Seu presente está na sua mão. Clique na árvore da praça para deixá-lo lá.', 'Guardar no armário', acoes.guardar],

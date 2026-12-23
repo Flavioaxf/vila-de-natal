@@ -118,10 +118,16 @@
     <header>
       <div class="onde"><strong id="lugar">Vila de Natal</strong><button id="sair-casa" type="button" hidden>Sair da casa</button><button id="decorar" type="button" hidden>Decorar</button></div>
       <span id="saldo" class="preco" role="status" aria-label="Suas moedas" hidden>0</span>
+      <button id="som" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="ondas"><path d="M15 9a4.2 4.2 0 0 1 0 6"/><path d="M17.6 6.5a7.8 7.8 0 0 1 0 11"/></g><path class="corte" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
       <details id="menu">
         <summary id="quantos">1 pessoa</summary>
         <div class="menu-painel">
           <ul id="presentes"></ul>
+          <div class="som-opcoes">
+            <label for="som-musica">Música</label><input id="som-musica" type="range" min="0" max="100" step="5">
+            <label for="som-sons">Sons</label><input id="som-sons" type="range" min="0" max="100" step="5">
+          </div>
+          <button id="som-mudo" type="button">Silenciar tudo</button>
           <button id="abrir-armario" type="button">Mudar meu armário</button>
           <button id="sair" type="button">Sair</button>
         </div>

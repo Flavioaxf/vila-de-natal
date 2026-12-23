@@ -127,7 +127,7 @@ function desenharFogo(c, t, forca) {
 // São pintados no CÉU, isto é, na tela e não no mapa: todos veem, estejam onde
 // estiverem. A vila escurece junto, senão as luzes sumiriam contra a neve.
 export const SHOW = 8200;
-const FOGUETES = [[0, 0.5, 0.26, 0], [650, 0.24, 0.32, 1], [1100, 0.76, 0.3, 2], [1900, 0.38, 0.2, 3], [2300, 0.64, 0.2, 0], [3300, 0.18, 0.24, 2], [3500, 0.82, 0.24, 1], [4400, 0.5, 0.3, 4], [5000, 0.32, 0.26, 0], [5150, 0.68, 0.26, 3]];
+export const FOGUETES = [[0, 0.5, 0.26, 0], [650, 0.24, 0.32, 1], [1100, 0.76, 0.3, 2], [1900, 0.38, 0.2, 3], [2300, 0.64, 0.2, 0], [3300, 0.18, 0.24, 2], [3500, 0.82, 0.24, 1], [4400, 0.5, 0.3, 4], [5000, 0.32, 0.26, 0], [5150, 0.68, 0.26, 3]];
 export function desenharFogos(c, larg, alt, ms, [ox, oy]) {
   const noite = Math.min(1, ms / 450, (SHOW - ms) / 1100), base = Math.min(larg, alt) * 0.33;
   c.save(); c.fillStyle = `rgba(7,14,38,${0.68 * noite})`; c.fillRect(0, 0, larg, alt);

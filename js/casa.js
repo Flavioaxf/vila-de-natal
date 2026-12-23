@@ -5,7 +5,8 @@
 import { criarGrade, chao } from './mapa.js';
 import { carimbo, objeto, caixa, bola, poligono, brilho } from './cenario.js';
 import { desenharGavetinha } from './gavetinha.js';
-import { normalizarCasa, PAREDES, PISOS, TAPETES, SOFAS, CANTOS, QUADROS, LUMINARIAS, luzesDoGlobo } from './decoracao.js';
+import { TAMANHOS as GEEK } from './geek.js';
+import { normalizarCasa, PAREDES, PISOS, TAPETES, SOFAS, CANTOS, QUADROS, LUMINARIAS, FIOS, luzesDoGlobo } from './decoracao.js';
 
 const SALA = { largura: 1000, altura: 700 }, PAREDE = 205;
 export const BANCADA = { x: 250, y: 335 };
@@ -16,7 +17,7 @@ const GAVETINHA = { x: 400, y: 305 }, LAREIRA = { x: 690, y: 238 }, ARVORINHA = 
 // Os lugares marcados da decoração.
 const TAPETE = { x: 560, y: 455 }, SOFA = { x: 170, y: 560 }, CANTO = { x: 850, y: 580 }, QUADRO = { x: 285, y: 72 }, GLOBO = { x: 572, y: 62 };
 // tamanho de cada móvel: [meia largura, altura do desenho]
-const TAMANHOS = { florido: [112, 104], balanco: [60, 152], pufes: [96, 100], piano: [96, 146], aquario: [78, 148], fliperama: [54, 186] };
+const TAMANHOS = { florido: [112, 104], balanco: [60, 152], pufes: [96, 100], piano: [96, 146], aquario: [78, 148], fliperama: [54, 186], ...GEEK };
 
 // O balão da Gavetinha é um só, para a fala não sumir se a decoração mudar.
 const falante = { x: GAVETINHA.x, y: GAVETINHA.y + 12, balao: null };
@@ -45,8 +46,9 @@ export function criarCasa(decoracao) {
     obstaculos.push(chao(lugar.x, lugar.y, meia, altura - 40));
     moveis.push({ ...lugar, meia, altura });
   }
-  if (QUADROS[d.quadro]) pendurar(QUADRO, [QUADRO.x - 50, 0, QUADRO.x + 50, 150], QUADROS[d.quadro]);
-  if (d.luz === 'pisca') pendurar({ x: 0, y: 0 }, [0, 0, SALA.largura, 45], (c, t) => LUMINARIAS.pisca(c, t, SALA.largura));
+  if (QUADROS[d.quadro]) pendurar(QUADRO, [QUADRO.x - 68, 0, QUADRO.x + 68, 150], QUADROS[d.quadro]);
+  if (FIOS.includes(d.luz)) pendurar({ x: 0, y: 0 }, [0, 0, SALA.largura, 60], (c, t) => LUMINARIAS[d.luz](c, t, SALA.largura));
+  if (d.luz === 'neon') pendurar(GLOBO, [GLOBO.x - 52, 0, GLOBO.x + 52, GLOBO.y + 34], LUMINARIAS.neon);
   if (d.luz === 'globo') {
     pendurar(GLOBO, [GLOBO.x - 30, 0, GLOBO.x + 30, GLOBO.y + 30], LUMINARIAS.globo);
     pendurar({ x: 0, y: 0 }, [0, PAREDE, SALA.largura, SALA.altura], (c, t) => luzesDoGlobo(c, t, 40, PAREDE + 30, SALA.largura - 40, SALA.altura - 30));

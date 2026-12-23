@@ -11,6 +11,7 @@ import { desenharAvatar, peca, MANEQUIM } from './avatar.js';
 import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
+import { tocar, conversar } from './som.js';
 import { CABIDEIRO } from './cabideiro.js';
 import { POLTRONA } from './poltrona.js';
 import { DA_COMODA } from './reliquias.js';
@@ -216,6 +217,7 @@ const COMODA = {
 };
 // Quem vende coisas de usar diz também: peca(id) -> { parte, valor }, onde a peça
 // vai ('avatar' ou 'casa') e o nome dos botões.
+Object.assign(COMODA, { voz: 330 }); Object.assign(CABIDEIRO, { voz: 205 }); Object.assign(POLTRONA, { voz: 265 }); // a altura da voz de cada um
 Object.assign(CABIDEIRO, { onde: 'avatar', peca, verbos: { por: 'Vestir', tirar: 'Tirar', usando: 'Vestindo' } });
 const LOJAS = { comoda: COMODA, cabideiro: CABIDEIRO, poltrona: POLTRONA };
 
@@ -233,7 +235,7 @@ export function criarLoja(ganchos) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let loja = COMODA, escolhido = null, vista = null, desde = 0, falaAte = 0, cartoes = [], ocupado = false;
 
-  const dizer = (texto) => { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; };
+  const dizer = (texto) => { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; conversar(loja.voz ?? 300, texto, { vol: 0.75 }); };
   const uma = (falas) => falas[Math.floor(Math.random() * falas.length)];
   const vestindo = (id) => { const p = loja.peca?.(id); return !!p && ganchos[loja.onde]()[p.parte] === p.valor; };
   function pintarEstado() {
@@ -255,9 +257,11 @@ export function criarLoja(ganchos) {
     const id = escolhido, qual = loja; ocupado = true; botao.disabled = true;
     if (ganchos.carteira().itens.has(id)) { // já é dele: vestir ou tirar
       const p = loja.peca(id), tirar = vestindo(id), ok = await ganchos.usar(loja.onde, tirar ? null : p, p.parte);
+      tocar(ok ? 'papel' : 'negado');
       if (qual === loja) dizer(!ok ? 'A conexão falhou. Tente de novo.' : tirar ? qual.falas.tirou : uma(qual.falas.vestiu));
     } else {
       const r = await ganchos.comprar(id);
+      tocar(r.ok ? 'registradora' : 'negado');
       if (qual === loja) dizer(r.ok ? qual.falas.comprou(qual.nome(id)) : r.erro === 'saldo' ? 'Ih, faltaram moedas. Confira seu saldo.' : 'A conexão falhou. Nada foi cobrado; tente de novo.');
     }
     ocupado = false; if (ganchos.carteira()) pintarEstado();
@@ -292,7 +296,7 @@ export function criarLoja(ganchos) {
         const h = document.createElement('h3'); h.textContent = titulo; return [h, ...deste];
       });
       lista.replaceChildren(...grupos); lista.classList.toggle('muitos', cartoes.length > 7);
-      pintarEstado(); janela.showModal(); janela.scrollTop = 0;
+      pintarEstado(); janela.showModal(); janela.scrollTop = 0; tocar('porta', { vol: 0.5 });
       dizer(uma(soMeus ? loja.falas.minhaCasa : cartoes.some((x) => k.itens.has(x.id)) ? loja.falas.volta : loja.falas.ola));
       const c = prepararCanvas($('loja-tela'), L, A), telas = cartoes.map((x) => ({ id: x.id, c: prepararCanvas(x.cv, 64, 72) })), inicio = performance.now();
       let vez = 0;

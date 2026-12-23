@@ -13,6 +13,7 @@ import { criarEditor } from './premios.js';
 import { carregar } from './imagem.js';
 import { normalizarAvatar } from './avatar.js';
 import { normalizarEmbrulho } from './presente.js';
+import { tocar } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 const ETAPAS = { chegada: 'Chegada', premiacao: 'Premiação', sorteio: 'Sorteio na árvore', embrulho: 'Hora de embrulhar', abertura: 'Abertura dos presentes', festa: 'Festa livre' };
@@ -23,6 +24,7 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 //   emCasa(), presenteOnde() -> null | 'dentro' | 'mao' | 'arvore', aoMudarSorteio(), aoMudarArvore()
 export function criarNoite(ganchos) {
   const palco = new Palco();
+  let ultimoSegundo = -1, jaCorria = false; // para o tique-taque do fim do tempo
   let e = null, vivo = true, emCurso = null, repetir = false, diferenca = 0;
   let fechado = null;           // cena que a pessoa preferiu esconder
   let tirei = null, abertura = null, cartela = null, ocupado = false;
@@ -47,6 +49,7 @@ export function criarNoite(ganchos) {
 
   function aplicar(novo) {
     const antes = e; e = novo;
+    if (antes && antes.etapa !== e.etapa && e.etapa !== 'premiacao') tocar('anuncio'); // a premiação já tem a sua fanfarra
     diferenca = novo.agora - Date.now(); // relógio do servidor menos o deste aparelho
     if (antes && (antes.sorteio_n !== e.sorteio_n || (e.mudou && !antes.mudou))) { tirei = null; ganchos.aoMudarSorteio(); }
     if (antes && (antes.abertos !== e.abertos || antes.na_arvore !== e.na_arvore || antes.sorteio_n !== e.sorteio_n)) ganchos.aoMudarArvore();
@@ -156,6 +159,7 @@ export function criarNoite(ganchos) {
     if (e.etapa === 'sorteio' && !e.sorteados) { texto = 'O sorteio vai começar. Todos em volta da árvore!'; botao = ['Ir para a árvore', 'arvore']; }
     if (e.etapa === 'embrulho') {
       const s = Math.max(0, Math.ceil((e.termina - Date.now() - diferenca) / 1000));
+      if (s !== ultimoSegundo) { ultimoSegundo = s; if (s && s <= 10) tocar('tique'); if (!s && jaCorria) tocar('sino'); jaCorria = s > 0; }
       relogio = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Tempo esgotado';
       texto = `${relogio} · ${e.na_arvore} de ${e.sorteados} na árvore`;
       if (e.mudou) texto = `Seu amigo secreto mudou! Refaça o presente. ${relogio}`;

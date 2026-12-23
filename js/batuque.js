@@ -26,6 +26,8 @@ const NOTAS = [RESPOSTA, FORTE].map((mao, i) => {
   return lista;
 });
 const TODAS = NOTAS.flat().sort((a, b) => a.t - b.t);
+// A mesma partitura para os ouvidos (sonoplastia.js): quando, qual som e com que força.
+export const BATIDAS = [...CONTA.map((t) => ({ t, som: 'baqueta', f: 0.6 })), ...NOTAS[0].map((n) => ({ ...n, som: 'ta' })), ...NOTAS[1].map((n) => ({ ...n, som: 'tum' }))].sort((a, b) => a.t - b.t);
 
 // ---------- os movimentos ----------
 // Uma posição da mão direita: { x, y } a partir do chão e o ângulo da baqueta.
