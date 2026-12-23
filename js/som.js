@@ -216,7 +216,7 @@ function compor() { // de quarto em quarto de segundo, agenda o próximo pedaço
   while (fila.length && fila[0].t < agora + 0.7) { const x = fila.shift(); if (x.t > agora - 0.05 && tocandoTrilha) caixinha(x.t, x.n, x.vol); }
 }
 // O clima do lugar: [volume da música, abafado em quantos Hz, vento]
-const CLIMAS = { vila: [1, 6000, 0.1], casa: [0.75, 1500, 0.012], cabana: [0, 700, 0.2], palco: [0, 6000, 0], mudo: [0, 6000, 0] };
+const CLIMAS = { vila: [1, 6000, 0.1], casa: [0.75, 1500, 0.012], cabana: [0, 700, 0.2], palco: [0, 6000, 0], jogo: [1, 6000, 0], mudo: [0, 6000, 0] };
 let clima = 'mudo', aplicado = '', tocandoTrilha = false;
 export function mudarClima(novo) {
   clima = novo; if (!ctx || aplicado === novo) return; aplicado = novo;

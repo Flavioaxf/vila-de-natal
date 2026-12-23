@@ -13,7 +13,7 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 ## Ligar o Supabase
 
 1. Crie o projeto em supabase.com (plano Free, região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql` e `supabase/04_loja.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
+2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql` e `supabase/05_jogos.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
 3. Copie `supabase/participantes.exemplo.sql` para `supabase/participantes.sql`, troque os nomes e rode. **O resultado mostra o código de cada pessoa uma única vez**: copie na hora.
 4. Em **Connect**, copie a URL e a *publishable key* para `js/config.js`. Nunca use a *secret key* no site.
 
@@ -44,6 +44,18 @@ São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) 
 - **Pose nova:** acrescente em `js/poses.js` com o id `pose-valor` e ponha o preço no `04_loja.sql`.
 - **Adereço novo:** desenhe em `js/avatar.js`, marque com `loja: true` e ponha o preço no `04_loja.sql` com o id `parte-valor` (ex.: `gorro-mago`). O `04_loja.sql` pode ser rodado de novo sem perder dados.
 - Se rodar o `01_vila.sql` de novo, rode o `04_loja.sql` em seguida.
+
+## Celular
+
+`js/controles.js` cuida do joystick e do botão de ação. O botão mostra o verbo do que está perto ("Entrar na loja", "Tocar o sino"), e é assim que se entra nos lugares. Tocar no mapa continua funcionando. No computador valem as setas ou WASD, e a tecla E faz o papel do botão. A vila convida a deitar o aparelho; nos minijogos a tela já se desenha deitada, mesmo com a rotação travada.
+
+## Minijogos
+
+No **Moderador**, "Jogar" chama todos que estão na vila e "Treinar" abre só para você, sem guardar nada. Cada pessoa aperta "Estou pronto"; quando todos apertam, começa. "Começar já" larga só com quem está pronto. Se alguém sair no meio, a partida fecha sozinha 7 segundos depois do tempo.
+
+- **Biscoitos** são o prêmio pela colocação (10, 8, 7, 6...) e somam o placar da noite. Não se misturam com as moedas da loja. "Zerar o placar" apaga tudo, útil depois do ensaio.
+- **Rede:** o banco sorteia uma semente e marca a hora da largada, então cada navegador monta os mesmos obstáculos sozinho. Pela rede vai só o caminho de cada um, num recado a cada 1,9 s com 12 pessoas. Isso gasta uns 77 dos 100 eventos por segundo do plano grátis.
+- **Jogo novo:** crie `js/jogos/nome.js` com a ficha e a função `criar` (o começo de `js/jogos.js` explica cada parte) e acrescente na lista `JOGOS`.
 
 ## Som
 
@@ -108,12 +120,16 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/decoracao.js` | O catálogo da casa (parede, piso, tapete, móveis...) e o desenho de cada peça |
 | `js/geek.js` | O desenho das peças geek da casa (o catálogo e os nomes ficam em `decoracao.js`) |
 | `js/som.js` | Fabrica todos os sons e a música na hora, sem arquivo de áudio; volumes |
+| `js/controles.js` | Joystick, botão de ação e teclas, para a vila e para os jogos |
+| `js/jogos.js` | Apresenta os minijogos: regras, contagem, relógio, resultado e pódio |
+| `js/jogos/` | Um arquivo por minijogo: corrida, pintura e memória |
 | `js/sonoplastia.js` | Olha a vila a cada quadro e decide quando cada som toca |
 | `js/mamulengo.js` | A sombra que aparece atrás das árvores, a lamparina e a cabana abandonada |
 | `js/recantos.js` | As referências espalhadas pelo mapa: desenho, clique e falas |
 | `js/reliquias.js` | As relíquias do grupo expostas nas lojas |
 | `js/versao.js` | Percebe que saiu versão nova e atualiza os arquivos guardados no navegador |
 | `supabase/04_loja.sql` | Moedas achadas, compras e preços |
+| `supabase/05_jogos.sql` | Partida atual, resultados e biscoitos dos minijogos |
 
 Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`, `noite.js`, `palco.js`.
 

@@ -229,6 +229,11 @@ export function criarNoite(ganchos) {
     if (acao) agir(acao, dados);
   };
   $('controle-tempo').onclick = () => agir('mais_tempo');
+  // No celular os botões ficam recolhidos num só, para não cobrir o mapa. Abrem
+  // com um toque e fecham sozinhos depois de escolher. No palco ficam abertos.
+  const recolher = (sim) => { $('controle').classList.toggle('aberto', !sim); $('controle-abrir').setAttribute('aria-expanded', !sim); };
+  $('controle-abrir').onclick = () => recolher($('controle').classList.contains('aberto'));
+  for (const id of ['controle-seguir', 'controle-tempo', 'controle-painel']) $(id).addEventListener('click', () => recolher(true));
   $('controle-painel').onclick = () => abrirPainel();
 
   // ----- painel -----

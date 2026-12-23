@@ -49,6 +49,12 @@ const real = {
   comprar: (token, item) => rpc('comprar', { p_token: token, p_item: item }),
   salvarCasa: (token, decoracao) => rpc('salvar_casa', { p_token: token, p_decoracao: decoracao }),
   casasDecoradas: (token) => rpc('casas_decoradas', { p_token: token }),
+  jogoEstado: (token) => rpc('jogo_estado', { p_token: token }),
+  jogoPronto: (token, n) => rpc('jogo_pronto', { p_token: token, p_n: n }),
+  jogoResultado: (token, n, pontos, dados) => rpc('jogo_resultado', { p_token: token, p_n: n, p_pontos: pontos, p_dados: dados }),
+  jogoConferir: (token) => rpc('jogo_conferir', { p_token: token }),
+  jogoApurar: (token, n, pontos) => rpc('jogo_apurar', { p_token: token, p_n: n, p_pontos: pontos }),
+  jogoAcao: (token, acao, dados) => rpc('jogo_acao', { p_token: token, p_acao: acao, p_dados: dados }),
 };
 
 const demoLista = DEMO.map((nome, i) => ({ id: i + 1, nome, lote: i }));
@@ -85,6 +91,7 @@ const demo = {
   salvarPresente: async (token, { embrulho, mensagem, imagem }) => { guardarDemo(token, { embrulho, mensagem, imagem, na_arvore: false }); return { ok: true }; },
   porNaArvore: async (token, sim) => { const p = demoPresente(token); if (p) guardarDemo(token, { ...p, na_arvore: sim }); return !!p; },
   presentesDaArvore: async () => demoLista.map((p) => demoPresente(p.id)).filter((p) => p?.na_arvore).map((p) => p.embrulho),
+  jogoEstado: async () => null, // na demonstração, só o treino
   noiteEstado: async () => null, // as etapas da noite só existem com o banco de verdade
 };
 

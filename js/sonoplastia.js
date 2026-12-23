@@ -42,7 +42,7 @@ const VOZES = { bruto: 150, filosofo: 185, danca: 330 };
 
 const ADIANTA = 90; // agenda um pouquinho antes: o relógio do som é mais firme que o dos quadros
 
-export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, emNeve }) {
+export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogando, emNeve }) {
   const visto = new WeakMap(), tocados = new Map(), baloes = new Map(), naVila = new Set();
   let cenas = [], local = eu.local, achou = cenario.mamulengo.emCasa, pinga = 0, inicio = performance.now(), guizo = 0, primeira = true;
 
@@ -93,7 +93,7 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, emNev
 
   return {
     quadro(agora) {
-      mudarClima(palcoAberto() ? 'palco' : !eu.local ? 'vila' : eu.local < 0 ? 'cabana' : 'casa');
+      mudarClima(jogando() ? 'jogo' : palcoAberto() ? 'palco' : !eu.local ? 'vila' : eu.local < 0 ? 'cabana' : 'casa');
       if (eu.local !== local) { local = eu.local; cenas = []; tocar('porta', { vol: 0.6 }); } // entrou ou saiu
       for (const p of mundo.pessoas.values()) {
         pessoa(p, agora);

@@ -653,7 +653,7 @@ function corpoPronto(av, escala) {
 //   tocando: o batuque do tambor (ver batuque.js). Aqui sai o corpo, sem os braços;
 //     desenharBatida os põe depois, por cima do tambor
 //   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço
-export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null, item = null, uso = -1, susto = 0, tocando = null, soBracos = false } = {}) {
+export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null, item = null, uso = -1, susto = 0, tocando = null, soBracos = false, sombra = true } = {}) {
   const { luva, bota } = OPCOES.cor[av.cor] ?? OPCOES.cor.classica, membro = OPCOES.madeira[av.madeira].braco ?? '#5a3820';
   // Todo braço passa por aqui. O caminho começa no ombro: a manga curta é um
   // tracejado que só pinta o começo dele.
@@ -705,7 +705,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   c.save();
   c.translate(x, y);
   c.fillStyle = 'rgba(18,56,41,.22)';
-  c.beginPath(); c.ellipse(2, 0, Math.max(9, 28 - pulo - (gesto?.pulo ?? 0) * 0.4), Math.max(2.5, 7 - pulo * 0.3 - (gesto?.pulo ?? 0) * 0.1), 0, 0, Math.PI * 2); c.fill();
+  if (sombra) { c.beginPath(); c.ellipse(2, 0, Math.max(9, 28 - pulo - (gesto?.pulo ?? 0) * 0.4), Math.max(2.5, 7 - pulo * 0.3 - (gesto?.pulo ?? 0) * 0.1), 0, 0, Math.PI * 2); c.fill(); }
   if (emote) soltarEmote(c, emote, dir, 'fundo');
   c.scale(Math.abs(dir) < 0.12 ? 0.12 : dir, 1);
   if (gesto) c.translate(0, -gesto.pulo); // o boneco sai do chão, a sombra fica

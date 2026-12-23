@@ -2,7 +2,7 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, temNeve, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA } from './mapa.js';
+import { criarMapa, acharCaminho, seguirDirecao, temNeve, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { CASA_PADRAO, normalizarCasa, pecaDaCasa } from './decoracao.js';
@@ -20,6 +20,8 @@ import { criarCabana, falaDoMamulengo, falaDaCabanaVazia, LOCAL_CABANA, ENTRADA_
 import { criarNoite } from './noite.js';
 import { criarSonoplastia } from './sonoplastia.js';
 import { volumes, mudarVolume, tocar } from './som.js';
+import { controles, noToque } from './controles.js';
+import { criarJogos } from './jogos.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CHAT = 120;
@@ -35,6 +37,7 @@ let vila = null;          // preenchido enquanto se está na vila
 
 function mostrar(tela) {
   for (const t of ['entrada', 'armario', 'bancada', 'vila', 'aviso']) $(t).hidden = t !== tela;
+  if (tela !== 'vila') controles.pintar({});
 }
 
 // ===================== ENTRADA =====================
@@ -425,7 +428,7 @@ async function abrirVila() {
 
   rede.aoReceber = receber;
   rede.aoMudarPresenca = conferirPresenca;
-  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); vila?.noite.atualizar(); carregarCasas(); };
+  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); vila?.noite.atualizar(); vila?.jogos.atualizar(); carregarCasas(); };
   rede.aoCair = () => { $('estado').hidden = false; };
   vila.noite = criarNoite({
     token: () => sessao.token,
@@ -442,7 +445,14 @@ async function abrirVila() {
     aoMudarArvore: atualizarArvore,
   });
   cenario.mamulengo.hora = vila.noite.agora;
-  vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden, emNeve: (x, y) => temNeve(mapa, x, y) });
+  vila.jogos = criarJogos({
+    token: () => sessao.token, eu: () => sessao.eu,
+    online: () => [...mundo.pessoas.values()].map(({ id, nome }) => ({ id, nome })),
+    enviar(tipo, dados) { if (tipo !== 'lance') vila?.orcamento.gastar(-99); rede.enviar(tipo, dados); }, // os lances têm o próprio ritmo
+    podeAbrir: () => !$('vila').hidden && $('palco').hidden, // no meio do presente ou da premiação, só a faixa avisa
+    aoMudar(aberto) { $('deitar').hidden = true; if (aberto) { menuEmotes.fechar(); conversar(false); loja.fechar(); } else convidarADeitar(); },
+  });
+  vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden, jogando, emNeve: (x, y) => temNeve(mapa, x, y) });
   try { cenario.mamulengo.luz = sessionStorage.getItem('vila-lamparina') === String(eu.id); } catch { /* começa sem luz */ }
   rede.entrar(cartao());
   atualizarArvore();
@@ -451,12 +461,14 @@ async function abrirVila() {
 
   vila.relogio = setInterval(() => { mandarMovimento(); conferirPresenca(); }, 1000);
   $('carregando').hidden = true;
+  convidarADeitar();
   let antes = performance.now(), voava = false;
   const quadro = (agora) => {
     if (!vila) return;
     mundo.avancar(agora);
     if (voava && !eu.voo) vila.movimentoPendente = true; // pousou: conta a todos onde parou
     voava = !!eu.voo;
+    guiar(agora);
     if (vila.movimentoPendente) mandarMovimento();
     // recado importante: se não houver ficha agora, tenta de novo no próximo quadro
     if (vila.contarMamulengo && vila.orcamento.gastar()) { vila.contarMamulengo = false; rede.enviar('mexer', { id: sessao.eu.id, o: 'mamulengo' }); }
@@ -464,7 +476,8 @@ async function abrirVila() {
     colherMoedas();
     vila.sonoplastia.quadro(agora);
     if (loja.aberta() && !$('palco').hidden) loja.fechar(); // a premiação começou
-    if (!$('vila').hidden) {
+    if (vila.jogos.aberto()) vila.jogos.quadro(agora); // o mapa descansa enquanto o jogo está na frente
+    else if (!$('vila').hidden) {
       tela.medir(agora - antes);
       tela.desenhar(mundo, vila.lugar, eu, agora, Math.min(0.1, (agora - antes) / 1000));
     }
@@ -478,9 +491,9 @@ async function abrirVila() {
 async function fecharVila() {
   if (!vila) return;
   const { rede, relogio, quadro, respostaMarcada, noite } = vila;
-  noite.fechar(); vila.sonoplastia.fechar();
+  noite.fechar(); vila.jogos.fechar(); vila.sonoplastia.fechar();
   vila = null;
-  fecharBancada();
+  fecharBancada(); controles.pintar({}); conversar(false); convidarADeitar();
   $('inventario').close(); loja.fechar();
   menuEmotes.fechar(); plateia.limpar(); atualizarUsar();
   clearInterval(relogio); clearTimeout(respostaMarcada); cancelAnimationFrame(quadro);
@@ -520,6 +533,7 @@ function receber(tipo, d) {
     return;
   }
   if (tipo === 'noite') { vila.noite.atualizar(); return; }
+  if (tipo === 'jogo' || tipo === 'lance') { vila.jogos.receber(tipo, id, d); return; }
   if (tipo === 'casa') { if (id > 0) { vila.decoracao[id] = normalizarCasa(d.d); arrumarSala(); } return; }
   if (tipo === 'mexer') {
     const o = String(d.o), quem = mundo.pessoas.get(id);
@@ -621,6 +635,7 @@ $('tela').addEventListener('pointerdown', (ev) => {
   const { tela } = vila;
   if (tela.foco) return; // a câmera está indo para a bancada
   $('mensagem').blur(); // no celular, tocar no mapa fecha o teclado
+  if ($('vila').classList.contains('conversando')) { conversar(false); return; }
   const caixa = tela.canvas.getBoundingClientRect();
   irPara(tela.paraMundo(ev.clientX - caixa.left, ev.clientY - caixa.top));
 });
@@ -788,6 +803,78 @@ function oQueHaEm(destino) {
   return { destino, aoChegar };
 }
 
+// ---------- joystick e teclas ----------
+// Quem segura o joystick anda "até onde der" naquela direção, e a cada quadro a
+// conta é refeita. Pela rede vai a mesma rota de sempre, e só quando a direção
+// muda de verdade: seguir reto pela praça inteira custa um recado.
+let guia = null, ofertaEm = 0;
+const podeGuiar = () => !vila.eu.voo && !vila.tela.foco && !$('vila').hidden && $('palco').hidden && !$('cortina').classList.contains('fechada') && !document.querySelector('dialog[open]') && !jogando();
+function guiar(agora) {
+  const { eu, tela, lugar, orcamento } = vila, { x, y } = controles.dir, pode = podeGuiar();
+  if (pode && (x || y)) {
+    const angulo = Math.atan2(y, x), alvo = seguirDirecao(lugar.grade, eu, angulo);
+    vila.aoChegar = null; eu.fila = null; tela.marca = null; vila.movimentoPendente = false;
+    if (Math.abs(x) > 0.3) eu.dir = x > 0 ? 1 : -1;
+    eu.caminho = alvo ? [alvo] : [];
+    const mudou = !guia || !guia.alvo !== !alvo || (alvo && (Math.abs(Math.atan2(Math.sin(angulo - guia.angulo), Math.cos(angulo - guia.angulo))) > 0.3 || Math.hypot(alvo.x - guia.alvo.x, alvo.y - guia.alvo.y) > 90));
+    // deixa sempre uma ficha guardada para o recado de "parei"
+    if (!guia || (mudou && agora - guia.em > 250 && orcamento.gastar(2))) { guia = { angulo, alvo, em: agora }; vila.rede.enviar('andar', { id: sessao.eu.id, p: minhaRota(), l: eu.local }); }
+  } else if (guia) {
+    guia = null;
+    if (pode) { eu.caminho = []; vila.movimentoPendente = true; }
+  }
+  if (agora - ofertaEm > 140) { ofertaEm = agora; oferecer(pode); }
+}
+
+// O botão de ação: o que há de mais perto para fazer. Mostra o verbo e, ao
+// apertar, faz o mesmo que um clique ali.
+const VERBOS = { sino: 'Tocar o sino', rena: 'Andar de trenó', fogueira: 'Assar marshmallow', fogos: 'Soltar fogos', neve: 'Cutucar', toppers: 'Olhar a árvore', tambor: 'Batucar', bruto: 'Chegar perto', filosofo: 'Conversar', danca: 'Conversar', moto: 'Olhar a moto' };
+function coisasPorPerto() {
+  const { eu, lugar, mapa, cenario } = vila;
+  if (eu.local === LOCAL_CABANA) return [[SAIDA_CABANA, 'Sair', 0], !cenario.mamulengo.luz && [LAMPARINA, 'Pegar', -10], [CANTINHO, 'Conversar', -40], [CAVALETE, 'Olhar', -60]];
+  if (eu.local) return [[TAPETE_SAIDA, 'Sair', 0], [BANCADA, 'Usar a bancada', -60]];
+  return [
+    ...mapa.casas.map((k) => [k, k.dono === sessao.eu.id ? 'Entrar em casa' : 'Entrar', -30]),
+    [CABANA, 'Entrar', -40], [LOJA, 'Entrar na loja', -60], [ADERECOS, 'Entrar na loja', -60], [MOVEIS, 'Entrar na loja', -60],
+    [ARMANDO, 'Falar', -50], eu.mao && [ARVORE, 'Pôr na árvore', -40], [cenario.pinguim, 'Brincar', -20],
+    ...Object.entries(ATRACOES).map(([nome, a]) => [a, VERBOS[nome] ?? 'Ver de perto', -12]),
+  ];
+}
+let oferta = null;
+function oferecer(pode) {
+  const { eu } = vila; oferta = null; let menor = 96;
+  if (pode && (noToque() || controles.teclado)) for (const c of coisasPorPerto()) {
+    if (!c) continue;
+    const [o, verbo, sobe] = c;
+    if (Math.hypot(o.x - eu.x, o.y - eu.y) > 190) continue;
+    const ponto = { x: o.x, y: o.y + sobe }, { destino, aoChegar } = oQueHaEm(ponto);
+    const d = Math.hypot(destino.x - eu.x, destino.y - eu.y);
+    if (aoChegar && d < menor) { menor = d; oferta = { ponto, verbo }; }
+  }
+  if (!jogando()) controles.pintar({ joystick: pode && !$('vila').classList.contains('conversando'), acao: $('vila').classList.contains('conversando') ? '' : oferta?.verbo, tecla: 'E' });
+}
+const jogando = () => !!vila?.jogos?.aberto();
+controles.aoAgir = () => {
+  if (!vila || !oferta || !podeGuiar()) return;
+  const { destino, aoChegar } = oQueHaEm(oferta.ponto);
+  if (aoChegar) andarAte(destino, aoChegar);
+};
+
+// No celular o campo de texto fica guardado: o botão Chat abre e fecha.
+function conversar(sim) {
+  $('vila').classList.toggle('conversando', sim); $('abrir-chat').setAttribute('aria-expanded', sim); ofertaEm = 0;
+  if (sim) { $('mensagem').focus(); $('conversa').scrollTop = $('conversa').scrollHeight; } else $('mensagem').blur();
+}
+$('abrir-chat').onclick = () => conversar(!$('vila').classList.contains('conversando'));
+
+// Celular em pé: convida a deitar, uma vez por visita.
+let ficaEmPe = false;
+const emPe = matchMedia('(orientation: portrait)');
+// largura da tela do aparelho, e não da janela: o teclado aberto não conta
+const convidarADeitar = () => { $('deitar').hidden = jogando() || ficaEmPe || !vila || !noToque() || !emPe.matches || Math.min(screen.width, screen.height) > 600 || $('vila').hidden; };
+emPe.addEventListener('change', convidarADeitar);
+$('deitar-nao').onclick = () => { ficaEmPe = true; convidarADeitar(); };
+
 function andarAte(destino, aoChegar = null) {
   const { tela, eu, mundo, lugar } = vila;
   mundo.avancar();
@@ -835,6 +922,7 @@ $('form-chat').addEventListener('submit', (ev) => {
   $('mensagem').value = '';
   vila.mundo.falar(vila.eu, texto);
   registrar(vila.eu.nome, texto);
+  if (noToque()) conversar(false);
   vila.rede.enviar('fala', { id: sessao.eu.id, t: texto });
 });
 

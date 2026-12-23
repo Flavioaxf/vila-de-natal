@@ -297,6 +297,23 @@ function caminhoLivre(g, a, b) {
   return true;
 }
 
+// Joystick: até onde dá para ir, em linha reta, nesta direção? Encostou numa
+// parede de lado, desliza por ela em vez de travar. null = não há para onde ir.
+export function seguirDirecao(g, de, angulo, alcance = 520) {
+  const aqui = celulaDe(g, de.x, de.y);
+  if (g.bloqueio[aqui]) return centro(g, celulaLivre(g, aqui)); // parou colado em algo: primeiro desencosta
+  for (const desvio of [0, 0.35, 0.7, 1]) {
+    let melhor = null, maior = 14;
+    for (const a of desvio ? [angulo + desvio, angulo - desvio] : [angulo]) {
+      let d = 0; const cx = Math.cos(a), cy = Math.sin(a);
+      while (d < alcance && !g.bloqueio[celulaDe(g, de.x + cx * (d + 4), de.y + cy * (d + 4))]) d += 4;
+      if (d >= maior) { maior = d; melhor = { x: de.x + cx * d, y: de.y + cy * d }; }
+    }
+    if (melhor) return melhor;
+  }
+  return null;
+}
+
 // A*: explora primeiro os quadradinhos com menor (custo até aqui + distância em
 // linha reta até o destino). Devolve a lista de pontos a visitar, sem o inicial.
 export function acharCaminho(g, de, para) {

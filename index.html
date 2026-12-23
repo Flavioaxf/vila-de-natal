@@ -107,12 +107,14 @@
     <div id="avisos">
       <p id="estado" role="status" hidden>Conectando...</p>
       <div id="controle" hidden>
+        <button id="controle-abrir" type="button" aria-expanded="false">Moderador</button>
         <button id="controle-seguir" type="button" class="principal"></button>
         <button id="controle-tempo" type="button">+5 min</button>
-        <button id="controle-painel" type="button">Moderador</button>
+        <button id="controle-painel" type="button"><span class="longo">Moderador</span><span class="curto">Abrir painel</span></button>
       </div>
       <p id="controle-erro" class="erro" role="alert"></p>
-      <div id="faixa" hidden><span id="faixa-texto"></span><button id="faixa-ir" type="button" hidden></button></div>
+      <div id="faixa-jogo" class="faixa" hidden><span id="faixa-jogo-texto"></span><button id="faixa-jogo-ir" type="button">Entrar</button></div>
+      <div id="faixa" class="faixa" hidden><span id="faixa-texto"></span><button id="faixa-ir" type="button" hidden></button></div>
       <button id="abrir-palco" type="button" hidden>Voltar ao palco</button>
     </div>
     <header>
@@ -137,8 +139,9 @@
     <div class="acoes-vila">
       <div id="emotes" role="group" aria-label="Emotes e itens" hidden></div>
       <button id="usar-item" type="button" class="principal" title="Barra de espaço" hidden></button>
-      <button id="abrir-emotes" type="button" aria-expanded="false" aria-controls="emotes">Emotes e itens</button>
-      <button id="abrir-inventario" type="button">Vasculhar armário</button>
+      <button id="abrir-emotes" type="button" aria-expanded="false" aria-controls="emotes">Emotes<span class="longo"> e itens</span></button>
+      <button id="abrir-chat" type="button" aria-expanded="false" aria-controls="form-chat">Chat</button>
+      <button id="abrir-inventario" type="button"><span class="longo">Vasculhar armário</span><span class="curto">Armário</span></button>
     </div>
     <section class="chat" aria-label="Conversa">
       <ol id="conversa" aria-live="polite"></ol>
@@ -180,6 +183,13 @@
       <button id="painel-teste" type="button"></button>
     </section>
     <section>
+      <h3>Minijogos</h3>
+      <p class="dica">"Jogar" chama todos que estão na vila. "Treinar" é só para você e não guarda nada.</p>
+      <ul id="jogos-lista"></ul>
+      <p id="jogos-erro" class="erro" role="alert"></p>
+      <div class="acoes"><button id="jogos-sortear" type="button">Sortear um jogo</button><button id="jogos-encerrar" type="button" hidden>Encerrar o jogo aberto</button><button id="jogos-zerar" type="button">Zerar o placar</button></div>
+    </section>
+    <section>
       <h3>Amigo secreto</h3>
       <p id="painel-dica" class="dica"></p>
       <ul id="painel-pessoas"></ul>
@@ -209,6 +219,25 @@
     </details>
   </dialog>
   <div id="cortina" aria-hidden="true"></div>
+  <!-- Minijogos (js/jogos.js): por cima da vila, sempre deitado -->
+  <section id="jogo" aria-label="Minijogo" hidden>
+    <canvas id="jogo-tela"></canvas>
+    <i id="jogo-recorte" aria-hidden="true"></i>
+    <div id="jogo-cartao"></div>
+    <p id="jogo-erro" class="erro" role="alert"></p>
+    <button id="jogo-sair" type="button">Sair</button>
+  </section>
+  <!-- Joystick e botão de ação: servem à vila e aos minijogos (js/controles.js) -->
+  <div id="controles">
+    <div id="joystick" aria-hidden="true" hidden><i id="joystick-pino"></i></div>
+    <button id="acao" type="button" hidden></button>
+  </div>
+  <div id="deitar" hidden><div>
+    <i aria-hidden="true"></i>
+    <h2>Vire o celular</h2>
+    <p>Deitado, a vila aparece bem maior. Se a tela não girar, destrave a rotação do aparelho.</p>
+    <button id="deitar-nao" type="button">Continuar em pé</button>
+  </div></div>
 
   <!-- 4. Aberto em outro lugar -->
   <main id="aviso" class="cartaz" hidden>
