@@ -59,9 +59,9 @@ const demoSessao = (id) => {
 const demoPresente = (token) => JSON.parse(localStorage.getItem(`vila-demo-presente-${token}`) || 'null');
 const guardarDemo = (token, p) => localStorage.setItem(`vila-demo-presente-${token}`, JSON.stringify(p));
 // a loja da demonstração mora no navegador; a de verdade, no banco
-const PRECOS_DEMO = { confete: 8, corneta: 10, mao: 12, amor: 6, chorar: 6, cambalhota: 8, cochilar: 5 };
+const PRECOS_DEMO = { confete: 8, corneta: 10, mao: 12, amor: 6, chorar: 6, cambalhota: 8, cochilar: 5, 'gorro-aureola': 6, 'gorro-unicornio': 8, 'gorro-pirata': 8, 'gorro-mago': 10, 'gorro-pinheirinho': 10, 'gorro-astronauta': 14, 'acessorio-perolas': 6, 'acessorio-monoculo': 6, 'acessorio-faixa': 8, 'acessorio-paleto': 10, 'acessorio-capa': 12, 'acessorio-asas': 14 };
 const lojaDemo = (token) => JSON.parse(localStorage.getItem(`vila-demo-loja-${token}`) || '{"moedas":[],"itens":[]}');
-const saldoDemo = (k) => k.moedas.reduce((s, m) => s + (m > 40 ? 5 : 1), 0) - k.itens.reduce((s, i) => s + PRECOS_DEMO[i], 0);
+const saldoDemo = (k) => k.moedas.reduce((s, m) => s + ((m > 40 && m < 46) || m > 75 ? 5 : 1), 0) - k.itens.reduce((s, i) => s + PRECOS_DEMO[i], 0);
 const guardarLoja = (token, k) => { localStorage.setItem(`vila-demo-loja-${token}`, JSON.stringify(k)); return { ok: true, saldo: saldoDemo(k) }; };
 const demo = {
   minhaCarteira: async (token) => { const k = lojaDemo(token); return { ok: true, ...k, saldo: saldoDemo(k), precos: PRECOS_DEMO }; },

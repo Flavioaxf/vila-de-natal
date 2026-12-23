@@ -2,11 +2,11 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, CABANA } from './mapa.js';
+import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, CABANA } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { Mundo, Tela, DURACAO_GESTO } from './mundo.js';
-import { OPCOES, AVATAR_PADRAO, normalizarAvatar, avatarAleatorio, desenharAvatar } from './avatar.js';
+import { OPCOES, AVATAR_PADRAO, peca, normalizarAvatar, avatarAleatorio, desenharAvatar } from './avatar.js';
 import { normalizarEmbrulho } from './presente.js';
 import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { abrirBancada, fecharBancada } from './bancada.js';
@@ -84,14 +84,24 @@ async function aoEntrar(r) {
 }
 
 // ===================== MONTAR O ARMÁRIO =====================
-let rascunho = null;
+let rascunho = null, guardaRoupa = OPCOES;
+
+// O que posso vestir: tudo o que é de graça e as peças que comprei. (Sem a
+// carteira não dá para saber, então fica também o que já estou usando.)
+function meuGuardaRoupa(av) {
+  return Object.fromEntries(Object.entries(OPCOES).map(([parte, opcoes]) => [parte, Object.fromEntries(Object.entries(opcoes)
+    .filter(([valor, op]) => !op.loja || (carteira ? carteira.itens.has(`${parte}-${valor}`) : av[parte] === valor)))]));
+}
 
 function abrirArmario() {
   rascunho = { ...(sessao.eu.avatar ?? avatarAleatorio()) };
+  guardaRoupa = meuGuardaRoupa(rascunho);
+  for (const parte of Object.keys(guardaRoupa)) if (!guardaRoupa[parte][rascunho[parte]]) rascunho[parte] = 'nenhum';
+  $('armario-dica').hidden = !vila || !loja.pronta('cabideiro');
   $('armario-cancelar').hidden = !vila;
   $('armario-erro').textContent = '';
   $('armario-salvar').textContent = vila ? 'Salvar' : 'Ir para a vila';
-  montarOpcoes(OPCOES, rascunho, pintarArmario);
+  montarOpcoes(guardaRoupa, rascunho, pintarArmario);
   mostrar('armario');
   pintarArmario();
 }
@@ -103,7 +113,7 @@ function pintar(canvas, larg, alt, zoom, av) {
 }
 function pintarArmario() {
   pintar($('previa'), 200, 250, 1.95, rascunho);
-  pintarOpcoes(OPCOES, rascunho, (c, av, parte) => {
+  pintarOpcoes(guardaRoupa, rascunho, (c, av, parte) => {
     // rosto e portas aparecem de perto: [zoom, altura do boneco que fica no meio]
     const [k, meio] = { rosto: [1.1, 63], porta: [1.05, 36] }[parte] ?? [0.54, 51];
     c.scale(k, k); desenharAvatar(c, av, 30 / k, 36 / k + meio, { escala: Math.ceil(k) });
@@ -116,17 +126,20 @@ $('armario-sortear').onclick = () => {
   pintarArmario();
 };
 $('armario-cancelar').onclick = () => mostrar('vila');
+// Guarda no banco e mostra para todos.
+async function vestirAvatar(av) {
+  if (!(await api.salvarAvatar(sessao.token, av))) throw new Error('avatar recusado');
+  sessao.eu.avatar = { ...av };
+  if (!vila) return;
+  vila.eu.avatar = sessao.eu.avatar;
+  vila.rede.atualizar(cartao());
+  vila.rede.enviar('visual', { id: sessao.eu.id, avatar: sessao.eu.avatar });
+}
 $('armario-salvar').onclick = async () => {
   $('armario-salvar').disabled = true;
   try {
-    if (!(await api.salvarAvatar(sessao.token, rascunho))) throw new Error('avatar recusado');
-    sessao.eu.avatar = { ...rascunho };
-    if (vila) {
-      vila.eu.avatar = sessao.eu.avatar;
-      vila.rede.atualizar(cartao());
-      vila.rede.enviar('visual', { id: sessao.eu.id, avatar: sessao.eu.avatar });
-      mostrar('vila');
-    } else await abrirVila();
+    await vestirAvatar(rascunho);
+    if (vila) mostrar('vila'); else await abrirVila();
   } catch (e) {
     console.error(e);
     $('armario-erro').textContent = 'Não consegui salvar. Tente de novo.';
@@ -163,7 +176,7 @@ $('abrir-inventario').onclick = () => {
       vila.rede.enviar('mao', { id: sessao.eu.id, mao: null, arvore: true });
       atualizarArvore();
     },
-  }, [...(carteira?.itens ?? [])]);
+  }, [...(carteira?.itens ?? [])].filter((id) => !peca(id))); // adereço se veste, não fica na prateleira
 };
 
 // ===================== MOEDAS E LOJA =====================
@@ -177,7 +190,8 @@ async function carregarCarteira(tentativas = 4) {
     const k = await api.minhaCarteira(sessao.token);
     if (!k?.ok || !vila) return;
     carteira = { saldo: k.saldo, itens: new Set(k.itens), precos: k.precos };
-    vila.cenario.moedas = criarMoedas(new Set(k.moedas));
+    // banco de antes do Seu Cabideiro: só conhece as 45 primeiras moedas
+    vila.cenario.moedas = criarMoedas(new Set(k.moedas)).filter((m) => m.id <= 45 || loja.pronta('cabideiro'));
     $('saldo').hidden = false; mostrarSaldo();
   } catch (e) {
     console.warn('Sem loja:', e.message);
@@ -209,6 +223,11 @@ function colherMoedas() {
 
 const loja = criarLoja({
   avatar: () => sessao.eu.avatar, carteira: () => carteira,
+  async vestir(p, parte) {
+    try { await vestirAvatar({ ...sessao.eu.avatar, [parte]: p?.valor ?? 'nenhum' }); return true; }
+    catch (e) { console.error(e); return false; }
+  },
+  acharamMamulengo: () => !!vila?.cenario.mamulengo.emCasa,
   async comprar(id) {
     const minha = carteira;
     try {
@@ -218,9 +237,9 @@ const loja = criarLoja({
     } catch (e) { console.error(e); return { ok: false, erro: 'conexao' }; }
   },
 });
-function abrirLoja() {
-  virarPara(LOJA.x);
-  if (carteira) loja.abrir(); else avisar('A loja ainda está arrumando as prateleiras. Volte mais tarde!');
+function abrirLoja(qual, onde) {
+  virarPara(onde.x);
+  if (loja.pronta(qual)) loja.abrir(qual); else avisar('A loja ainda está arrumando as prateleiras. Volte mais tarde!');
 }
 
 async function mandarParaArvore(sim) {
@@ -590,7 +609,7 @@ const menuEmotes = criarMenu({
   avatar: () => sessao.eu.avatar, item: () => vila?.eu.item, desenharAvatar, preparar: prepararCanvas,
   ficarAberto: () => !$('palco').hidden, // no discurso, aplaudir várias vezes seguidas
   escolher: fazerEmote, pegar: pegarItem, preco: precoDe,
-  trancado: (id) => avisar(`${(EMOTES[id] ?? UTENSILIOS[id]).nome} custa ${precoDe(id)} moedas na loja da praça.`),
+  trancado: (id) => avisar(`${(EMOTES[id] ?? UTENSILIOS[id]).nome} custa ${precoDe(id)} moedas na Dona Cômoda.`),
 });
 let ultimoEmote = 0;
 function fazerEmote(nome) {
@@ -681,7 +700,8 @@ function oQueHaEm(destino) {
     if (mam && !mam.balao && perto(mam, 40, 104, 14)) { const n = mam.vez(); destino = { x: mam.x + (mam.lado || 1) * 66, y: mam.y + 18 }; aoChegar = () => pegarMamulengo(n); }
     else if (perto(CABANA, 78, 140, 8)) { destino = { x: CABANA.x, y: CABANA.y + 26 }; aoChegar = () => trocarDeLugar(LOCAL_CABANA, ENTRADA_CABANA); }
     else if (casa) { destino = { x: casa.x, y: casa.y + 24 }; aoChegar = () => entrarNaCasa(casa); }
-    else if (perto(LOJA, 100, 165, 8)) { destino = { x: Math.min(LOJA.x + 60, Math.max(LOJA.x - 60, eu.x)), y: LOJA.y + 34 }; aoChegar = abrirLoja; }
+    else if (perto(LOJA, 100, 165, 8)) { destino = { x: Math.min(LOJA.x + 60, Math.max(LOJA.x - 60, eu.x)), y: LOJA.y + 34 }; aoChegar = () => abrirLoja('comoda', LOJA); }
+    else if (perto(ADERECOS, 84, 200, 8)) { destino = { x: Math.min(ADERECOS.x + 50, Math.max(ADERECOS.x - 50, eu.x)), y: ADERECOS.y + 34 }; aoChegar = () => abrirLoja('cabideiro', ADERECOS); }
     else if (perto(ARMANDO, 50, 130)) {
       // para do lado de onde você veio; ele olha, dá tchau e fala
       destino = { x: ARMANDO.x + (eu.x < ARMANDO.x ? -72 : 72), y: ARMANDO.y + 24 };

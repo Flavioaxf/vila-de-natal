@@ -11,6 +11,7 @@ import { MUNDO, CABANA, PRACA, TELAO, ARVORE, ARMANDO, RENA, SINO, FOGUEIRA, FOG
 import { criarArmando } from './armando.js';
 import { criarAtracoes, criarPorCima, criarPinguim, desenharFogos, rotaDoTreno, SHOW, VAGAS } from './atracoes.js';
 import { criarBarraca } from './loja.js';
+import { criarProvador } from './cabideiro.js';
 import { criarMamulengo, criarCabanaPorFora } from './mamulengo.js';
 import { desenharPresente, normalizarEmbrulho } from './presente.js';
 
@@ -262,7 +263,7 @@ export async function criarCenario(mapa) {
   const estado = { voo: null, gente: [], bolas: [] };
   objetos.push(...criarAtracoes(E, mexidos, estado));
   const mamulengo = criarMamulengo(mapa.esconderijos);
-  objetos.push(criarBarraca(E), criarCabanaPorFora(E, mamulengo));
+  objetos.push(criarBarraca(E), criarProvador(E), criarCabanaPorFora(E, mamulengo));
   const luzesArco = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [Math.cos(a) * ARCO.meia, -92 + Math.sin(a) * 52]; });
   por(carimbo(160, 176, 80, 164, E, desenharArco), ARCO.x, ARCO.y, 1, luzesArco);
 

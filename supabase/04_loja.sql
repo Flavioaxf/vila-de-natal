@@ -1,5 +1,5 @@
 -- =====================================================================
--- VILA DE NATAL · 04 · moedas e loja
+-- VILA DE NATAL · 04 · moedas e lojas
 -- Rode depois do 02. Pode rodar de novo sem perder dados.
 --
 -- O saldo NÃO é guardado: é sempre "o que a pessoa achou" menos "o que ela
@@ -14,16 +14,26 @@ create table if not exists public.itens (
 );
 insert into public.itens (id, preco) values
   ('confete', 8), ('corneta', 10), ('mao', 12),
-  ('amor', 6), ('chorar', 6), ('cambalhota', 8), ('cochilar', 5)
+  ('amor', 6), ('chorar', 6), ('cambalhota', 8), ('cochilar', 5),
+  -- adereços do Seu Cabideiro. O id é "parte-valor", igual ao avatar: assim o
+  -- salvar_avatar (lá embaixo) sabe conferir se a peça foi mesmo comprada.
+  ('gorro-aureola', 6), ('gorro-unicornio', 8), ('gorro-pirata', 8),
+  ('gorro-mago', 10), ('gorro-pinheirinho', 10), ('gorro-astronauta', 14),
+  ('acessorio-perolas', 6), ('acessorio-monoculo', 6), ('acessorio-faixa', 8),
+  ('acessorio-paleto', 10), ('acessorio-capa', 12), ('acessorio-asas', 14)
 on conflict (id) do update set preco = excluded.preco;
 
 -- Cada moeda do mapa tem um número. A chave dupla (pessoa, moeda) é o que
 -- impede pegar a mesma moeda duas vezes.
 create table if not exists public.coletas (
   participante_id int not null references public.participantes(id) on delete cascade,
-  moeda           int not null check (moeda between 1 and 45),
+  moeda           int not null,
   primary key (participante_id, moeda)
 );
+
+-- O mapa tem 80 moedas. (Refeito a cada vez, para bancos criados quando eram 45.)
+alter table public.coletas drop constraint if exists coletas_moeda_check;
+alter table public.coletas add constraint coletas_moeda_check check (moeda between 1 and 80);
 
 -- "preco" é copiado na hora da compra: mudar a tabela de preços depois não
 -- mexe no saldo de quem já comprou.
@@ -39,11 +49,11 @@ alter table public.coletas enable row level security;
 alter table public.compras enable row level security;
 revoke all on public.itens, public.coletas, public.compras from anon, authenticated;
 
--- As moedas 1 a 40 valem 1. As 41 a 45 são as estrelas escondidas e valem 5.
+-- As estrelas escondidas (41 a 45 e 76 a 80) valem 5. As outras valem 1.
 create or replace function public._saldo(p_id int)
 returns int language sql stable security definer set search_path = ''
 as $$
-  select coalesce((select sum(case when moeda > 40 then 5 else 1 end) from public.coletas where participante_id = p_id), 0)::int
+  select coalesce((select sum(case when moeda between 41 and 45 or moeda > 75 then 5 else 1 end) from public.coletas where participante_id = p_id), 0)::int
        - coalesce((select sum(preco) from public.compras where participante_id = p_id), 0)::int;
 $$;
 
@@ -67,7 +77,7 @@ as $$
 declare v_eu int := public._quem(p_token);
 begin
   if v_eu is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
-  if p_moeda is null or p_moeda not between 1 and 45 then return jsonb_build_object('ok', false, 'erro', 'moeda'); end if;
+  if p_moeda is null or p_moeda not between 1 and 80 then return jsonb_build_object('ok', false, 'erro', 'moeda'); end if;
   insert into public.coletas (participante_id, moeda) values (v_eu, p_moeda) on conflict do nothing;
   return jsonb_build_object('ok', true, 'saldo', public._saldo(v_eu));
 end $$;
@@ -92,6 +102,26 @@ begin
   return jsonb_build_object('ok', true, 'saldo', public._saldo(v_eu));
 end $$;
 
+-- Mesma função do 01, agora conferindo se as peças à venda foram compradas.
+-- (Se um dia rodar o 01 de novo, rode este em seguida.)
+create or replace function public.salvar_avatar(p_token uuid, p_avatar jsonb)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare v_eu int := public._quem(p_token);
+begin
+  if v_eu is null or p_avatar is null or jsonb_typeof(p_avatar) <> 'object' or length(p_avatar::text) > 500 then
+    return false;
+  end if;
+  if exists (
+    select 1 from jsonb_each_text(p_avatar) a
+    join public.itens i on i.id = a.key || '-' || a.value
+    where not exists (select 1 from public.compras c where c.participante_id = v_eu and c.item = i.id)
+  ) then return false; end if;
+  update public.participantes set avatar = p_avatar where id = v_eu;
+  return found;
+end $$;
+
 -- Só organizador, no SQL Editor. Apaga moedas e compras de TODO MUNDO: serve
 -- para limpar os testes antes da festa.
 create or replace function public.zerar_loja()
@@ -101,6 +131,11 @@ as $$
 begin
   delete from public.compras where true;
   delete from public.coletas where true;
+  -- quem vestia uma peça comprada fica sem ela
+  update public.participantes p set avatar = p.avatar || (
+    select jsonb_object_agg(a.key, 'nenhum') from jsonb_each_text(p.avatar) a join public.itens i on i.id = a.key || '-' || a.value)
+  where jsonb_typeof(p.avatar) = 'object'
+    and exists (select 1 from jsonb_each_text(p.avatar) a join public.itens i on i.id = a.key || '-' || a.value);
   return 'Loja zerada: todos voltam a ter 0 moedas.';
 end $$;
 

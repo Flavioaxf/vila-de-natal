@@ -1,4 +1,5 @@
-// LOJA — a barraca da praça, a Dona Cômoda, as moedas e a janela de compras.
+// LOJA — as moedas, a janela de compras (uma só, para todas as lojas) e a
+// barraca da Dona Cômoda. A outra loja está em cabideiro.js.
 // Preço e saldo de verdade moram no banco (04_loja.sql); aqui só se mostra.
 //
 // Na prateleira do fundo ficam as REFERÊNCIAS do grupo: não estão à venda, mas
@@ -6,10 +7,11 @@
 
 import { LOJA, MOEDAS } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
-import { desenharAvatar } from './avatar.js';
+import { desenharAvatar, peca } from './avatar.js';
 import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
+import { CABIDEIRO } from './cabideiro.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXTO = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
@@ -142,21 +144,36 @@ function cracha(c) { // pendurado num prego: a origem é embaixo
   caixa(c, -10, -37, 20, 18, 2, '#dfe7ea'); c.save(); c.beginPath(); c.rect(-10, -37, 20, 18); c.clip(); c.translate(0, -8); c.scale(0.27, 0.27); desenharAvatar(c, { madeira: 'pinho', gorro: 'nenhum', acessorio: 'gravata' }, 0, 0, { escala: 1.6 }); c.restore();
   escrever(c, 'FUNCIONÁRIO', 0, -13.5, `800 5px ${TEXTO}`, '#26302d'); c.fillStyle = '#26302d'; for (let i = 0; i < 15; i++) c.fillRect(-13 + i * 1.8, -9, i % 3 ? 0.7 : 1.2, 5);
 }
+// Um papel igual aos do chão da cabana. A pista é dupla e nunca é dita: há olhos
+// espiando no meio do rabisco, e agulhas de pinheiro grudadas no papel.
+function rabisco(c) {
+  c.save(); c.translate(0, -26); c.rotate(-0.07);
+  poligono(c, [[-21, -25], [20, -26], [21, 14], [17, 19], [20, 25], [-20, 26]], '#e9e2d0'); poligono(c, [[-21, -25], [-9, -25.3], [-21, -14]], '#cfc5ac');
+  c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#2f7a4b'; c.lineWidth = 1.7;
+  c.beginPath(); [[-16, 9], [-12, -9], [-8, 7], [-4, -14], [2, 9], [6, -7], [9, 7], [13, -12], [17, 9]].forEach(([x, y]) => c.lineTo(x, y)); c.stroke();
+  c.lineWidth = 0.9; c.beginPath(); [[-15, 7], [-11, -5], [-9, 9], [-3, -10], [1, 6], [6, -3], [10, 9], [13, -7], [16, 6]].forEach(([x, y]) => c.lineTo(x, y)); c.stroke();
+  for (const [x, raio] of [[-6.4, 2.7], [0.2, 2.2]]) { bola(c, x, 1, raio, '#fff'); c.strokeStyle = '#26302c'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, 1, raio, 0, Math.PI * 2); c.stroke(); bola(c, x + 0.8, 1.2, 0.9, '#26302c'); }
+  c.fillStyle = '#26302c'; for (let i = 0; i < 9; i++) c.fillRect(-15.5 + i * 3.6, 18, 2.5, 0.8);
+  c.strokeStyle = '#1f4d36'; c.lineWidth = 1; for (const [x, y, g] of [[11, 15, 0.5], [14, 13.5, -0.4], [-15, -9, 1.1]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(g) * 7, y + Math.sin(g) * 7); c.stroke(); }
+  bola(c, 0, -23, 2, '#c8323a'); c.restore();
+}
+// As falas são sempre INDIRETAS: descrevem o objeto e nunca explicam a piada nem
+// citam de quem ela é. Quem é do grupo entende sozinho.
 export const REFERENCIAS = [
-  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: 'O manual do Ian? Edição de colecionador, não vendo. Leia com um copo de água do lado.' },
-  { titulo: 'Coelhos casados', x: 152, y: 98, desenhar: coelhosCasados, fala: 'Viva os noivos! Esse par é uma homenagem ao casamento do Coelho. Não tem preço.' },
-  { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: 'Vender o Manifesto? Aí você não entendeu o livro, meu bem.' },
-  { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: 'Alguém largou o crachá aqui e nunca mais voltou. O turno dele começa às seis.' },
+  { titulo: 'Papel rabiscado', x: 228, y: 88, desenhar: rabisco, fala: 'Apareceu no balcão hoje cedo. Não vi quem deixou, mas veio cheio de agulha de pinheiro.', falaAchado: 'Então já descobriram de quem é a letra? Eu não pergunto nada.' },
+  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: 'Leitura puxada. Quem começa, começa com um copo de água do lado.' },
+  { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: 'Dois coelhos se casando. Ela está linda, e ele está mais lindo ainda (e nervoso).' },
+  { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: 'Este eu não vendo. Ia pegar mal.' },
+  { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: 'Largaram aqui e nunca mais vieram buscar. O turno começava às seis.' },
 ];
 
 // ---------- a janela ----------
 const L = 560, A = 270;
 const ehEmote = (id) => Object.hasOwn(EMOTES, id);
-const nomeDe = (id) => (EMOTES[id] ?? UTENSILIOS[id]).nome;
 const poseDe = (id, ms) => { const d = (EMOTES[id] ?? UTENSILIOS[id]).dura, k = ms % (d + 700); return ehEmote(id) ? (k < d ? { emote: { nome: id, ms: k } } : {}) : { item: id, uso: k < d ? k : -1 }; };
 const moedas = (n) => (n === 1 ? '1 moeda' : `${n} moedas`);
 
-function cenaDaLoja(c, t, falando, vista, desde) {
+function cenaDaLoja(c, t, falando) {
   // parede, prateleiras e pisca-pisca
   c.fillStyle = '#4a2d1b'; c.fillRect(0, 0, L, A); c.fillStyle = 'rgba(255,220,160,.06)'; for (let x = 0; x < L; x += 40) c.fillRect(x, 0, 19, A);
   const luz = c.createRadialGradient(L / 2, 40, 20, L / 2, 90, 330); luz.addColorStop(0, 'rgba(255,205,120,.42)'); luz.addColorStop(1, 'rgba(255,205,120,0)'); c.fillStyle = luz; c.fillRect(0, 0, L, A);
@@ -169,68 +186,97 @@ function cenaDaLoja(c, t, falando, vista, desde) {
   for (let i = 0; i < 28; i++) { c.globalAlpha = t && Math.floor(t / 480 + i) % 3 === 0 ? 0.4 : 1; bola(c, i * 20 + 10, 12 + Math.sin(i * 0.9 + 0.4) * 4, 3.8, ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'][i % 4]); } c.globalAlpha = 1;
   donaComoda(c, L / 2, 232, { escala: 1.75, t, fala: falando });
   caixa(c, 0, 216, L, 12, 0, '#c98a56'); caixa(c, 0, 227, L, 50, 0, '#9a6238'); for (let x = 10; x < L; x += 78) caixa(c, x, 235, 66, 40, 4, '#b37748');
-  if (!vista) return;
-  // a referência vem para a frente, grande
+}
+
+// Cada loja diz o que vende, como é por dentro e o que o vendedor fala.
+const COMODA = {
+  titulo: 'Loja da Dona Cômoda', referencias: REFERENCIAS, cena: cenaDaLoja,
+  vende: (id) => !!(EMOTES[id] ?? UTENSILIOS[id]), nome: (id) => (EMOTES[id] ?? UTENSILIOS[id]).nome,
+  miniatura(c, id, avatar, t, ms) { c.translate(ehEmote(id) ? 32 : 25, 66); c.scale(0.46, 0.46); desenharAvatar(c, avatar, 0, 0, { escala: 1, t, ...poseDe(id, ms) }); },
+  falas: {
+    ola: ['Bem-vindo! Escolha algo, ou espie minhas relíquias na prateleira.'], volta: ['Voltou! Escolha à vontade.'],
+    oferece: (n, m) => `${n}? Boa escolha! São ${m}.`, falta: (n, m, f) => `${n} custa ${m}. Faltam ${f}: procure pela vila.`,
+    tem: (n) => `${n} já é seu. Está em Emotes e itens.`, comprou: (n) => `Prontinho! ${n} está em Emotes e itens.`,
+  },
+};
+const LOJAS = { comoda: COMODA, cabideiro: CABIDEIRO };
+
+// A relíquia clicada vem para a frente, grande.
+function aproximar(c, t, vista, desde) {
   const k = Math.min(1, (t ? t - desde : 1e4) / 260), s = 1 + 1.75 * (1 - (1 - k) ** 3), q = (s - 1) / 1.75;
   c.fillStyle = `rgba(20,10,4,${0.62 * q})`; c.fillRect(0, 0, L, A);
   c.save(); c.translate(vista.x + (L / 2 - vista.x) * q, vista.y + (248 - vista.y) * q); c.scale(s, s); vista.desenhar(c); c.restore();
 }
 
-// ganchos: avatar(), carteira(), comprar(id) -> { ok, erro }
+// ganchos: avatar(), carteira(), comprar(id) -> { ok, erro }, acharamMamulengo(),
+//          vestir(peca ou null, parte) -> deu certo?
 export function criarLoja(ganchos) {
   const janela = $('loja'), lista = $('loja-itens'), botao = $('loja-comprar');
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let escolhido = null, vista = null, desde = 0, falaAte = 0, cartoes = [];
+  let loja = COMODA, escolhido = null, vista = null, desde = 0, falaAte = 0, cartoes = [], ocupado = false;
 
   const dizer = (texto) => { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; };
+  const uma = (falas) => falas[Math.floor(Math.random() * falas.length)];
+  const vestindo = (id) => { const p = peca(id); return !!p && ganchos.avatar()[p.parte] === p.valor; };
   function pintarEstado() {
     const k = ganchos.carteira();
     $('loja-saldo').textContent = moedas(k?.saldo ?? 0);
-    for (const x of cartoes) { const meu = k.itens.has(x.id); x.b.setAttribute('aria-pressed', x.id === escolhido); x.preco.textContent = meu ? 'É seu' : k.precos[x.id]; x.preco.classList.toggle('preco', !meu); }
-    botao.hidden = !escolhido || k.itens.has(escolhido);
-    if (!botao.hidden) { botao.textContent = `Comprar por ${k.precos[escolhido]}`; botao.disabled = k.saldo < k.precos[escolhido]; }
+    for (const x of cartoes) { const meu = k.itens.has(x.id); x.b.setAttribute('aria-pressed', x.id === escolhido); x.preco.textContent = vestindo(x.id) ? 'Vestindo' : meu ? 'É seu' : k.precos[x.id]; x.preco.classList.toggle('preco', !meu); }
+    const meu = k.itens.has(escolhido);
+    botao.hidden = !escolhido || (meu && !peca(escolhido)); 
+    if (botao.hidden) return;
+    botao.textContent = !meu ? `Comprar por ${k.precos[escolhido]}` : vestindo(escolhido) ? 'Tirar' : 'Vestir';
+    botao.disabled = ocupado || (!meu && k.saldo < k.precos[escolhido]);
   }
   function escolher(id) {
-    const k = ganchos.carteira(), preco = k.precos[id];
+    const k = ganchos.carteira(), preco = k.precos[id], nome = loja.nome(id), { falas } = loja;
     escolhido = id; vista = null; pintarEstado();
-    if (k.itens.has(id)) dizer(`${nomeDe(id)} já é seu. Está em Emotes e itens.`);
-    else if (k.saldo < preco) dizer(`${nomeDe(id)} custa ${moedas(preco)}. Faltam ${preco - k.saldo}: procure pela vila.`);
-    else dizer(`${nomeDe(id)}? Boa escolha! São ${moedas(preco)}.`);
+    dizer(k.itens.has(id) ? falas.tem(nome) : k.saldo < preco ? falas.falta(nome, moedas(preco), preco - k.saldo) : falas.oferece(nome, moedas(preco)));
   }
   botao.onclick = async () => {
-    const id = escolhido; botao.disabled = true;
-    const r = await ganchos.comprar(id);
-    if (r.ok) dizer(`Prontinho! ${nomeDe(id)} está em Emotes e itens.`);
-    else dizer(r.erro === 'saldo' ? 'Ih, faltaram moedas. Confira seu saldo.' : 'A conexão falhou. Nada foi cobrado; tente de novo.');
-    pintarEstado();
+    const id = escolhido, qual = loja; ocupado = true; botao.disabled = true;
+    if (ganchos.carteira().itens.has(id)) { // já é dele: vestir ou tirar
+      const p = peca(id), tirar = vestindo(id), ok = await ganchos.vestir(tirar ? null : p, p.parte);
+      if (qual === loja) dizer(!ok ? 'A conexão falhou. Tente de novo.' : tirar ? qual.falas.tirou : uma(qual.falas.vestiu));
+    } else {
+      const r = await ganchos.comprar(id);
+      if (qual === loja) dizer(r.ok ? qual.falas.comprou(qual.nome(id)) : r.erro === 'saldo' ? 'Ih, faltaram moedas. Confira seu saldo.' : 'A conexão falhou. Nada foi cobrado; tente de novo.');
+    }
+    ocupado = false; if (ganchos.carteira()) pintarEstado();
   };
   $('loja-fechar').onclick = () => janela.close();
   // Botões invisíveis por cima do desenho: mouse, toque e teclado sem conta de posição.
-  $('loja-referencias').replaceChildren(...REFERENCIAS.map((r) => {
+  const botoesDasReliquias = () => loja.referencias.map((r) => {
     const b = document.createElement('button'); b.type = 'button'; b.title = r.titulo; b.setAttribute('aria-label', `Ver de perto: ${r.titulo}`);
     Object.assign(b.style, { left: `${((r.x - 38) / L) * 100}%`, top: `${((r.y - 88) / A) * 100}%`, width: `${(76 / L) * 100}%`, height: `${(94 / A) * 100}%` });
-    b.onclick = (ev) => { ev.stopPropagation(); if (vista === r) { vista = null; return; } vista = r; desde = performance.now(); escolhido = null; pintarEstado(); dizer(r.fala); };
+    b.onclick = (ev) => { ev.stopPropagation(); if (vista === r) { vista = null; return; } vista = r; desde = performance.now(); escolhido = null; pintarEstado(); dizer(r.falaAchado && ganchos.acharamMamulengo() ? r.falaAchado : r.fala); };
     return b;
-  }));
+  });
   $('loja-cena').onclick = () => { vista = null; };
 
   return {
     aberta: () => janela.open, fechar: () => janela.close(),
-    abrir() {
+    // Falso quando o banco ainda não tem os itens desta loja.
+    pronta: (qual) => { const k = ganchos.carteira(); return !!k && Object.keys(k.precos).some(LOJAS[qual].vende); },
+    abrir(qual) {
+      loja = LOJAS[qual];
       const k = ganchos.carteira(); escolhido = vista = null;
-      cartoes = Object.keys(k.precos).filter((id) => EMOTES[id] || UTENSILIOS[id]).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {
+      $('loja-titulo').textContent = loja.titulo; $('loja-referencias').replaceChildren(...botoesDasReliquias());
+      cartoes = Object.keys(k.precos).filter(loja.vende).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {
         const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span'), preco = document.createElement('b');
-        b.type = 'button'; nome.textContent = nomeDe(id); b.append(cv, nome, preco); b.onclick = () => escolher(id);
+        b.type = 'button'; nome.textContent = loja.nome(id); b.append(cv, nome, preco); b.onclick = () => escolher(id);
         return { id, b, preco, cv };
       });
-      lista.replaceChildren(...cartoes.map((x) => x.b));
+      lista.replaceChildren(...cartoes.map((x) => x.b)); lista.classList.toggle('muitos', cartoes.length > 7);
       pintarEstado(); janela.showModal(); janela.scrollTop = 0;
-      dizer(k.itens.size ? 'Voltou! Escolha à vontade.' : 'Bem-vindo! Escolha algo, ou espie minhas relíquias na prateleira.');
+      dizer(uma(cartoes.some((x) => k.itens.has(x.id)) ? loja.falas.volta : loja.falas.ola));
       const c = prepararCanvas($('loja-tela'), L, A), telas = cartoes.map((x) => ({ id: x.id, c: prepararCanvas(x.cv, 64, 72) })), inicio = performance.now();
       const quadro = (agora) => {
         if (!janela.open) return;
-        cenaDaLoja(c, calma ? 0 : agora, agora < falaAte, vista, desde);
-        for (const x of telas) { x.c.clearRect(0, 0, 64, 72); x.c.save(); x.c.translate(ehEmote(x.id) ? 32 : 25, 66); x.c.scale(0.46, 0.46); desenharAvatar(x.c, ganchos.avatar(), 0, 0, { escala: 1, t: agora, ...poseDe(x.id, Math.max(0, agora - inicio)) }); x.c.restore(); }
+        const t = calma ? 0 : agora, avatar = ganchos.avatar();
+        loja.cena(c, t, agora < falaAte, { avatar, escolhido });
+        if (vista) aproximar(c, t, vista, desde);
+        for (const x of telas) { x.c.clearRect(0, 0, 64, 72); x.c.save(); loja.miniatura(x.c, x.id, avatar, agora, Math.max(0, agora - inicio)); x.c.restore(); }
         requestAnimationFrame(quadro);
       };
       requestAnimationFrame(quadro);

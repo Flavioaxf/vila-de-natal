@@ -55,6 +55,13 @@ export const OPCOES = {
     bone:     { nome: 'Boné' },
     flores:   { nome: 'Coroa de flores' },
     laco:     { nome: 'Laço' },
+    // loja: true = vendido pelo Seu Cabideiro. O preço está no 04_loja.sql, com o id "gorro-mago".
+    aureola:    { nome: 'Auréola', loja: true },
+    unicornio:  { nome: 'Unicórnio', loja: true },
+    pirata:     { nome: 'Chapéu de pirata', loja: true },
+    mago:       { nome: 'Chapéu de mago', loja: true },
+    pinheirinho:{ nome: 'Pinheirinho', loja: true },
+    astronauta: { nome: 'Capacete espacial', loja: true },
     nenhum:   { nome: 'Sem gorro' },
   },
   acessorio: {
@@ -68,6 +75,12 @@ export const OPCOES = {
     barba:    { nome: 'Barba de Papai Noel' },
     medalha:  { nome: 'Medalha' },
     adesivos: { nome: 'Adesivos' },
+    perolas:  { nome: 'Colar de pérolas', loja: true },
+    monoculo: { nome: 'Monóculo', loja: true },
+    faixa:    { nome: 'Faixa de gala', loja: true },
+    paleto:   { nome: 'Paletó', loja: true },
+    capa:     { nome: 'Capa', loja: true },
+    asas:     { nome: 'Asas', loja: true },
     nenhum:   { nome: 'Nada' },
   },
   cor: { // das luvas e das botas
@@ -83,6 +96,12 @@ export const OPCOES = {
 
 export const AVATAR_PADRAO = { madeira: 'carvalho', porta: 'classica', rosto: 'normal', gorro: 'vermelho', acessorio: 'cachecol', cor: 'classica' };
 
+// "gorro-mago" -> { parte, valor, nome }. Null se não for uma peça à venda.
+export function peca(id) {
+  const [parte, valor] = String(id).split('-'), op = OPCOES[parte]?.[valor];
+  return op?.loja ? { parte, valor, nome: op.nome } : null;
+}
+
 // Dados de fora (rede, banco) nunca são confiáveis: só passam valores que
 // existem em OPCOES; o resto vira o padrão.
 export function normalizarAvatar(a) {
@@ -94,7 +113,8 @@ export function normalizarAvatar(a) {
 }
 
 export function avatarAleatorio() {
-  const sorteio = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+  const sorteio = (o) => { const k = Object.keys(o).filter((v) => !o[v].loja); // só o que é de graça
+    return k[Math.floor(Math.random() * k.length)]; };
   return Object.fromEntries(Object.entries(OPCOES).map(([parte, opcoes]) => [parte, sorteio(opcoes)]));
 }
 
@@ -161,7 +181,22 @@ const PORTAS = {
   estrelas(c, x) { for (const [dx, y, r] of [[6, -40, 3.6], [13.5, -34, 2.7], [6.5, -27.5, 3]]) { c.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + dx + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fillStyle = '#f2cc5c'; c.fill(); } },
 };
 
+function poligonoLocal(c, pontos, cor) { c.beginPath(); pontos.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fillStyle = cor; c.fill(); }
+
 const ACESSORIOS = {
+  perolas(c) { for (const [n, raio, y0] of [[11, 17, -49], [13, 20, -49]]) for (let i = 0; i <= n; i++) { const a = Math.PI * (i / n), x = Math.cos(a) * raio, y = y0 + Math.sin(a) * (raio - 7); bola(c, x, y, 2.5, '#d8cfc4'); bola(c, x - 0.3, y - 0.4, 2, '#fdfaf4'); bola(c, x - 0.9, y - 1, 0.7, '#fff'); } },
+  monoculo(c) { c.beginPath(); c.arc(10, -62, 7.4, 0, Math.PI * 2); c.fillStyle = 'rgba(220,240,250,.28)'; c.fill(); c.strokeStyle = '#d9a62e'; c.lineWidth = 2; c.stroke(); c.lineWidth = 1.2; c.beginPath(); c.moveTo(16.5, -58.5); c.quadraticCurveTo(24, -46, 18, -34); c.stroke(); bola(c, 18, -33, 1.6, '#d9a62e'); },
+  faixa(c) {
+    poligonoLocal(c, [[-25, -48], [-14, -48], [25, -21], [25, -13], [21, -13], [-25, -40]], '#e0596f'); c.strokeStyle = '#f2cc5c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-15, -47.6); c.lineTo(25, -20.4); c.moveTo(-25, -40.6); c.lineTo(20, -13); c.stroke();
+    c.fillStyle = '#ffe9a8'; for (const [x, y] of [[-14, -40.5], [-2, -32.5], [10, -24.5]]) { c.beginPath(); for (let i = 0; i < 10; i++) { const k = i % 2 ? 1.6 : 3.6, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.fill(); }
+  },
+  paleto(c) {
+    for (const s of [-1, 1]) { poligonoLocal(c, [[s * 25.5, -49], [s * 8, -49], [s * 1, -30], [s * 3, -12], [s * 25.5, -12]], '#2a3338'); poligonoLocal(c, [[s * 8, -49], [s * 17, -49], [s * 14, -40], [s * 1.5, -29]], '#3c474d'); }
+    poligonoLocal(c, [[-8, -49], [8, -49], [0, -31]], '#fff'); for (const s of [-1, 1]) poligonoLocal(c, [[0, -45.5], [s * 7, -49.5], [s * 7, -41.5]], '#c8323a'); bola(c, 0, -45.5, 2, '#8f1f28');
+    bola(c, 0, -25, 1.5, '#e8b23a'); bola(c, 0, -18.5, 1.5, '#e8b23a'); poligonoLocal(c, [[13, -36], [20, -36], [18.5, -40], [16.5, -37.5], [14.5, -40]], '#f6ecd8');
+  },
+  capa(c) { for (const s of [-1, 1]) poligonoLocal(c, [[0, -47], [s * 25, -52], [s * 26, -43], [s * 5, -42]], '#c8323a'); bola(c, 0, -45, 4.4, '#c08a24'); bola(c, 0, -45.4, 3.3, '#ffd75e'); },
+  asas(c) { for (const s of [-1, 1]) linha(c, [[s * 24, -48], [s * 2, -39]], '#e6eef2', 2.6); c.beginPath(); c.moveTo(0, -34); c.bezierCurveTo(-8, -40, -4, -46, 0, -41.5); c.bezierCurveTo(4, -46, 8, -40, 0, -34); c.fillStyle = '#ffd75e'; c.fill(); },
   nenhum() {},
   cachecol(c) {
     c.beginPath(); c.moveTo(-1, -46); c.lineTo(2, -46); c.lineTo(5, -25); c.lineTo(-4, -25); c.fillStyle = '#c8323a'; c.fill();
@@ -221,8 +256,52 @@ function gorroNatalino(c, cor, sombra) {
   bola(c, -33, -102, 5, '#fff');
   caixa(c, -27, -87, 54, 8, 4, '#fff');
 }
+// O que fica ATRÁS do corpo e dos braços: numa folha própria, desenhada antes.
+const ATRAS = {
+  capa(c) {
+    c.beginPath(); c.moveTo(-21, -50); c.quadraticCurveTo(-34, -30, -39, -9); c.quadraticCurveTo(-30, -14, -24, -8); c.quadraticCurveTo(-12, -13, 0, -8); c.quadraticCurveTo(12, -13, 24, -8); c.quadraticCurveTo(30, -14, 39, -9); c.quadraticCurveTo(34, -30, 21, -50); c.closePath(); c.fillStyle = '#a3222d'; c.fill();
+    c.strokeStyle = 'rgba(70,8,14,.45)'; c.lineWidth = 1.6; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 25, -42); c.quadraticCurveTo(s * 31, -26, s * 32, -13); c.stroke(); }
+  },
+  asas(c) {
+    for (const s of [-1, 1]) {
+      c.save(); c.scale(s, 1);
+      for (const [x, y, rx, ry, g, cor] of [[33, -36, 12, 5, 0.5, '#dfe8ee'], [35, -44, 13, 5.4, 0.12, '#eef4f7'], [35, -54, 13, 5.6, -0.3, '#fff'], [32, -63, 13, 5.4, -0.75, '#fff']]) { c.save(); c.translate(x - 2, y); c.rotate(g); bola(c, 0, 0, rx, cor, ry); c.strokeStyle = 'rgba(120,150,170,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-8, 0); c.lineTo(rx - 3, 0); c.stroke(); c.restore(); }
+      c.restore();
+    }
+  },
+};
+export const desenharGorro = (c, nome) => GORROS[nome](c);
+
 const GORROS = {
   nenhum() {},
+  aureola(c) {
+    c.beginPath(); c.ellipse(0, -96, 19, 5.5, 0, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,225,130,.45)'; c.lineWidth = 8; c.stroke(); c.strokeStyle = '#ffd75e'; c.lineWidth = 3.6; c.stroke(); c.strokeStyle = '#fff6d0'; c.lineWidth = 1.2; c.stroke();
+  },
+  unicornio(c) {
+    for (const [x, y, rr, cor] of [[-18, -84, 6, '#8f6fc0'], [-10, -89, 6.5, '#5ab4dc'], [9, -89, 6.5, '#f08ab0'], [17, -84, 6, '#8f6fc0']]) bola(c, x, y, rr, cor);
+    for (const s of [-1, 1]) { poligonoLocal(c, [[s * 13, -87], [s * 24, -101], [s * 24, -84]], '#fbf8f2'); poligonoLocal(c, [[s * 17, -88], [s * 22, -96], [s * 22, -86]], '#f3b8c0'); }
+    poligonoLocal(c, [[-5.5, -85], [0, -114], [5.5, -85]], '#f2cc5c'); c.strokeStyle = '#c08a24'; c.lineWidth = 1.5; for (const y of [-90, -97, -104]) { const w = (y + 114) * 0.19; c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y - 3); c.stroke(); }
+  },
+  pirata(c) {
+    c.beginPath(); c.moveTo(-34, -86); c.quadraticCurveTo(-27, -98, -15, -98); c.quadraticCurveTo(-8, -110, 0, -110); c.quadraticCurveTo(8, -110, 15, -98); c.quadraticCurveTo(27, -98, 34, -86); c.quadraticCurveTo(16, -80, 0, -80); c.quadraticCurveTo(-16, -80, -34, -86); c.closePath(); c.fillStyle = '#23282b'; c.fill();
+    c.strokeStyle = '#e8b23a'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-33, -86); c.quadraticCurveTo(-16, -81, 0, -81); c.quadraticCurveTo(16, -81, 33, -86); c.stroke();
+    linha(c, [[-7, -90], [7, -98]], '#fff', 2); linha(c, [[-7, -98], [7, -90]], '#fff', 2); bola(c, 0, -96, 5, '#fff', 4.6); caixa(c, -2.8, -93, 5.6, 4, 1, '#fff'); for (const s of [-1, 1]) bola(c, s * 1.9, -96, 1.2, '#23282b');
+  },
+  mago(c) {
+    c.beginPath(); c.moveTo(-18, -84); c.quadraticCurveTo(-9, -99, -4, -113); c.quadraticCurveTo(4, -119, 14, -110); c.quadraticCurveTo(7, -110, 7, -105); c.quadraticCurveTo(12, -94, 18, -84); c.closePath(); c.fillStyle = '#4c3a8c'; c.fill();
+    bola(c, 0, -83.5, 30, '#3d2e74', 4.8); caixa(c, -17.5, -89, 35, 4.6, 1, '#e8b23a');
+    c.fillStyle = '#ffd75e'; for (const [x, y, q] of [[-3, -101, 3.4], [7, -96, 2.4], [-9, -93, 2]]) { c.beginPath(); for (let i = 0; i < 10; i++) { const k = i % 2 ? q * 0.45 : q, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.fill(); }
+  },
+  pinheirinho(c) {
+    for (const [y, w, h] of [[-82, 23, 15], [-91, 17, 13], [-100, 11, 12]]) { poligonoLocal(c, [[-w, y], [0, y - h], [w, y]], '#2f7a4b'); poligonoLocal(c, [[0, y - h], [w, y], [w * 0.2, y]], '#24603a'); }
+    for (const [x, y, cor] of [[-15, -83, '#ff5a5a'], [-4, -84, '#ffd24a'], [8, -83, '#5ad0ff'], [18, -83, '#ff5a5a'], [-9, -92, '#5ad0ff'], [3, -93, '#ff5a5a'], [11, -92, '#ffd24a'], [-4, -101, '#ffd24a'], [5, -101, '#7dff8a']]) bola(c, x, y, 2.2, cor);
+    c.beginPath(); for (let i = 0; i < 10; i++) { const k = i % 2 ? 2.6 : 5.6, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(Math.cos(a) * k, -111.5 + Math.sin(a) * k); } c.closePath(); c.fillStyle = '#ffd75e'; c.fill();
+  },
+  astronauta(c) {
+    c.beginPath(); c.roundRect(-32, -103, 64, 57, 25); c.fillStyle = 'rgba(190,225,245,.24)'; c.fill(); c.strokeStyle = '#eef2f4'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#b9c4ca'; c.lineWidth = 1; c.beginPath(); c.roundRect(-29.5, -100.5, 59, 52, 23); c.stroke();
+    caixa(c, -30, -51, 60, 7, 3, '#d5dde1'); caixa(c, -6, -50, 12, 5, 1.5, '#e5602a'); for (const s of [-1, 1]) caixa(c, s * 33 - 4, -83, 8, 17, 3, '#c9d3d8');
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.arc(-8, -80, 17, Math.PI * 1.05, Math.PI * 1.4); c.stroke(); linha(c, [[24, -103], [28, -112]], '#c9d3d8', 2); bola(c, 28, -113, 2.8, '#e0313b');
+  },
   coroa(c) {
     c.beginPath(); c.moveTo(-20, -82); c.lineTo(-23, -103); c.lineTo(-11, -93); c.lineTo(0, -108); c.lineTo(11, -93); c.lineTo(23, -103); c.lineTo(20, -82); c.closePath(); c.fillStyle = '#f2cc5c'; c.fill();
     caixa(c, -21, -87, 42, 6, 2, '#d9a62e'); for (const [x, y, cor] of [[-23, -104, '#c8323a'], [0, -109, '#3a6fa8'], [23, -104, '#c8323a']]) bola(c, x, y, 2.8, cor); for (const x of [-12, 0, 12]) bola(c, x, -84, 1.9, x ? '#2f7a4b' : '#c8323a');
@@ -323,6 +402,7 @@ function corpoPronto(av, escala) {
       return img;
     };
     pronto = {
+      atras: ATRAS[av.acessorio] ? folha((c) => ATRAS[av.acessorio](c)) : null,
       corpo: folha((c) => { desenharTronco(c, av); ACESSORIOS[av.acessorio](c); if (av.gorro === 'rena') bola(c, 0.5, -57, 2.8, '#e0313b'); }),
       gorro: av.gorro === 'nenhum' ? null : folha((c) => GORROS[av.gorro](c)),
     };
@@ -403,8 +483,12 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   };
   const pega = item && !mao && !trofeu && !remexer && !sentado && !porta ? poseDoItem(item, uso, gesto?.maos[1]) : null;
   const livre = (i) => !gesto?.maos[i]; // braço que não está no gesto balança normalmente
+  const { corpo, gorro, atras } = corpoPronto(av, escala);
+  if (atras) { // capa e asas mexem um pouco sozinhas, e mais quando a pessoa anda
+    c.save(); c.translate(0, -48); c.scale(1 + (t ? Math.sin(t / 380 + semente) * 0.05 : 0) + Math.sin(fase * 2) * 0.07 * passada, 1); c.translate(0, 48);
+    c.drawImage(atras, -PE_X, -PE_Y, LARG, ALT); c.restore();
+  }
   if (!remexer) { if (livre(0)) braco(-1, -passo); if (!mao && !trofeu && !sentado && !pega && livre(1)) braco(1, passo); }
-  const { corpo, gorro } = corpoPronto(av, escala);
   c.drawImage(corpo, -PE_X, -PE_Y, LARG, ALT);
   if (gesto?.cara) desenharCara(c, OPCOES.madeira[av.madeira], gesto.cara, emote.ms);
   else if (t && (t + semente * 900) % 3900 < 130) { // piscada

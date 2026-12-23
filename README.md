@@ -32,11 +32,13 @@ Quem está marcado como organizador vê um botão vermelho com o próximo passo 
 
 ## Moedas e loja
 
-São 45 moedas, e cada pessoa pega cada uma uma única vez: 40 comuns (valem 1) e 5 estrelas escondidas (valem 5). O total é 65, e a loja inteira custa 55. O saldo é calculado no banco.
+São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) e 10 estrelas escondidas (valem 5). O total é 120, e comprar tudo custa 167 (55 na Dona Cômoda, 112 no Seu Cabideiro): cada um precisa escolher. O saldo é calculado no banco.
 
 - **Antes da festa, para apagar as moedas dos testes:** `select public.zerar_loja();`
 - **Mudar um preço:** `update public.itens set preco = 7 where id = 'confete';`
-- **Relíquias da prateleira:** acrescente em `REFERENCIAS`, em `js/loja.js`.
+- **Relíquias da prateleira:** acrescente em `REFERENCIAS`, em `js/loja.js` (Dona Cômoda) ou `js/cabideiro.js` (Seu Cabideiro).
+- **Adereço novo:** desenhe em `js/avatar.js`, marque com `loja: true` e ponha o preço no `04_loja.sql` com o id `parte-valor` (ex.: `gorro-mago`). O `04_loja.sql` pode ser rodado de novo sem perder dados.
+- Se rodar o `01_vila.sql` de novo, rode o `04_loja.sql` em seguida.
 
 ## Amigo secreto
 
@@ -87,6 +89,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/trofeu.js`, `js/imagem.js` | Desenho do troféu; redução das imagens escolhidas |
 | `supabase/03_noite.sql` | Etapas da noite, prêmios e ações do apresentador |
 | `js/loja.js` | A barraca, a Dona Cômoda, as moedas, as compras e as relíquias da prateleira |
+| `js/cabideiro.js` | A loja de adereços: a barraca, o Seu Cabideiro e o espelho de provar |
 | `js/mamulengo.js` | O Mamulengo, que se esconde nas árvores, e a cabana abandonada |
 | `js/versao.js` | Percebe que saiu versão nova e atualiza os arquivos guardados no navegador |
 | `supabase/04_loja.sql` | Moedas achadas, compras e preços |
