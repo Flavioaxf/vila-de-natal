@@ -2,9 +2,10 @@
 // A janela de compras é a mesma da Dona Cômoda (loja.js); aqui ficam só as
 // diferenças: a barraca, o vendedor, o que ele diz e o espelho de provar.
 
+import { DO_CABIDEIRO } from './reliquias.js';
 import { ADERECOS } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
-import { desenharAvatar, desenharGorro, peca } from './avatar.js';
+import { desenharAvatar, desenharGorro, peca, MANEQUIM } from './avatar.js';
 
 const TITULO = '"Crimson Text", Georgia, serif';
 const AZUL = '#2b4a63', CREME = '#f6ecd8', OURO = '#e8b23a', MADEIRA = '#7b4a2a';
@@ -92,7 +93,7 @@ export function criarProvador(E) {
 const L = 560, A = 270, ESPELHO = { x: 446, y: 212 };
 // Relíquias do grupo, na prateleira de cima: { titulo, x, y: 98, desenhar, fala }.
 // Mesma regra da Dona Cômoda: a fala é indireta e não explica a piada.
-const REFERENCIAS = [];
+const REFERENCIAS = DO_CABIDEIRO;
 
 function caixaDeChapeu(c, x, y, w, h, cor, fita) { caixa(c, x - w / 2, y - h, w, h, 3, cor); caixa(c, x - w / 2 - 2, y - h, w + 4, 8, 2, cor); c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x - w / 2, y - h + 8, w, 2.4); caixa(c, x - 3, y - h, 6, h, 0, fita); for (const s of [-1, 1]) bola(c, x + s * 6, y - h - 3, 6, fita, 3.6); }
 
@@ -102,7 +103,7 @@ function cena(c, t, falando, { avatar, escolhido }) {
   const luz = c.createRadialGradient(L / 2, 30, 20, L / 2, 100, 330); luz.addColorStop(0, 'rgba(255,215,140,.4)'); luz.addColorStop(1, 'rgba(255,215,140,0)'); c.fillStyle = luz; c.fillRect(0, 0, L, A);
   for (const y of [98, 186]) { caixa(c, 14, y, 186, 8, 2, '#b37748'); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(17, y + 8, 180, 5); }
   // em cima, caixas de chapéu; embaixo, chapéus em suportes
-  if (!REFERENCIAS.length) { caixaDeChapeu(c, 48, 98, 46, 30, '#a62b36', CREME); caixaDeChapeu(c, 48, 65, 34, 20, CREME, '#a62b36'); caixaDeChapeu(c, 108, 98, 50, 36, '#2f7a4b', OURO); caixaDeChapeu(c, 166, 98, 42, 26, '#8c6cab', CREME); }
+  caixaDeChapeu(c, 176, 98, 36, 30, '#2f7a4b', OURO); caixaDeChapeu(c, 176, 65, 28, 18, CREME, '#a62b36');
   for (const [g, x] of [['pirata', 48], ['mago', 108], ['unicornio', 166]]) { caixa(c, x - 2.5, 160, 5, 26, 1, MADEIRA); bola(c, x, 186, 12, MADEIRA, 3); bola(c, x, 161, 15, '#c98a56', 9); c.save(); c.translate(x, 160); c.scale(0.92, 0.92); c.translate(0, 82); desenharGorro(c, g); c.restore(); }
   for (const r of REFERENCIAS) { c.save(); c.translate(r.x, r.y); r.desenhar(c); c.restore(); }
   // cortinas nos cantos de cima
@@ -122,9 +123,10 @@ function cena(c, t, falando, { avatar, escolhido }) {
 
 export const CABIDEIRO = {
   titulo: 'Adereços do Seu Cabideiro', referencias: REFERENCIAS, cena,
-  grupos: [['Corpo', 'madeira-'], ['Na cabeça', 'gorro-'], ['Acessórios', 'acessorio-']], // [título, começo do id]
+  grupos: [['Corpo', 'madeira-'], ['Na cabeça', 'gorro-'], ['Roupas', 'roupa-'], ['Acessórios', 'acessorio-']], // [título, começo do id]
   vende: (id) => !!peca(id), nome: (id) => peca(id).nome,
-  miniatura(c, id, avatar, t) { const p = peca(id); c.translate(32, 67); c.scale(0.5, 0.5); desenharAvatar(c, { ...avatar, [p.parte]: p.valor }, 0, 0, { escala: 1, t }); },
+  // sempre no manequim: quem mostra a pessoa é o espelho
+  miniatura(c, id, _, t) { const p = peca(id); c.translate(32, 67); c.scale(0.5, 0.5); desenharAvatar(c, { ...MANEQUIM, [p.parte]: p.valor }, 0, 0, { escala: 1, t }); },
   falas: {
     ola: ['Hum. Dá para salvar. Escolha uma peça e olhe no espelho.', 'Entre, entre. Alguém precisa cuidar desse visual.', 'Já vi armário pior. Não muitos.'],
     volta: ['Voltou! Eu sabia que uma peça só não ia bastar.', 'Olha quem voltou, e quase apresentável.'],
@@ -136,6 +138,11 @@ export const CABIDEIRO = {
       'acessorio-galante': 'Cuidado com este bigode. Já teve gente suspirando só de abrir a caixa.',
       'acessorio-granada': 'Um mestre das fantasias já vestiu este par. Só não recomendo para quem tem pavio curto.',
       'acessorio-manopla': 'Seis joias numa luva só. Por favor, não estale os dedos aqui dentro.',
+      'roupa-quimono': 'Quimono de treino. O antigo dono vivia dizendo que ainda não era a forma final.',
+      'roupa-nuvens': 'Manto de nuvens. Quem usa este costuma andar em dupla e falar pouco.',
+      'roupa-colegial': 'Casaco de colegial, com corrente e tudo. Fica melhor em quem sabe parar no lugar certo.',
+      'roupa-heroi': 'Traje de herói. A identidade secreta não vem junto.',
+      'roupa-noel': 'O dono legítimo está de férias até o dia 24. Devolva antes que ele note.',
       'gorro-roqueiro': 'Isso não é peruca, é rock na veia. Fica ótima em foto no espelho.',
       'gorro-doutora': 'Cartola de rena estudada. Se elogiar, ela finge que nem ligou.',
     },

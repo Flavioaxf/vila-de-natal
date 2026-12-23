@@ -18,6 +18,12 @@ export const LOJA = { x: 1650, y: 1120 };
 export const ADERECOS = { x: 1165, y: 1120 }; // a loja do Seu Cabideiro, do outro lado da árvore
 export const MOVEIS = { x: 1105, y: 1305 }; // a loja da Tia Poltrona, entre a praça e a fogueira
 export const CABANA = { x: 2692, y: 345 }; // no canto da floresta, longe de tudo
+// Pequenas referências (recantos.js), em pontos que nunca viram terreno nem tapam moeda.
+// "chao" é a pegada: [meia largura, fundo].
+export const RECANTOS = {
+  toppers: { x: 1510, y: 1680, chao: [32, 14] }, tambor: { x: 970, y: 1440, chao: [24, 14] }, bruto: { x: 2290, y: 960, chao: [30, 16] },
+  filosofo: { x: 2670, y: 1840, chao: [26, 14] }, danca: { x: 1810, y: 1660, chao: [36, 16] }, moto: { x: 1402, y: 2004, chao: [48, 18] }, // atrás dos pinheiros do sul
+};
 export const noGelo = (x, y) => ((x - LAGO.x) / LAGO.rx) ** 2 + ((y - LAGO.y) / LAGO.ry) ** 2 < 1;
 
 // ---------- terrenos ----------
@@ -134,6 +140,7 @@ export function criarMapa(participantes) {
     chao(TELAO.x, TELAO.y, TELAO.largura / 2 + 8, 26),
     chao(ARVORE.x, ARVORE.y + 48, 118, 88), // a árvore e a pilha de presentes na frente dela
     chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38), chao(ADERECOS.x, ADERECOS.y, 78, 36), chao(MOVEIS.x, MOVEIS.y, 80, 34), chao(CABANA.x, CABANA.y, 62, 52),
+    ...Object.values(RECANTOS).map((p) => chao(p.x, p.y, ...p.chao)),
   ];
 
   const grade = criarGrade(obstaculos, MUNDO, 170);
@@ -222,6 +229,7 @@ function espalharEnfeites({ casas, caminhos, postes, pinheiros }) {
       && !noCaminho(caminhos, x, y, 30)
       && !casas.some((c) => Math.abs(x - c.x) < 125 && y > c.y - 175 && y < c.y + 70)
       && !atracoes.some((a) => Math.abs(x - a.x) < 200 && Math.abs(y - a.y) < 105)
+      && !Object.values(RECANTOS).some((a) => Math.abs(x - a.x) < 120 && y > a.y - 110 && y < a.y + 60)
       && !MOEDAS.some((m) => Math.hypot(x - m.x, (y - m.y) * 1.4) < 60)
       && ![...postes, ...pinheiros, ...lista].some((p) => Math.hypot(x - p.x, (y - p.y) * 1.4) < 72);
     if (livre) lista.push({ x: Math.round(x), y: Math.round(y), tipo, tamanho: 0.85 + k * 0.4 });

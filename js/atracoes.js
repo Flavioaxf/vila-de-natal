@@ -9,6 +9,7 @@ import { desenharPresente } from './presente.js';
 import { desenharAvatar } from './avatar.js';
 import { emoteDe } from './emotes.js';
 import { usoDe } from './utensilios.js';
+import { TOQUES } from './recantos.js';
 
 // alcance do clique: [meia largura, altura]; para: onde a pessoa fica
 export const ATRACOES = {
@@ -17,6 +18,7 @@ export const ATRACOES = {
   fogueira: { ...FOGUEIRA, alcance: [112, 80], para: lugarNaFogueira },
   fogos: { ...FOGOS, alcance: [44, 80], para: { x: FOGOS.x, y: FOGOS.y + 34 } },
   neve: { ...NEVE, alcance: [32, 95], para: { x: NEVE.x + 58, y: NEVE.y + 12 } },
+  ...TOQUES, // as referências espalhadas pela vila
 };
 
 // Seis lugares em roda. Cada um senta no livre mais perto.

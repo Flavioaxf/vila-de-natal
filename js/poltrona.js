@@ -2,6 +2,7 @@
 // Ela é um doce, mas cochila no meio da conversa. A janela de compras é a mesma
 // das outras lojas (loja.js); o que está à venda mora em decoracao.js.
 
+import { DA_POLTRONA } from './reliquias.js';
 import { MOVEIS } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
 import { pecaDaCasa, florzinha, miniaturaDaCasa } from './decoracao.js';
@@ -83,7 +84,7 @@ export function criarSalinha(E) {
 const L = 560, A = 270;
 // Relíquias do grupo, na prateleirinha em cima dela: { titulo, x, y: 62, desenhar, fala }.
 // Mesma regra das outras lojas: a fala é indireta e não explica a piada.
-const REFERENCIAS = [];
+const REFERENCIAS = DA_POLTRONA;
 
 function cena(c, t, falando, { casa, escolhido, quieta }) {
   c.fillStyle = '#54456f'; c.fillRect(0, 0, L, A);
@@ -91,7 +92,6 @@ function cena(c, t, falando, { casa, escolhido, quieta }) {
   const luz = c.createRadialGradient(36, 110, 10, 36, 110, 230); luz.addColorStop(0, 'rgba(255,214,130,.55)'); luz.addColorStop(1, 'rgba(255,214,130,0)'); c.fillStyle = luz; c.fillRect(0, 0, L, A);
   caixa(c, 33, 126, 5, 92, 1, '#5a3820'); poligono(c, [[12, 130], [22, 92], [49, 92], [59, 130]], '#f2cc5c'); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(18, 124, 35, 3); // abajur
   caixa(c, 62, 62, 156, 7, 2, '#b37748'); for (const x of [74, 200]) caixa(c, x, 69, 6, 9, 1, '#8a5430');
-  if (!REFERENCIAS.length) { for (const [x, cor] of [[84, '#c8323a'], [104, '#5f9e86'], [94, '#e8b23a']]) { const y = x === 94 ? 40 : 53; bola(c, x, y, 10, cor); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1.3; for (const a of [0, 2, 4]) { c.beginPath(); c.arc(x, y, 6.4, a, a + 1.5); c.stroke(); } } caixa(c, 134, 40, 26, 22, 4, '#fbf6ec'); c.strokeStyle = '#fbf6ec'; c.lineWidth = 3; c.beginPath(); c.arc(162, 50, 5, -1.4, 1.4); c.stroke(); florzinha(c, 147, 51, 3.4, '#d2607a'); caixa(c, 184, 34, 18, 28, 2, '#8a5430'); caixa(c, 187, 37, 12, 16, 1, '#7fb4c4'); }
   for (const r of REFERENCIAS) { c.save(); c.translate(r.x, r.y); r.desenhar(c); c.restore(); }
   // a sua casa, já com a peça escolhida: um quadro na parede
   const p = pecaDaCasa(escolhido), larg = 286, x = 256, y = 8;

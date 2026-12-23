@@ -298,6 +298,7 @@ export class Tela {
     for (const p of gente) this.#nome(p, p === eu);
     for (const p of gente) this.#balao(p, 122 + p.alto, agora, vis);
     this.#balao(cenario.falante, 112, agora, vis);
+    for (const f of Object.values(cenario.falantes ?? {})) { f.viver(eu, agora); this.#balao(f, f.altura, agora, vis); }
     if (cenario.mamulengo) this.#balao(cenario.mamulengo, 104, agora, vis);
 
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

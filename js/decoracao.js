@@ -152,7 +152,7 @@ export const CANTOS = {
 export const QUADROS = {
   retrato(c) {
     caixa(c, -44, -52, 88, 104, 6, '#8a5c0a'); caixa(c, -40, -48, 80, 96, 4, OURO); caixa(c, -33, -41, 66, 82, 2, '#4b3a55');
-    c.save(); c.beginPath(); c.rect(-33, -41, 66, 82); c.clip(); bola(c, 0, -6, 34, 'rgba(255,220,160,.22)'); desenharAvatar(c, { madeira: 'nogueira', porta: 'classica', rosto: 'normal', gorro: 'cartola', acessorio: 'monoculo', cor: 'classica' }, 0, 48, { escala: 2 }); c.restore();
+    c.save(); c.beginPath(); c.rect(-33, -41, 66, 82); c.clip(); bola(c, 0, -6, 34, 'rgba(255,220,160,.22)'); desenharAvatar(c, { madeira: 'nogueira', rosto: 'normal', gorro: 'cartola', acessorio: 'monoculo', cor: 'classica' }, 0, 48, { escala: 2 }); c.restore();
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) bola(c, sx * 40, sy * 48, 6, '#f2cc5c');
   },
   cuco(c, t = 0) {

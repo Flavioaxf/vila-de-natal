@@ -1,5 +1,9 @@
-// MAMULENGO — entrou numa partida de Gartic, sabia quem era todo mundo, e até
-// hoje ninguém sabe quem é. Aqui, ele se esconde atrás dos pinheiros.
+// MAMULENGO — ninguém sabe quem ele é, então ninguém o vê direito: é só uma
+// sombra de olhos amarelos, parada atrás de um pinheiro. Fica um pouco, some e
+// aparece atrás de outro.
+//
+// Sem a lamparina (que está na cabana dele) só dá para notar um brilho nos olhos.
+// Com ela, a sombra aparece e pode ser alcançada.
 //
 // Todos o veem na MESMA árvore sem nenhuma mensagem de rede: a rota é sorteada
 // com semente (igual para todos) e a árvore da vez sai do relógio do servidor.
@@ -9,57 +13,40 @@ import { CABANA, criarGrade, chao } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola, brilho, objeto } from './cenario.js';
 import { desenharAvatar } from './avatar.js';
 
-const VEZ = 9500;   // tempo em cada árvore, contando a corrida até ela
-const CORRE = 800;  // a corrida
-const TOLERANCIA = 900; // chegou logo depois de ele sair? Vale.
-const PEGO = 3600, SOME = 600; // fala com quem o achou e some numa nuvem de neve
+const VEZ = 10000;  // tempo de cada árvore, contando o intervalo em que ele some
+const FICA = 7600;  // quanto disso ele passa ali
+const SURGE = 700;  // aparecendo ou sumindo
+const TOLERANCIA = 1300; // chegou logo depois de ele sumir? Vale.
+const PEGO = 3600, SOME = 900; // fala com quem o achou e se desfaz
 const TEXTO = '"DM Sans", system-ui, sans-serif';
-const suave = (k) => k * k * (3 - 2 * k);
 const sorte = (lista) => lista[Math.floor(Math.random() * lista.length)];
 
-// ---------- o boneco ----------
-// Fantoche de mamulengo: cabeça de madeira pintada, chapéu de palha e um camisolão
-// de chita. Origem no chão, uns 88 de altura. espia: 0 a 1, olhos de lado.
-export function desenharMamulengo(c, x, y, { t = 0, escala = 1, lado = 1, corre = 0, assusta = false } = {}) {
-  c.save(); c.translate(x, y);
-  bola(c, 0, 0, 24 * escala, 'rgba(18,56,41,.22)', 6 * escala);
-  c.scale(escala * lado, escala);
-  c.translate(0, -Math.abs(Math.sin(t / 70)) * 7 * corre); c.rotate(corre * 0.16 + Math.sin(t / 700) * 0.025);
-  // camisolão, com a barra esfarrapada balançando
-  const b = Math.sin(t / (corre ? 60 : 480)) * (corre ? 4 : 1.5);
-  const roupa = () => { c.beginPath(); c.moveTo(-11, -50); c.quadraticCurveTo(-20, -24, -24 + b, -4); for (let i = 0; i <= 6; i++) c.lineTo(-24 + b + i * 8, i % 2 ? 0 : -6); c.quadraticCurveTo(20, -24, 11, -50); c.closePath(); };
-  roupa(); c.fillStyle = '#8f2f5e'; c.fill();
-  c.save(); roupa(); c.clip();
-  for (const [fx, fy, cor] of [[-13, -34, '#ffd24a'], [6, -40, '#f6ecd8'], [13, -22, '#ffd24a'], [-4, -20, '#f6ecd8'], [-18, -12, '#ff8a5c'], [5, -7, '#ffd24a'], [20, -8, '#f6ecd8']]) {
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; bola(c, fx + Math.cos(a) * 3.4, fy + Math.sin(a) * 3.4, 2.5, cor); } bola(c, fx, fy, 1.9, '#4a1530');
+// ---------- a sombra ----------
+// Origem no chão, uns 90 de altura. corpo e olhos: 0 a 1, o quanto se vê de cada.
+export function desenharMamulengo(c, x, y, { t = 0, escala = 1, corpo = 1, olhos = 1, olhar = 0 } = {}) {
+  c.save(); c.translate(x, y); c.scale(escala, escala);
+  const b = (i) => (t ? Math.sin(t / 620 + i * 1.7) * 2.4 : 0), antes = c.globalAlpha;
+  // o contorno treme e a barra se desfaz em fiapos; por fora, um borrão mais claro
+  const vulto = (f) => {
+    c.beginPath(); c.moveTo(-24 - f + b(0), 2);
+    c.quadraticCurveTo(-27 - f, -26, -21 - f + b(1) * 0.4, -44); c.quadraticCurveTo(-17 - f, -52, -9, -53);
+    c.bezierCurveTo(-19 - f, -62, -15 - f, -84 - f, b(2) * 0.3, -84 - f); c.bezierCurveTo(15 + f, -84 - f, 19 + f, -62, 9, -53);
+    c.quadraticCurveTo(17 + f, -52, 21 + f + b(3) * 0.4, -44); c.quadraticCurveTo(27 + f, -26, 24 + f + b(4), 2);
+    for (let i = 0; i < 7; i++) c.lineTo(20 + f - i * (40 + 2 * f) / 6.4, (i % 2 ? 5 : -7) + b(i)); c.closePath(); c.fill();
+  };
+  if (corpo > 0) { c.fillStyle = '#0b0a14'; for (const [f, a] of [[7, 0.14], [3.5, 0.3], [0, 0.94]]) { c.globalAlpha = antes * corpo * a; vulto(f); } }
+  const pisca = t && t % 3700 < 170;
+  if (olhos > 0 && !pisca) for (const s of [-1, 1]) {
+    c.globalAlpha = antes * olhos * 0.34; bola(c, s * 6.2 + olhar, -68, 7, '#ffd21f', 5.4);
+    c.globalAlpha = antes * olhos; c.save(); c.translate(s * 6.2 + olhar, -68); c.rotate(s * 0.22); bola(c, 0, 0, 3.7, '#ffd21f', 2.3); bola(c, 0, 0, 1.9, '#fff6c2', 1.2); c.restore();
   }
-  c.fillStyle = '#2f7a4b'; c.fillRect(-30, -3.5, 60, 4); c.restore();
-  // bracinhos de pano com mãos de madeira
-  for (const s of [-1, 1]) {
-    const mx = s * (assusta ? 27 : 20), my = assusta ? -66 + Math.sin(t / 50 + s) * 3 : -27 + Math.sin(t / 500 + s) * 1.5;
-    c.strokeStyle = '#74264c'; c.lineWidth = 7.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 10, -45); c.quadraticCurveTo(s * 23, -42, mx, my); c.stroke(); bola(c, mx, my, 4.6, '#d9a066');
-  }
-  // cabeça: madeira pintada, com a rachadura e a costura do sorriso
-  bola(c, 0, -63, 17, '#d9a066', 16); bola(c, 3, -58, 13, 'rgba(120,66,28,.16)', 10);
-  c.strokeStyle = 'rgba(90,45,18,.55)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(9, -77); c.lineTo(7, -72); c.lineTo(10, -69); c.stroke();
-  const pisca = t && t % 3100 < 130;
-  for (const [ox, r] of [[-6.5, 5.6], [7, 4.5]]) { // um olho maior que o outro
-    if (pisca) { c.strokeStyle = '#3b1f12'; c.lineWidth = 2; c.beginPath(); c.moveTo(ox - 4, -65); c.lineTo(ox + 4, -65); c.stroke(); continue; }
-    bola(c, ox, -65, r, '#fff'); bola(c, ox + (assusta ? 0 : 1.6), -64.6, assusta ? 1.6 : 2.4, '#1d120b');
-  }
-  bola(c, -11, -57, 3.4, 'rgba(216,64,60,.55)', 2.6); bola(c, 12, -57, 3.4, 'rgba(216,64,60,.55)', 2.6); bola(c, 0.5, -60, 2.6, '#c8323a', 2.2);
-  if (assusta) bola(c, 0.5, -53, 3.4, '#3b1f12', 3.8);
-  else { c.strokeStyle = '#3b1f12'; c.lineWidth = 1.7; c.beginPath(); c.arc(0.5, -59, 7, 0.35, Math.PI - 0.35); c.stroke(); for (const d of [-4, 0.5, 5]) { c.beginPath(); c.moveTo(d, -54.6); c.lineTo(d, -50.4); c.stroke(); } }
-  // chapéu de palha com fita
-  bola(c, 0, -75, 25, '#c99a43', 5.5); c.beginPath(); c.moveTo(-13, -76); c.quadraticCurveTo(-12, -93, 1, -92); c.quadraticCurveTo(13, -93, 13, -76); c.closePath(); c.fillStyle = '#ddb25a'; c.fill();
-  c.fillStyle = '#c8323a'; c.fillRect(-13, -80.5, 26, 4.5); c.strokeStyle = 'rgba(120,80,20,.4)'; c.lineWidth = 1; for (const d of [-6, 0, 6]) { c.beginPath(); c.moveTo(d, -90); c.lineTo(d * 1.3, -81); c.stroke(); }
-  for (const s of [-1, 1]) { c.strokeStyle = '#c99a43'; c.beginPath(); c.moveTo(s * 23, -75); c.lineTo(s * 28, -73 + s); c.stroke(); }
   c.restore();
 }
-function nuvem(c, x, y, k) {
+// Quando alguém o acha, ele vira fumaça escura.
+function fumaca(c, x, y, k) {
   if (k <= 0 || k >= 1) return;
-  c.save(); c.globalAlpha = 1 - k * k;
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; bola(c, x + Math.cos(a) * (10 + k * 40), y - 32 + Math.sin(a) * (14 + k * 34), 17 * (1 - k * 0.6), i % 2 ? '#fff' : '#e6f0ec'); }
+  c.save();
+  for (let i = 0; i < 11; i++) { const a = i * 2.4; c.globalAlpha = (1 - k) * 0.55; bola(c, x + Math.cos(a) * (8 + k * 30), y - 40 + Math.sin(a) * 26 - k * (20 + (i % 4) * 14), 14 * (1 - k * 0.5), i % 3 ? '#0b0a14' : '#2a2340'); }
   c.restore();
 }
 
@@ -71,56 +58,47 @@ const FALAS_ACHADO = [
 
 // ---------- na floresta ----------
 // rota: as árvores, na ordem das visitas. hora(): relógio do servidor em ms.
+// luz: esta pessoa pegou a lamparina (só vale na tela dela).
 export function criarMamulengo(rota) {
-  let pego = null, ultima = -1, chegouEm = -1e9;
-  const lugarNa = (n) => { const a = rota[((n % rota.length) + rota.length) % rota.length]; return { a, lado: n % 2 ? 1 : -1 }; };
+  let pego = null;
   const eu = {
-    x: 0, y: 0, balao: null, emCasa: false, hora: () => Date.now(),
+    x: 0, y: 0, lado: 1, balao: null, emCasa: false, luz: false, visivel: 0, hora: () => Date.now(),
     vez: () => Math.floor(eu.hora() / VEZ),
-    // Lista com ele dentro, ou vazia se não está na floresta. O mundo.js junta
-    // com as pessoas para desenhar na ordem certa.
+    lugarNa(n) { const a = rota[((n % rota.length) + rota.length) % rota.length], lado = n % 2 ? 1 : -1; return { x: a.x + lado * 24 * a.tamanho, y: a.y - 1, lado }; },
+    // Lista com ele dentro, ou vazia se não está à vista. O mundo.js junta com as
+    // pessoas para desenhar na ordem certa: a árvore vem depois e o cobre.
     aqui(agora = performance.now()) {
       if (pego) {
         if (agora - pego.t0 < PEGO + SOME) return [eu];
         pego = null; eu.balao = null; eu.emCasa = true;
       }
       if (eu.emCasa || !rota.length) return [];
-      const n = eu.vez(), ms = eu.hora() - n * VEZ, { a, lado } = lugarNa(n), de = lugarNa(n - 1);
-      const fim = { x: a.x + lado * 27 * a.tamanho, y: a.y - 1 }, ini = { x: de.a.x + de.lado * 27 * de.a.tamanho, y: de.a.y - 1 };
-      const k = Math.min(1, ms / CORRE);
-      if (n !== ultima) { ultima = n; chegouEm = agora - ms + CORRE; }
-      eu.x = ini.x + (fim.x - ini.x) * suave(k); eu.y = ini.y + (fim.y - ini.y) * suave(k);
-      eu.corre = k < 1 ? 1 : 0; eu.lado = k < 1 ? (fim.x >= ini.x ? 1 : -1) : lado; eu.chegou = agora - chegouEm; eu.falta = VEZ - ms;
+      const n = eu.vez(), ms = eu.hora() - n * VEZ;
+      if (ms > FICA) return [];
+      Object.assign(eu, eu.lugarNa(n)); eu.visivel = Math.min(1, ms / SURGE, (FICA - ms) / SURGE);
       return [eu];
     },
     // Ainda dá para pegar quem foi clicado na vez n?
     alcancado(n, p) {
       if (pego || eu.emCasa) return false;
-      const agora = eu.vez(), { a, lado } = lugarNa(n);
-      const aindaLa = agora === n || (agora === n + 1 && eu.hora() - agora * VEZ < TOLERANCIA);
-      return aindaLa && Math.hypot(p.x - (a.x + lado * 27), p.y - a.y) < 120;
+      const { x, y } = eu.lugarNa(n);
+      return eu.hora() - n * VEZ < FICA + TOLERANCIA && Math.hypot(p.x - x, p.y - y) < 120;
     },
     achado(nome) { // quem achou. Vale para quem clicou e para quem recebeu o recado.
-      if (pego || eu.emCasa) return false;
+      if (pego || eu.emCasa || !rota.length) return false;
       const agora = performance.now();
-      if (!eu.aqui(agora).length) return false;
-      pego = { t0: agora }; eu.corre = 0; eu.y += 13; // sai de trás da árvore
+      Object.assign(eu, eu.lugarNa(eu.vez())); pego = { t0: agora }; eu.y += 13; // sai de trás da árvore
       eu.balao = { linhas: null, texto: FALAS_ACHADO[nome.length % FALAS_ACHADO.length](nome), ate: agora + PEGO };
       return true;
     },
     desenhar(c, t) {
       if (pego) {
-        const ms = performance.now() - pego.t0, k = (ms - PEGO) / SOME, pula = ms < 420 ? Math.sin((ms / 420) * Math.PI) * 26 : 0;
-        if (k < 0.35) desenharMamulengo(c, eu.x, eu.y - pula, { t, lado: eu.lado, assusta: ms < 1300 });
-        nuvem(c, eu.x, eu.y, k); return;
+        const k = (performance.now() - pego.t0 - PEGO) / SOME;
+        if (k < 1) { c.save(); c.globalAlpha = 1 - Math.max(0, k); desenharMamulengo(c, eu.x, eu.y, { t }); c.restore(); }
+        fumaca(c, eu.x, eu.y, k); return;
       }
-      // atrás do tronco, só espiando; pouco antes de ir embora, fica inquieto
-      const espia = eu.corre ? 0 : Math.sin(t / 900) * 5 + (eu.falta < 1200 && t ? Math.sin(t / 40) * 2 : 0);
-      desenharMamulengo(c, eu.x + espia, eu.y, { t, lado: eu.lado, corre: t ? eu.corre : 0 });
-      if (t && eu.corre) for (let i = 1; i < 5; i++) bola(c, eu.x - eu.lado * i * 15, eu.y - (i % 2) * 6, 8 - i * 1.4, 'rgba(255,255,255,.85)');
-      nuvem(c, eu.x, eu.y + 18, t ? eu.chegou / 450 : 2);
-      const r = (t % 4200) / 1400; // uma risadinha entrega o esconderijo
-      if (t && !eu.corre && r < 1) { c.save(); c.globalAlpha = Math.sin(r * Math.PI); c.font = `800 14px ${TEXTO}`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#f6ecd8'; c.fillStyle = '#8f2f5e'; const hx = eu.x + eu.lado * 22, hy = eu.y - 96 - r * 14; c.strokeText('hihi', hx, hy); c.fillText('hihi', hx, hy); c.restore(); }
+      const v = eu.visivel, respira = t ? 0.75 + 0.25 * Math.sin(t / 800) : 1;
+      desenharMamulengo(c, eu.x, eu.y, { t, corpo: v * (eu.luz ? 0.8 : 0.13), olhos: v * (eu.luz ? 1 : 0.5) * respira, olhar: t ? Math.sin(t / 1500) * 1.5 : 0 });
     },
   };
   return eu;
@@ -173,7 +151,7 @@ export function criarCabanaPorFora(E, mam) {
 export const LOCAL_CABANA = -1; // as casas usam o id do dono, que é sempre positivo
 const SALA = { largura: 820, altura: 600 }, PAREDE = 200;
 export const ENTRADA_CABANA = { x: 410, y: 480 }, SAIDA_CABANA = { x: 410, y: 545 };
-export const CAVALETE = { x: 165, y: 330 }, CANTINHO = { x: 590, y: 345 };
+export const CAVALETE = { x: 165, y: 330 }, CANTINHO = { x: 590, y: 345 }, LAMPARINA = { x: 466, y: 306 };
 
 // gente(): quem está na vila agora. São os retratos da parede: ele conhece todos.
 export function criarCabana(mam, gente) {
@@ -185,10 +163,13 @@ export function criarCabana(mam, gente) {
     { y: CAVALETE.y + 1, x0: 60, x1: 280, y0: 130, y1: 340, desenhar: (c) => palavra(c, mam.emCasa) },
     objeto(carimbo(130, 100, 65, 90, E, caixote), 712, 330),
     { y: 331, x0: 660, x1: 760, y0: 180, y1: 330, desenhar(c, t) { vela(c, 712, 262, mam.emCasa, t); } },
-    { y: CANTINHO.y, x0: 520, x1: 660, y0: 200, y1: 360, desenhar(c, t) { if (mam.emCasa) desenharMamulengo(c, CANTINHO.x, CANTINHO.y - 5, { t, escala: 1.25, lado: (falante.olhar?.x ?? 0) < CANTINHO.x ? -1 : 1 }); } },
+    { y: CANTINHO.y, x0: 520, x1: 660, y0: 200, y1: 360, desenhar(c, t) { if (mam.emCasa) desenharMamulengo(c, CANTINHO.x, CANTINHO.y - 5, { t, escala: 1.25, olhar: (falante.olhar?.x ?? 0) < CANTINHO.x ? -2 : 2 }); } },
+    { y: LAMPARINA.y, x0: 410, x1: 522, y0: 230, y1: 320, desenhar(c, t) { if (!mam.luz) lamparina(c, LAMPARINA.x, LAMPARINA.y, t); } }, // some para quem já pegou
     { y: 5000, x0: 0, x1: SALA.largura, y0: 0, y1: SALA.altura, desenhar(c) { c.fillStyle = mam.emCasa ? 'rgba(40,14,4,.16)' : 'rgba(8,16,34,.42)'; c.fillRect(0, 0, SALA.largura, SALA.altura); } },
+    // por cima da penumbra, para a chama chamar atenção no escuro
+    { y: 5001, x0: 390, x1: 542, y0: 210, y1: 370, desenhar(c, t) { if (mam.luz) return; const { x, y } = LAMPARINA; brilho(c, x, y - 14, 62 + (t ? Math.sin(t / 240) * 4 : 0), 'rgba(255,205,90,.62)'); bola(c, x, y - 14, 3.4, '#ffd27a', 6.4); } },
   ].sort((a, b) => a.y - b.y);
-  const obstaculos = [chao(CAVALETE.x, CAVALETE.y, 62, 30), chao(712, 330, 46, 34), chao(CANTINHO.x, CANTINHO.y + 4, 40, 24), chao(352, 292, 40, 18)];
+  const obstaculos = [chao(CAVALETE.x, CAVALETE.y, 62, 30), chao(712, 330, 46, 34), chao(CANTINHO.x, CANTINHO.y + 4, 40, 24), chao(352, 292, 40, 18), chao(LAMPARINA.x, LAMPARINA.y, 12, 10)];
   return { ...SALA, interno: true, chao: pintarSala(), objetos, falante, grade: criarGrade(obstaculos, SALA, PAREDE + 30) };
 }
 
@@ -247,6 +228,12 @@ function caixote(c) {
   caixa(c, -44, -58, 88, 58, 2, '#6b4f36'); for (const y of [-54, -36, -18]) caixa(c, -40, y, 80, 14, 1, '#7f6045'); c.save(); c.rotate(0); c.strokeStyle = '#5a4029'; c.lineWidth = 7; c.beginPath(); c.moveTo(-38, -52); c.lineTo(38, -6); c.stroke(); c.restore();
   bola(c, -24, -61, 11, '#d9d2c0', 4); bola(c, -24, -63, 8, '#6a3f22', 2.6); // café pela metade
 }
+function lamparina(c, x, y, t) {
+  brilho(c, x, y - 18, 54, 'rgba(255,205,90,.4)'); bola(c, x, y, 14, 'rgba(0,0,0,.35)', 4);
+  c.strokeStyle = '#8c7a5a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 31, 9, Math.PI, 0); c.stroke();
+  caixa(c, x - 9, y - 6, 18, 6, 2, '#6b5847'); caixa(c, x - 7, y - 28, 14, 22, 5, 'rgba(255,240,200,.35)'); caixa(c, x - 8, y - 32, 16, 5, 2, '#6b5847');
+  const m = t ? Math.sin(t / 120) : 0; bola(c, x + m * 0.5, y - 14, 3.6, '#ffb43c', 6.5 + m); bola(c, x, y - 12, 1.7, '#fff3c4', 3.2);
+}
 function vela(c, x, y, acesa, t) {
   caixa(c, x + 8, y - 15, 11, 26, 2, '#f0e6cf'); bola(c, x + 13.5, y + 11, 12, '#8c7a5a', 3.5);
   if (!acesa) { c.strokeStyle = '#2a1d14'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 13.5, y - 15); c.lineTo(x + 15, y - 21); c.stroke(); return; }
@@ -262,7 +249,7 @@ export function falaDoMamulengo(eu, outros) {
     'Quer uma dica? Está quente... morno... frio. Esquece.',
     'A palavra tem nove letras. O nome por trás dela eu não conto.',
     'Gostou dos retratos? Fiz de memória.',
-    'Eu poderia tirar a máscara. Mas aí acabava a graça.',
+    'Você trouxe luz e continua sem ver meu rosto. Curioso, não é?',
     'Já fui embora de muita sala. Nunca de um grupo.',
   ];
   if (outros.length) { const o = sorte(outros); falas.push(`Pergunta para ${o} se sou eu. Repara na demora.`, `${o} acha que sabe quem eu sou. Não sabe.`); }

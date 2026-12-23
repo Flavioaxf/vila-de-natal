@@ -7,12 +7,13 @@
 
 import { LOJA, MOEDAS } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
-import { desenharAvatar, peca } from './avatar.js';
+import { desenharAvatar, peca, MANEQUIM } from './avatar.js';
 import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
 import { CABIDEIRO } from './cabideiro.js';
 import { POLTRONA } from './poltrona.js';
+import { DA_COMODA } from './reliquias.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXTO = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
@@ -146,14 +147,14 @@ function cracha(c) { // pendurado num prego: a origem é embaixo
   escrever(c, 'FUNCIONÁRIO', 0, -13.5, `800 5px ${TEXTO}`, '#26302d'); c.fillStyle = '#26302d'; for (let i = 0; i < 15; i++) c.fillRect(-13 + i * 1.8, -9, i % 3 ? 0.7 : 1.2, 5);
 }
 // Um papel igual aos do chão da cabana. A pista é dupla e nunca é dita: há olhos
-// espiando no meio do rabisco, e agulhas de pinheiro grudadas no papel.
+// amarelos espiando no meio do rabisco, e agulhas de pinheiro grudadas no papel.
 function rabisco(c) {
   c.save(); c.translate(0, -26); c.rotate(-0.07);
   poligono(c, [[-21, -25], [20, -26], [21, 14], [17, 19], [20, 25], [-20, 26]], '#e9e2d0'); poligono(c, [[-21, -25], [-9, -25.3], [-21, -14]], '#cfc5ac');
   c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#2f7a4b'; c.lineWidth = 1.7;
   c.beginPath(); [[-16, 9], [-12, -9], [-8, 7], [-4, -14], [2, 9], [6, -7], [9, 7], [13, -12], [17, 9]].forEach(([x, y]) => c.lineTo(x, y)); c.stroke();
   c.lineWidth = 0.9; c.beginPath(); [[-15, 7], [-11, -5], [-9, 9], [-3, -10], [1, 6], [6, -3], [10, 9], [13, -7], [16, 6]].forEach(([x, y]) => c.lineTo(x, y)); c.stroke();
-  for (const [x, raio] of [[-6.4, 2.7], [0.2, 2.2]]) { bola(c, x, 1, raio, '#fff'); c.strokeStyle = '#26302c'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, 1, raio, 0, Math.PI * 2); c.stroke(); bola(c, x + 0.8, 1.2, 0.9, '#26302c'); }
+  for (const [x, raio] of [[-6.4, 2.7], [0.2, 2.2]]) { bola(c, x, 1, raio, '#ffd21f'); c.strokeStyle = '#26302c'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, 1, raio, 0, Math.PI * 2); c.stroke(); bola(c, x + 0.8, 1.2, 0.9, '#26302c'); }
   c.fillStyle = '#26302c'; for (let i = 0; i < 9; i++) c.fillRect(-15.5 + i * 3.6, 18, 2.5, 0.8);
   c.strokeStyle = '#1f4d36'; c.lineWidth = 1; for (const [x, y, g] of [[11, 15, 0.5], [14, 13.5, -0.4], [-15, -9, 1.1]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(g) * 7, y + Math.sin(g) * 7); c.stroke(); }
   bola(c, 0, -23, 2, '#c8323a'); c.restore();
@@ -166,6 +167,7 @@ export const REFERENCIAS = [
   { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: 'Dois coelhos se casando. Ela está linda, e ele está mais lindo ainda (e nervoso).' },
   { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: 'Este eu não vendo. Ia pegar mal.' },
   { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: 'Largaram aqui e nunca mais vieram buscar. O turno começava às seis.' },
+  ...DA_COMODA,
 ];
 
 // ---------- a janela ----------
@@ -180,9 +182,8 @@ function cenaDaLoja(c, t, falando) {
   const luz = c.createRadialGradient(L / 2, 40, 20, L / 2, 90, 330); luz.addColorStop(0, 'rgba(255,205,120,.42)'); luz.addColorStop(1, 'rgba(255,205,120,0)'); c.fillStyle = luz; c.fillRect(0, 0, L, A);
   for (const [x, w] of [[14, 186], [360, 186]]) for (const y of [98, 186]) { caixa(c, x, y, w, 8, 2, '#b37748'); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + 3, y + 8, w - 6, 5); }
   for (const r of REFERENCIAS) { c.save(); c.translate(r.x, r.y); r.desenhar(c); c.restore(); }
-  // embaixo, a mercadoria
-  for (const [id, x, gira, k] of [['confete', 50, 0, 1.25], ['confete', 82, 0.1, 1.25], ['mao', 140, 0, 0.95], ['corneta', 404, -1.35, 1.15], ['corneta', 440, -1.45, 1.15]]) { c.save(); c.translate(x, 186 - (id === 'corneta' ? 20 : id === 'confete' ? 10 : 4)); c.scale(k, k); c.rotate(gira); UTENSILIOS[id].desenhar(c, -1, () => {}); c.restore(); }
-  for (const [x, cor] of [[480, '#e0596f'], [506, '#5ab4dc'], [532, '#8f6fc0']]) { caixa(c, x - 10, 158, 20, 28, 4, 'rgba(230,245,250,.5)'); caixa(c, x - 8, 168, 16, 16, 3, cor); caixa(c, x - 8, 153, 16, 6, 2, '#c49a66'); }
+  // embaixo, entre as relíquias, um saquinho de confete à venda
+  c.save(); c.translate(164, 176); c.scale(1.25, 1.25); UTENSILIOS.confete.desenhar(c, -1, () => {}); c.restore();
   c.strokeStyle = '#123829'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 28; i++) c.lineTo(i * 20, 9 + Math.sin(i * 0.9) * 4); c.stroke();
   for (let i = 0; i < 28; i++) { c.globalAlpha = t && Math.floor(t / 480 + i) % 3 === 0 ? 0.4 : 1; bola(c, i * 20 + 10, 12 + Math.sin(i * 0.9 + 0.4) * 4, 3.8, ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'][i % 4]); } c.globalAlpha = 1;
   donaComoda(c, L / 2, 232, { escala: 1.75, t, fala: falando });
@@ -193,8 +194,21 @@ function cenaDaLoja(c, t, falando) {
 const COMODA = {
   titulo: 'Loja da Dona Cômoda', referencias: REFERENCIAS, cena: cenaDaLoja,
   vende: (id) => !!(EMOTES[id] ?? UTENSILIOS[id]), nome: (id) => (EMOTES[id] ?? UTENSILIOS[id]).nome,
-  miniatura(c, id, avatar, t, ms) { c.translate(ehEmote(id) ? 32 : 25, 66); c.scale(0.46, 0.46); desenharAvatar(c, avatar, 0, 0, { escala: 1, t, ...poseDe(id, ms) }); },
+  miniatura(c, id, _, t, ms) { c.translate(ehEmote(id) ? 32 : 25, 66); c.scale(0.46, 0.46); desenharAvatar(c, MANEQUIM, 0, 0, { escala: 1, t, ...poseDe(id, ms) }); },
+  grupos: [['Gestos', ['amor', 'chorar', 'cambalhota', 'cochilar']], ['Poses', 'pose-'], ['Para segurar', ['confete', 'corneta', 'mao']]],
   falas: {
+    sobre: { // comentário próprio das poses (indireto, como tudo por aqui)
+      'pose-dramatica': 'Esta vem com um barulho no ar que ninguém sabe de onde sai.',
+      'pose-apontar': 'Uma mão na aba, a outra apontando. Depois dessa, ninguém discute.',
+      'pose-envergar': 'Cuidado com a coluna, meu bem. O último que fez isso ficou assim.',
+      'pose-pouso': 'Linda de ver. Péssima para o joelho.',
+      'pose-voar': 'Fica melhor de capa. A capa é com o Seu Cabideiro.',
+      'pose-teia': 'Gruda em tudo. Depois quem limpa o teto sou eu.',
+      'pose-energia': 'Precisa juntar bastante ar e gritar bem comprido. Não aponte para a loja.',
+      'pose-poder': 'Dizem que demora uns três episódios. Aqui sai em quatro segundos.',
+      'pose-ninja': 'Braço para trás corre mais? Não. Mas quem faz jura que sim.',
+      'pose-t': 'É só ficar parado assim. Eu também não entendi, mas vende.',
+    },
     ola: ['Bem-vindo! Escolha algo, ou espie minhas relíquias na prateleira.'], volta: ['Voltou! Escolha à vontade.'],
     oferece: (n, m) => `${n}? Boa escolha! São ${m}.`, falta: (n, m, f) => `${n} custa ${m}. Faltam ${f}: procure pela vila.`,
     tem: (n) => `${n} já é seu. Está em Emotes e itens.`, comprou: (n) => `Prontinho! ${n} está em Emotes e itens.`,

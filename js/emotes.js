@@ -8,8 +8,10 @@
 //          mão = [x, y] a partir do chão, ou null para deixar solta
 //   loja   true = precisa comprar na loja (o preço está no banco)
 //   solta  desenha o que sai do boneco (confete, notas...)
+// As poses de corpo inteiro ficam em poses.js e entram na mesma lista.
 
 import { UTENSILIOS, ehUtensilio, desenharConfete } from './utensilios.js';
+import { POSES } from './poses.js';
 
 const { sin, cos, abs, min, max, PI } = Math;
 const CORES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a', '#ff9ad5'];
@@ -105,6 +107,7 @@ export const EMOTES = {
       fila(ms, 9, 760, 1900, (i, k) => { c.globalAlpha = sin(k * PI); c.font = `800 ${12 + k * 13}px "DM Sans", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#f6ecd8'; const x = 30 + k * 24 + sin(k * 6) * 5, y = -84 - k * 44; c.strokeText('z', x, y); c.fillStyle = '#2c5a7c'; c.fillText('z', x, y); });
     },
   },
+  ...POSES,
 };
 export const ehEmote = (nome) => Object.hasOwn(EMOTES, nome);
 
@@ -116,10 +119,11 @@ export function emoteDe(p, agora) {
 }
 
 // As partículas ficam fora do espelhamento do boneco: "HA" não sai ao contrário.
-export function soltarEmote(c, emote) {
-  const { solta } = EMOTES[emote.nome];
-  if (!solta) return;
-  c.save(); solta(c, emote.ms); c.restore();
+// quando: 'fundo' = o que vai atrás do boneco; 'solta' = o que vai na frente.
+export function soltarEmote(c, emote, dir = 1, quando = 'solta') {
+  const desenhar = EMOTES[emote.nome][quando];
+  if (!desenhar) return;
+  c.save(); desenhar(c, emote.ms, dir < 0 ? -1 : 1); c.restore();
 }
 
 // ---------- plateia ----------
@@ -159,7 +163,7 @@ export function criarPlateia(canvas, desenharAvatar) {
 }
 
 // ---------- menu ----------
-// Duas fileiras: emotes e utensílios. Cada botão mostra o SEU boneco fazendo
+// Emotes, poses e utensílios. Cada botão mostra o SEU boneco fazendo
 // aquilo. A animação só roda com o menu aberto.
 // preco(id): quanto custa, ou null se a pessoa já pode usar
 export function criarMenu({ avatar, item, preco, trancado, escolher, pegar, ficarAberto, desenharAvatar, preparar }) {
@@ -176,7 +180,8 @@ export function criarMenu({ avatar, item, preco, trancado, escolher, pegar, fica
   const objetos = criar(UTENSILIOS, (id) => { pegar(item() === id ? null : id); abrir(false); }, (id, ms) => { const k = ms % (UTENSILIOS[id].dura + 900); return { item: id, uso: k < UTENSILIOS[id].dura ? k : -1 }; });
   const telas = [...gestos, ...objetos];
   const fileira = (titulo, lista) => { const h = document.createElement('h3'), div = document.createElement('div'); h.textContent = titulo; div.append(...lista.map((t) => t.b)); return [h, div]; };
-  menu.replaceChildren(...fileira('Emotes', gestos), ...fileira('Para segurar', objetos));
+  const ehPose = (t) => t.id in POSES;
+  menu.replaceChildren(...fileira('Emotes', gestos.filter((t) => !ehPose(t))), ...fileira('Para segurar', objetos), ...fileira('Poses', gestos.filter(ehPose)));
 
   function abrir(sim) {
     menu.hidden = !sim; botao.setAttribute('aria-expanded', sim);
@@ -184,9 +189,12 @@ export function criarMenu({ avatar, item, preco, trancado, escolher, pegar, fica
     for (const t of objetos) { const meu = item() === t.id; t.b.setAttribute('aria-pressed', meu); t.nome.textContent = meu ? 'Guardar' : t.e.nome; }
     for (const t of telas) { const p = preco(t.id); t.b.classList.toggle('trancado', !!p); if (p) { const n = document.createElement('b'); n.className = 'preco'; n.textContent = p; t.nome.replaceChildren(n); } else if (gestos.includes(t)) t.nome.textContent = t.e.nome; }
     const inicio = performance.now(), prontas = telas.map((t) => ({ ...t, c: preparar(t.cv, 64, 72) }));
+    let vez = 0;
     const quadro = (agora) => {
       if (menu.hidden) return;
-      for (const { id, c, posePara } of prontas) {
+      vez++;
+      for (const [i, { id, c, posePara }] of prontas.entries()) {
+        if (vez > 1 && (i + vez) % 2) continue; // metade por quadro: leve em celular
         c.clearRect(0, 0, 64, 72); c.save(); c.translate(32, 66); c.scale(0.46, 0.46);
         desenharAvatar(c, avatar(), 0, 0, { escala: 1, t: agora, ...posePara(id, Math.max(0, agora - inicio)) }); c.restore();
       }

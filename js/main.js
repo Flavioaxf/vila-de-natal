@@ -7,7 +7,7 @@ import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { CASA_PADRAO, normalizarCasa, pecaDaCasa } from './decoracao.js';
 import { Mundo, Tela, DURACAO_GESTO } from './mundo.js';
-import { OPCOES, AVATAR_PADRAO, peca, normalizarAvatar, avatarAleatorio, desenharAvatar } from './avatar.js';
+import { OPCOES, AVATAR_PADRAO, MANEQUIM, peca, normalizarAvatar, avatarAleatorio, desenharAvatar } from './avatar.js';
 import { normalizarEmbrulho } from './presente.js';
 import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { abrirBancada, fecharBancada } from './bancada.js';
@@ -16,7 +16,7 @@ import { ATRACOES } from './atracoes.js';
 import { EMOTES, ehEmote, criarMenu, criarPlateia } from './emotes.js';
 import { UTENSILIOS, ehUtensilio, ALCANCE } from './utensilios.js';
 import { criarLoja, criarMoedas } from './loja.js';
-import { criarCabana, falaDoMamulengo, falaDaCabanaVazia, LOCAL_CABANA, ENTRADA_CABANA, SAIDA_CABANA, CAVALETE, CANTINHO } from './mamulengo.js';
+import { criarCabana, falaDoMamulengo, falaDaCabanaVazia, LOCAL_CABANA, ENTRADA_CABANA, SAIDA_CABANA, CAVALETE, CANTINHO, LAMPARINA } from './mamulengo.js';
 import { criarNoite } from './noite.js';
 
 const $ = (id) => document.getElementById(id);
@@ -105,9 +105,9 @@ function abrirArmario() {
   $('armario-cancelar').hidden = !vila;
   $('armario-erro').textContent = '';
   $('armario-salvar').textContent = vila ? 'Salvar' : 'Ir para a vila';
-  montarOpcoes(guardaRoupa, rascunho, pintarArmario);
+  montarOpcoes(guardaRoupa, rascunho, pintarPrevia);
   mostrar('armario');
-  pintarArmario();
+  pintarPrevia(); pintarMiniaturas();
 }
 
 function pintar(canvas, larg, alt, zoom, av) {
@@ -115,14 +115,13 @@ function pintar(canvas, larg, alt, zoom, av) {
   c.scale(zoom, zoom);
   desenharAvatar(c, av, larg / 2 / zoom, (alt - 8) / zoom, { escala: 2 * zoom });
 }
-function pintarArmario() {
-  pintar($('previa'), 200, 250, 1.95, rascunho);
-  // As miniaturas ficam sempre na cor padrão (marrom, luvas verdes): a cor que a
-  // pessoa escolhe só aparece no boneco grande. Senão, tudo mudava a cada clique.
-  const { madeira, cor } = AVATAR_PADRAO, base = { ...rascunho, madeira, cor };
-  pintarOpcoes(guardaRoupa, base, (c, av, parte) => {
-    // rosto e portas aparecem de perto: [zoom, altura do boneco que fica no meio]
-    const [k, meio] = { rosto: [1.1, 63], porta: [1.05, 36] }[parte] ?? [0.54, 51];
+// As escolhas aparecem só no boneco grande. As miniaturas são sempre o mesmo
+// manequim com UMA coisa diferente, então basta pintá-las ao abrir o armário.
+const pintarPrevia = () => pintar($('previa'), 200, 250, 1.95, rascunho);
+function pintarMiniaturas() {
+  pintarOpcoes(guardaRoupa, MANEQUIM, (c, av, parte) => {
+    // rosto e roupa aparecem de perto: [zoom, altura do boneco que fica no meio]
+    const [k, meio] = { rosto: [1.1, 63], roupa: [0.86, 35] }[parte] ?? [0.54, 51];
     c.scale(k, k); desenharAvatar(c, av, 30 / k, 36 / k + meio, { escala: Math.ceil(k) });
   });
 }
@@ -130,7 +129,7 @@ function pintarArmario() {
 $('armario-sortear').onclick = () => {
   Object.assign(rascunho, avatarAleatorio()); // muda o mesmo objeto: é nele que os botões mexem
   for (const r of document.querySelectorAll('#armario input')) r.checked = rascunho[r.name] === r.value;
-  pintarArmario();
+  pintarPrevia();
 };
 $('armario-cancelar').onclick = () => mostrar('vila');
 // Guarda no banco e mostra para todos.
@@ -370,9 +369,16 @@ $('decorar').onclick = () => {
 function pegarMamulengo(n) {
   const { eu, cenario } = vila, m = cenario.mamulengo;
   if (m.emCasa) return;
-  if (!m.alcancado(n, eu)) { avisar('Quase! Já trocou de árvore.'); return; }
+  if (!m.luz) { vila.mundo.falar(eu, '(Eram dois olhos? Está escuro demais. Sem uma luz, não adianta.)'); return; }
+  if (!m.alcancado(n, eu)) { avisar('Quase! A sombra já sumiu.'); return; }
   virarPara(m.x);
   if (m.achado(eu.nome)) { registrar(null, `${eu.nome} achou o Mamulengo!`); vila.contarMamulengo = true; }
+}
+// A lamparina vale só para quem pegou, enquanto esta aba estiver aberta.
+function pegarLamparina() {
+  virarPara(LAMPARINA.x); vila.cenario.mamulengo.luz = true;
+  try { sessionStorage.setItem('vila-lamparina', sessao.eu.id); } catch { /* sem armazenamento: vale até recarregar */ }
+  vila.mundo.falar(vila.eu, '(Uma lamparina ainda acesa. Com ela dá para ver melhor o que se esconde atrás das árvores.)');
 }
 let falaMamulengo = Math.floor(Math.random() * 7);
 function conversarNaCabana() {
@@ -434,6 +440,7 @@ async function abrirVila() {
     aoMudarArvore: atualizarArvore,
   });
   cenario.mamulengo.hora = vila.noite.agora;
+  try { cenario.mamulengo.luz = sessionStorage.getItem('vila-lamparina') === String(eu.id); } catch { /* começa sem luz */ }
   rede.entrar(cartao());
   atualizarArvore();
   carregarInventario();
@@ -724,6 +731,13 @@ function usarItem(alvo = null) {
 }
 const virarPara = (x) => { if (x !== vila.eu.x) vila.eu.dir = x > vila.eu.x ? 1 : -1; };
 
+// Nas referências do mapa: ou o personagem puxa assunto, ou quem clicou pensa alto.
+let pensamento = 0;
+function ouvir(nome, { pensa }) {
+  vila.cenario.falantes[nome]?.puxar();
+  if (pensa) vila.mundo.falar(vila.eu, pensa[pensamento++ % pensa.length]);
+}
+
 // Descobre em que a pessoa clicou: até onde andar e o que fazer ao chegar.
 function oQueHaEm(destino) {
   const { eu, mundo, lugar } = vila;
@@ -732,6 +746,7 @@ function oQueHaEm(destino) {
 
   if (eu.local === LOCAL_CABANA) {
     if (perto(SAIDA_CABANA, 64, 30, 60)) { destino = { ...SAIDA_CABANA }; aoChegar = sairDaCasa; }
+    else if (!vila.cenario.mamulengo.luz && perto(LAMPARINA, 24, 50, 10)) { destino = { x: LAMPARINA.x, y: LAMPARINA.y + 26 }; aoChegar = pegarLamparina; }
     else if (perto(CANTINHO, 60, 130, 24)) { destino = { x: CANTINHO.x - 62, y: CANTINHO.y + 34 }; aoChegar = conversarNaCabana; }
     else if (perto(CAVALETE, 92, 200, 8)) { destino = { x: CAVALETE.x + 20, y: CAVALETE.y + 34 }; aoChegar = () => mundo.falar(eu, '(Um armário? Uma pista? Quem desenhou isso?)'); }
   } else if (eu.local) {
@@ -758,7 +773,7 @@ function oQueHaEm(destino) {
     else {
       const [nome, a] = Object.entries(ATRACOES).find(([, o]) => perto(o, ...o.alcance, 14)) ?? [];
       const pinheiro = a ? -1 : vila.mapa.pinheiros.findLastIndex((p) => perto(p, 24 * p.tamanho, 100 * p.tamanho));
-      if (a) { destino = { ...(typeof a.para === 'function' ? a.para(eu, [...mundo.pessoas.values()]) : a.para) }; aoChegar = () => { virarPara(a.x); mexer(nome); }; }
+      if (a) { destino = { ...(typeof a.para === 'function' ? a.para(eu, [...mundo.pessoas.values()]) : a.para) }; aoChegar = () => { virarPara(a.x); mexer(nome); ouvir(nome, a); }; }
       else if (pinheiro >= 0) {
         const p = vila.mapa.pinheiros[pinheiro];
         destino = { x: p.x + (eu.x < p.x ? -34 : 34), y: p.y + 6 };

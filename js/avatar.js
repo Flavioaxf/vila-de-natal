@@ -1,6 +1,6 @@
 // AVATAR — o armarinho de cada pessoa.
 //
-// Um avatar é só um objeto pequeno: { madeira, porta, rosto, gorro, ... }. É isso que
+// Um avatar é só um objeto pequeno: { madeira, rosto, gorro, roupa, ... }. É isso que
 // viaja pela rede e fica no banco; o desenho é refeito em cada navegador.
 //
 // Sistema de coordenadas do desenho: (0, 0) é o chão entre os pés, e o corpo
@@ -10,6 +10,7 @@ import { desenharPresente } from './presente.js';
 import { desenharTrofeu } from './trofeu.js';
 import { EMOTES, soltarEmote } from './emotes.js';
 import { UTENSILIOS, poseDoItem, desenharItem } from './utensilios.js';
+import { ROUPAS } from './roupas.js';
 
 export const OPCOES = {
   madeira: {
@@ -30,14 +31,6 @@ export const OPCOES = {
     gelo:  { nome: 'Corpo de gelo',  loja: true, claro: '#d3f0fa', medio: '#9bd2ea', escuro: '#5b9fc0', braco: '#7db9d4' },
     fogo:  { nome: 'Corpo em chamas', loja: true, claro: '#ffa941', medio: '#e2571f', escuro: '#8c2412', braco: '#7a2114' },
     terra: { nome: 'Corpo de blocos', loja: true, claro: '#a97a52', medio: '#86593a', escuro: '#4e9a3c', braco: '#6b4a30' },
-  },
-  porta: {
-    classica: { nome: 'Portas clássicas' },
-    lisa:     { nome: 'Portas lisas' },
-    ripada:   { nome: 'Portas ripadas' },
-    vidro:    { nome: 'Portas de vidro' },
-    coracao:  { nome: 'Portas com coração' },
-    estrelas: { nome: 'Portas com estrelas' },
   },
   rosto: {
     normal:   { nome: 'Rosto simpático' },
@@ -78,8 +71,28 @@ export const OPCOES = {
     doutora:    { nome: 'Cartola de rena', loja: true },
     nenhum:   { nome: 'Sem gorro' },
   },
+  roupa: { // o desenho está em roupas.js
+    // manga: cor da manga (sem ela, braço de fora); curta: só até o ombro
+    nenhum:   { nome: 'Sem roupa' },
+    sueter:   { nome: 'Suéter de Natal', manga: '#c8323a' },
+    listrada: { nome: 'Camiseta listrada', manga: '#2b4a78', curta: true },
+    xadrez:   { nome: 'Camisa xadrez', manga: '#a32e34' },
+    moletom:  { nome: 'Moletom', manga: '#5f7f92' },
+    colete:   { nome: 'Colete e camisa', manga: '#f1ebdc' },
+    florida:  { nome: 'Camisa florida', manga: '#2f9c95', curta: true },
+    paleto:   { nome: 'Paletó', loja: true, manga: '#2a3338' },
+    couro:    { nome: 'Jaqueta de couro', loja: true, manga: '#22201f' },
+    noel:     { nome: 'Casaco de Papai Noel', loja: true, manga: '#c8323a' },
+    vestido:  { nome: 'Vestido de festa', loja: true },
+    jaleco:   { nome: 'Jaleco', loja: true, manga: '#e9eff1' },
+    camisa10: { nome: 'Camisa 10', loja: true, manga: '#f4cf2e', curta: true },
+    quimono:  { nome: 'Quimono de treino', loja: true, manga: '#ef7f24', curta: true },
+    nuvens:   { nome: 'Manto de nuvens', loja: true, manga: '#1d1b22' },
+    colegial: { nome: 'Casaco de colegial', loja: true, manga: '#1f2b4d' },
+    heroi:    { nome: 'Traje de herói', loja: true, manga: '#2f5fae' },
+  },
   acessorio: {
-    cachecol: { nome: 'Cachecol na porta' },
+    cachecol: { nome: 'Cachecol' },
     gravata:  { nome: 'Gravata-borboleta' },
     oculos:   { nome: 'Óculos' },
     guirlanda:{ nome: 'Guirlanda' },
@@ -92,7 +105,6 @@ export const OPCOES = {
     perolas:  { nome: 'Colar de pérolas', loja: true },
     monoculo: { nome: 'Monóculo', loja: true },
     faixa:    { nome: 'Faixa de gala', loja: true },
-    paleto:   { nome: 'Paletó', loja: true },
     capa:     { nome: 'Capa', loja: true },
     asas:     { nome: 'Asas', loja: true },
     torcida:  { nome: 'Óculos da torcida', loja: true },
@@ -118,7 +130,9 @@ export const OPCOES = {
   },
 };
 
-export const AVATAR_PADRAO = { madeira: 'carvalho', porta: 'classica', rosto: 'normal', gorro: 'vermelho', acessorio: 'cachecol', cor: 'classica' };
+// O armário básico das miniaturas: sempre igual, para cada opção aparecer sozinha.
+export const MANEQUIM = { madeira: 'carvalho', rosto: 'normal', gorro: 'nenhum', roupa: 'nenhum', acessorio: 'nenhum', cor: 'classica' };
+export const AVATAR_PADRAO = { madeira: 'carvalho', rosto: 'normal', gorro: 'vermelho', roupa: 'nenhum', acessorio: 'cachecol', cor: 'classica' };
 
 // "gorro-mago" -> { parte, valor, nome }. Null se não for uma peça à venda.
 export function peca(id) {
@@ -185,7 +199,7 @@ function desenharTronco(c, av) {
   for (const x of [-21, 1]) {
     caixa(c, x, -46, 20, 25, 2, m.claro);
     c.strokeStyle = m.medio; c.lineWidth = 1.6;
-    (PORTAS[av.porta] ?? PORTAS.classica)(c, x, m);
+    c.strokeRect(x + 3.5, -43, 13, 8); c.strokeRect(x + 3.5, -32, 13, 8);
   }
   textura(c, av.madeira, -48, -10);
   bola(c, -3.5, -33.5, 1.4, '#e8c46a'); bola(c, 3.5, -33.5, 1.4, '#e8c46a');
@@ -237,20 +251,6 @@ function chamas(c, t, frente) {
   }
   for (let i = 0; i < 5; i++) { const k = (t / VOLTA_DO_FOGO + i * 0.37) % 1; c.globalAlpha = 1 - k; bola(c, Math.sin(i * 7.3 + k * 4) * 26, -84 - k * 31, 1.7, '#ffc34a'); } c.globalAlpha = 1;
 }
-
-// O miolo de cada porta. x é a borda esquerda dela; a porta tem 20 x 25.
-const PORTAS = {
-  classica(c, x) { c.strokeRect(x + 3.5, -43, 13, 8); c.strokeRect(x + 3.5, -32, 13, 8); },
-  lisa(c, x) { c.lineWidth = 1; c.strokeRect(x + 1.2, -44.8, 17.6, 22.6); },
-  ripada(c, x, m) { for (let y = -43; y < -23; y += 3.6) { c.fillStyle = m.medio; c.fillRect(x + 3, y, 14, 1.9); } },
-  vidro(c, x, m) {
-    caixa(c, x + 3, -43.5, 14, 20, 1, '#bfe0ea'); c.fillStyle = 'rgba(255,255,255,.65)';
-    c.beginPath(); c.moveTo(x + 5, -26); c.lineTo(x + 12, -42); c.lineTo(x + 15, -42); c.lineTo(x + 8, -26); c.fill();
-    c.fillStyle = m.medio; c.fillRect(x + 9.2, -43.5, 1.6, 20); c.fillRect(x + 3, -34.5, 14, 1.6);
-  },
-  coracao(c, x) { const o = x + 10; c.beginPath(); c.moveTo(o, -28); c.bezierCurveTo(o - 11, -35, o - 5, -43, o, -37); c.bezierCurveTo(o + 5, -43, o + 11, -35, o, -28); c.fillStyle = '#d9414b'; c.fill(); },
-  estrelas(c, x) { for (const [dx, y, r] of [[6, -40, 3.6], [13.5, -34, 2.7], [6.5, -27.5, 3]]) { c.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + dx + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fillStyle = '#f2cc5c'; c.fill(); } },
-};
 
 function poligonoLocal(c, pontos, cor) { c.beginPath(); pontos.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fillStyle = cor; c.fill(); }
 
@@ -329,11 +329,6 @@ const ACESSORIOS = {
   faixa(c) {
     poligonoLocal(c, [[-25, -48], [-14, -48], [25, -21], [25, -13], [21, -13], [-25, -40]], '#e0596f'); c.strokeStyle = '#f2cc5c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-15, -47.6); c.lineTo(25, -20.4); c.moveTo(-25, -40.6); c.lineTo(20, -13); c.stroke();
     c.fillStyle = '#ffe9a8'; for (const [x, y] of [[-14, -40.5], [-2, -32.5], [10, -24.5]]) { c.beginPath(); for (let i = 0; i < 10; i++) { const k = i % 2 ? 1.6 : 3.6, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.fill(); }
-  },
-  paleto(c) {
-    for (const s of [-1, 1]) { poligonoLocal(c, [[s * 25.5, -49], [s * 8, -49], [s * 1, -30], [s * 3, -12], [s * 25.5, -12]], '#2a3338'); poligonoLocal(c, [[s * 8, -49], [s * 17, -49], [s * 14, -40], [s * 1.5, -29]], '#3c474d'); }
-    poligonoLocal(c, [[-8, -49], [8, -49], [0, -31]], '#fff'); for (const s of [-1, 1]) poligonoLocal(c, [[0, -45.5], [s * 7, -49.5], [s * 7, -41.5]], '#c8323a'); bola(c, 0, -45.5, 2, '#8f1f28');
-    bola(c, 0, -25, 1.5, '#e8b23a'); bola(c, 0, -18.5, 1.5, '#e8b23a'); poligonoLocal(c, [[13, -36], [20, -36], [18.5, -40], [16.5, -37.5], [14.5, -40]], '#f6ecd8');
   },
   capa(c) { for (const s of [-1, 1]) poligonoLocal(c, [[0, -47], [s * 25, -52], [s * 26, -43], [s * 5, -42]], '#c8323a'); bola(c, 0, -45, 4.4, '#c08a24'); bola(c, 0, -45.4, 3.3, '#ffd75e'); },
   asas(c) { for (const s of [-1, 1]) linha(c, [[s * 24, -48], [s * 2, -39]], '#e6eef2', 2.6); c.beginPath(); c.moveTo(0, -34); c.bezierCurveTo(-8, -40, -4, -46, 0, -41.5); c.bezierCurveTo(4, -46, 8, -40, 0, -34); c.fillStyle = '#ffd75e'; c.fill(); },
@@ -575,7 +570,15 @@ function desenharPortasAbertas(c, m, porta) {
 
 // Troca olhos e boca por cima do rosto pronto. 'feliz': olhinhos fechados e
 // sorriso; 'rindo': boca escancarada; 'triste': choro; 'dorme': cochilo.
+// 'seria' e 'grito' (das poses) deixam os olhos abertos e mudam testa e boca.
 function desenharCara(c, m, cara, ms) {
+  if (cara === 'seria' || cara === 'grito') {
+    for (const [x, s] of [[-9, 1], [10, -1]]) { caixa(c, x - 6, -72.6, 12, 5.4, 2, m.claro); linha(c, [[x - s * 5, -71.4], [x + s * 4.4, -67]], '#4a2c18', 2.6); }
+    bola(c, 0.5, -53.8, 7.6, m.claro, 4.7);
+    if (cara === 'seria') linha(c, [[-4, -53.4], [5, -54]], '#5a1e1e', 2.1);
+    else { bola(c, 0.5, -53.6, 6, '#5a1e1e', 3.9 + Math.sin(ms / 30) * 0.4); bola(c, 0.5, -51.6, 3.4, '#e66b6b', 1.5); caixa(c, -3.6, -57.2, 8.2, 1.7, 0.6, '#fff'); }
+    return;
+  }
   for (const x of [-9, 10]) {
     bola(c, x, -62, 4.9, m.claro, 5.5);
     const arco = cara === 'dorme' ? -57.5 : -66.5; // dormindo, a pálpebra curva para baixo
@@ -619,14 +622,14 @@ function fogoPronto(t, escala, frente) {
 
 function corpoPronto(av, escala) {
   const e = Math.ceil(escala * 2) / 2; // arredonda para reaproveitar
-  const chave = `${av.madeira}|${av.porta}|${av.rosto}|${av.gorro}|${av.acessorio}|${e}`;
+  const chave = `${av.madeira}|${av.rosto}|${av.gorro}|${av.roupa}|${av.acessorio}|${e}`;
   let pronto = cache.get(chave);
   if (!pronto) {
     const folha = (pintar) => folhaDe(e, pintar);
     pronto = {
       atras: ATRAS[av.acessorio] ? folha((c) => ATRAS[av.acessorio](c)) : null,
       frente: SOBRE_O_ROSTO.has(av.acessorio) ? folha((c) => ACESSORIOS[av.acessorio](c)) : null,
-      corpo: folha((c) => { desenharTronco(c, av); if (!SOBRE_O_ROSTO.has(av.acessorio)) ACESSORIOS[av.acessorio](c); if (av.gorro === 'rena') bola(c, 0.5, -57, 2.8, '#e0313b'); }),
+      corpo: folha((c) => { desenharTronco(c, av); ROUPAS[av.roupa]?.(c); if (!SOBRE_O_ROSTO.has(av.acessorio)) ACESSORIOS[av.acessorio](c); if (av.gorro === 'rena') bola(c, 0.5, -57, 2.8, '#e0313b'); }),
       gorro: av.gorro === 'nenhum' ? null : folha((c) => GORROS[av.gorro](c)),
     };
     if (cache.size > 200) cache.clear();
@@ -650,6 +653,15 @@ function corpoPronto(av, escala) {
 //   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço
 export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null, item = null, uso = -1, susto = 0 } = {}) {
   const { luva, bota } = OPCOES.cor[av.cor] ?? OPCOES.cor.classica, membro = OPCOES.madeira[av.madeira].braco ?? '#5a3820';
+  // Todo braço passa por aqui. O caminho começa no ombro: a manga curta é um
+  // tracejado que só pinta o começo dele.
+  const { manga, curta } = OPCOES.roupa[av.roupa] ?? {};
+  const riscarBraco = (caminho) => {
+    c.beginPath(); caminho(); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = membro; c.lineWidth = 4.5; c.stroke();
+    if (!manga) return;
+    c.strokeStyle = manga; c.lineWidth = curta ? 8.5 : 7; if (curta) { c.lineCap = 'butt'; c.setLineDash([11, 999]); } c.stroke(); c.setLineDash([]);
+  };
+  const bracoReto = (pontos) => riscarBraco(() => pontos.forEach((p) => c.lineTo(...p)));
   // Toda mão passa por aqui: luva, punho e a peça de braço, se houver. punho é a
   // altura dele em relação à mão (0 = não aparece); (ex, ey) é o cotovelo.
   // Relógio e manopla são só da mão esquerda; as luvas explosivas são um par.
@@ -668,6 +680,8 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     if (gesto.vira) dir *= gesto.vira >= 0 ? 1 : -1;
     gesto.pulo = (gesto.pulo ?? 0) * k;
     gesto.maos = gesto.maos.map((m, i) => { const solta = [(i ? 1 : -1) * 35, -25]; return m && [solta[0] + (m[0] - solta[0]) * k, solta[1] + (m[1] - solta[1]) * k]; });
+    gesto.agacha = (gesto.agacha ?? 0) * k;
+    gesto.pes &&= gesto.pes.map(([px, py], i) => { const parado = i ? 10 : -10; return [parado + (px - parado) * k, py * k]; });
   }
   // O corpo sobe quando uma perna passa pela outra e desce quando o pé encosta.
   const passo = Math.cos(fase) * passada, pulo = Math.abs(Math.sin(fase)) * 4 * passada;
@@ -675,7 +689,8 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   c.save();
   c.translate(x, y);
   c.fillStyle = 'rgba(18,56,41,.22)';
-  c.beginPath(); c.ellipse(2, 0, 28 - pulo - (gesto?.pulo ?? 0) * 0.4, 7 - pulo * 0.3 - (gesto?.pulo ?? 0) * 0.1, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(2, 0, Math.max(9, 28 - pulo - (gesto?.pulo ?? 0) * 0.4), Math.max(2.5, 7 - pulo * 0.3 - (gesto?.pulo ?? 0) * 0.1), 0, 0, Math.PI * 2); c.fill();
+  if (emote) soltarEmote(c, emote, dir, 'fundo');
   c.scale(Math.abs(dir) < 0.12 ? 0.12 : dir, 1);
   if (gesto) c.translate(0, -gesto.pulo); // o boneco sai do chão, a sombra fica
   if (gesto?.roda) { c.translate(0, -46); c.rotate(gesto.roda); c.translate(0, 46); }
@@ -685,7 +700,12 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   // para a frente. O outro faz o mesmo com meia volta de atraso.
   const sentado = assado >= 0;
   if (sentado) { caixa(c, -21, -15, 42, 16, 5, '#7b4a2a'); bola(c, 0, -14, 21, '#d8b77c', 5); }
-  for (const [px, f] of sentado ? [] : [[-10, fase], [10, fase + Math.PI]]) {
+  if (gesto?.pes && !sentado) gesto.pes.forEach(([px, py], i) => { // pose: cada pé tem lugar certo, e a perna sai do corpo inclinado
+    const h = i ? 10 : -10, hx = h * Math.cos(inclina) + 14 * Math.sin(inclina), hy = gesto.agacha - 14 * Math.cos(inclina) + h * Math.sin(inclina);
+    c.beginPath(); c.moveTo(hx, hy); c.quadraticCurveTo((hx + px) / 2 + (i ? 5 : -5), (hy + py) / 2 - 3, px, py - 6); c.strokeStyle = membro; c.lineWidth = 5; c.lineCap = 'round'; c.stroke();
+    caixa(c, px - 6, py - 8, 13, 7, 3, bota); caixa(c, px - 7, py - 2.5, 15, 2.5, 1.2, '#f6ecd8');
+  });
+  else for (const [px, f] of sentado ? [] : [[-10, fase], [10, fase + Math.PI]]) {
     if (patina > 0.05 && px < 0) { // o pé de trás sai do gelo
       const a = patina * 13;
       c.beginPath(); c.moveTo(px, -15); c.quadraticCurveTo(px - a * 0.6, -10, px - a * 1.3, -6 - a * 0.6); c.strokeStyle = membro; c.lineWidth = 5; c.lineCap = 'round'; c.stroke();
@@ -703,17 +723,28 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
 
   // Estica no alto, amassa no chão: é o que dá peso ao boneco.
   const estica = (Math.abs(Math.sin(fase)) - 0.5) * 0.045 * passada + respira * 0.011;
-  c.translate(0, -pulo);
+  c.translate(0, (gesto?.agacha ?? 0) - pulo);
   c.rotate(inclina + passo * 0.025 + (remexer ? Math.sin(remexer * 0.8) * 0.035 : 0));
   c.scale(1 - estica, 1 + estica);
   // Os dois braços são iguais e saem de trás do corpo. Só passam para a frente
   // quando fazem alguma coisa: mexer no armário ou segurar o presente.
   const braco = (lado, s) => {
     const mx = lado * (35 + patina * 9) + s * 6, my = -25 - Math.abs(s) * 4 + respira - patina * (20 + Math.sin(t / 260 + lado) * 4);
-    linha(c, [[lado * 23, -45], [lado * 32 + s * 2, -36], [mx, my]], membro, 4.5);
+    bracoReto([[lado * 23, -45], [lado * 32 + s * 2, -36], [mx, my]]);
     mostrarMao(lado, mx, my + 2, 5, -4.5, lado * 32 + s * 2, -36);
   };
   const pega = item && !mao && !trofeu && !remexer && !sentado && !porta ? poseDoItem(item, uso, gesto?.maos[1]) : null;
+  const maosDoGesto = () => {
+    if (!gesto || remexer) return;
+    gesto.maos.forEach((m, i) => {
+      if (!m || (i && (mao || trofeu || pega))) return;
+      const lado = i ? 1 : -1, alto = m[1] < -55, canto = gesto.cotovelos?.[i]; // erguida, o cotovelo abre para fora
+      const [ex, ey] = canto ?? (alto ? [lado * 40, -50] : [lado * 36, -34]);
+      riscarBraco(() => { c.moveTo(lado * 23, -45); if (canto) { c.lineTo(ex, ey); c.lineTo(...m); } else c.quadraticCurveTo(ex, ey, m[0], m[1]); });
+      for (const a of gesto.dedos?.[i] ?? []) linha(c, [m, [m[0] + Math.cos(a) * 11, m[1] + Math.sin(a) * 11]], luva, 3.6);
+      mostrarMao(lado, m[0], m[1], 5.6, gesto.dedos?.[i] ? 0 : alto ? 4.5 : -4.5, ex, ey);
+    });
+  };
   const livre = (i) => !gesto?.maos[i]; // braço que não está no gesto balança normalmente
   const { corpo, gorro, atras, frente } = corpoPronto(av, escala);
   if (atras) { // capa e asas mexem um pouco sozinhas, e mais quando a pessoa anda
@@ -721,6 +752,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     c.drawImage(atras, -PE_X, -PE_Y, LARG, ALT); c.restore();
   }
   if (av.madeira === 'fogo') c.drawImage(fogoPronto(t + Math.abs(semente) * 700, escala, false), -PE_X, -PE_Y, LARG, ALT);
+  if (gesto?.atras) maosDoGesto();
   if (!remexer) { if (livre(0)) braco(-1, -passo); if (!mao && !trofeu && !sentado && !pega && livre(1)) braco(1, passo); }
   c.drawImage(corpo, -PE_X, -PE_Y, LARG, ALT);
   if (gesto?.cara) desenharCara(c, OPCOES.madeira[av.madeira], gesto.cara, emote.ms);
@@ -730,7 +762,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   if (av.madeira === 'fogo') c.drawImage(fogoPronto(t + Math.abs(semente) * 700, escala, true), -PE_X, -PE_Y, LARG, ALT);
   if (frente) c.drawImage(frente, -PE_X, -PE_Y, LARG, ALT);
   if (gorro) { // o gorro atrasa um pouco em relação ao corpo
-    c.save(); c.translate(0, -83); c.rotate(-inclina * 0.9 + Math.sin(fase * 2) * 0.035 * passada + respira * 0.012); c.translate(0, 83);
+    c.save(); c.translate(0, -83); c.rotate(Math.max(-0.2, Math.min(0.2, -inclina * 0.9)) + Math.sin(fase * 2) * 0.035 * passada + respira * 0.012); c.translate(0, 83);
     c.drawImage(gorro, -PE_X, -PE_Y, LARG, ALT); c.restore();
   }
   if (porta > 0) desenharPortasAbertas(c, OPCOES.madeira[av.madeira], porta);
@@ -738,33 +770,28 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     // as duas mãos somem e aparecem na abertura, cada uma no seu ritmo
     for (const s of [-1, 1]) {
       const hx = s * (5 + Math.sin(remexer + s) * 5), hy = -33 + Math.cos(remexer * 1.3 + s * 2) * 7;
-      linha(c, [[s * 25, -45], [s * 27, -32], [hx, hy]], membro, 4.5);
+      bracoReto([[s * 25, -45], [s * 27, -32], [hx, hy]]);
       mostrarMao(s, hx, hy, 5, 0, s * 27, -32);
     }
   } else {
     if (mao) {
-      linha(c, [[26, -45], [33, -37], [35, -30]], membro, 4.5);
+      bracoReto([[26, -45], [33, -37], [35, -30]]);
       if (av.acessorio === 'granada') vestirNoBraco(c, 'granada', 35, -28.5, 31, -42); // atrás do embrulho
       c.save(); c.translate(36, -31 + passo); c.rotate(-inclina); c.scale(0.36, 0.36); desenharPresente(c, mao, 0, 0); c.restore();
       bola(c, 35, -28.5, 5, luva);
     }
     if (trofeu) {
-      c.beginPath(); c.moveTo(26, -45); c.quadraticCurveTo(40, -52, 42, -70); c.strokeStyle = membro; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
+      riscarBraco(() => { c.moveTo(26, -45); c.quadraticCurveTo(40, -52, 42, -70); });
       desenharTrofeu(c, 42, -73, 0.27); mostrarMao(1, 42, -72, 5, 4.5, 40, -52);
     }
   }
-  if (gesto && !remexer) gesto.maos.forEach((m, i) => { // mãos do gesto: sempre na frente
-    if (!m || (i && (mao || trofeu || pega))) return;
-    const lado = i ? 1 : -1, alto = m[1] < -55; // erguida, o cotovelo abre para fora
-    c.beginPath(); c.moveTo(lado * 23, -45); c.quadraticCurveTo(alto ? lado * 40 : lado * 36, alto ? -50 : -34, m[0], m[1]); c.strokeStyle = membro; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
-    mostrarMao(lado, m[0], m[1], 5.6, alto ? 4.5 : -4.5, alto ? lado * 40 : lado * 36, alto ? -50 : -34);
-  });
+  if (!gesto?.atras) maosDoGesto(); // sempre na frente, menos nas poses de braço para trás
   if (pega) { // o objeto e, por cima dele, a mão que o segura
     pega.mao = [pega.mao[0] + passo * 2, pega.mao[1] + Math.abs(passo) * -3 + respira];
     const [hx, hy] = pega.mao, alto = hy < -55;
     const { cobreMao } = UTENSILIOS[item];
     if (!cobreMao) desenharItem(c, item, uso, pega);
-    c.beginPath(); c.moveTo(23, -45); c.quadraticCurveTo(alto ? 40 : 34, alto ? -48 : -35, hx, hy); c.strokeStyle = membro; c.lineWidth = 4.5; c.lineCap = 'round'; c.stroke();
+    riscarBraco(() => { c.moveTo(23, -45); c.quadraticCurveTo(alto ? 40 : 34, alto ? -48 : -35, hx, hy); });
     if (cobreMao && av.acessorio === 'granada') vestirNoBraco(c, 'granada', hx, hy, alto ? 40 : 30, alto ? -48 : -35);
     if (cobreMao) desenharItem(c, item, uso, pega); // a mão está dentro: só o braço aparece, por trás
     else mostrarMao(1, hx, hy, 5.6, alto ? 4.5 : -5.5, alto ? 40 : 34, alto ? -48 : -35);
@@ -773,7 +800,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     for (const px of [-10, 10]) { caixa(c, px - 3, -14, 6, 9, 2, membro); caixa(c, px - 7, -7, 14, 7, 3, bota); caixa(c, px - 8, -1.5, 16, 2.5, 1.2, '#f6ecd8'); }
     // o graveto estica até o fogo e, quando fica dourado, vai para a boca
     const come = Math.min(1, Math.max(0, assado - 1) * 3), hx = 36 - come * 12, hy = -34 - come * 12, px = 68 - come * 60, py = -44 - come * 10;
-    linha(c, [[24, -44], [33, -41], [hx, hy]], membro, 4.5);
+    bracoReto([[24, -44], [33, -41], [hx, hy]]);
     linha(c, [[hx - 3, hy + 2], [px, py]], '#8a5a34', 2.4);
     if (assado < 1.4) {
       const q = Math.min(1, assado), cor = `rgb(${255 - q * 45},${250 - q * 105},${240 - q * 170})`;
@@ -790,5 +817,5 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
   }
   c.restore();
   if (susto) { c.font = '800 24px "DM Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#f6ecd8'; c.fillStyle = '#c8323a'; c.strokeText('!', x - 34, y - 104); c.fillText('!', x - 34, y - 104); }
-  if (emote) { c.save(); c.translate(x, y); soltarEmote(c, emote); c.restore(); }
+  if (emote) { c.save(); c.translate(x, y); soltarEmote(c, emote, dir); c.restore(); }
 }

@@ -104,8 +104,9 @@ legend { font-weight: 700; padding: 0 0 6px; }
 /* z-index 2: os emotes continuam à mão com o palco aberto */
 .acoes-vila { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; pointer-events: none; }
 .acoes-vila > * { pointer-events: auto; }
-#emotes { position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: calc(100vw - 24px); display: grid; gap: 4px; padding: 8px; border-radius: 12px; background: rgb(18 56 41 / .97); }
+#emotes { position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: calc(100vw - 24px); display: grid; gap: 4px; padding: 8px; border-radius: 12px; background: rgb(18 56 41 / .97); max-height: min(560px, calc(100dvh - 210px)); overflow-y: auto; overscroll-behavior: contain; }
 #emotes[hidden] { display: none; }
+#emotes, #loja { scrollbar-color: var(--verde-claro) transparent; }
 #emotes h3 { font: 600 1.05rem/1.2 var(--titulo); padding: 2px 6px 0; }
 #emotes div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 #emotes [aria-pressed="true"] { border-color: var(--dourado); }

@@ -32,12 +32,16 @@ Quem está marcado como organizador vê um botão vermelho com o próximo passo 
 
 ## Moedas e loja
 
-São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) e 10 estrelas escondidas (valem 5). O total é 120, e comprar tudo custa 573 (55 na Dona Cômoda, 354 no Seu Cabideiro, 164 na Tia Poltrona): cada um precisa escolher. O saldo é calculado no banco.
+São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) e 10 estrelas escondidas (valem 5). O total é 120, e comprar tudo custa 761 (143 na Dona Cômoda, 454 no Seu Cabideiro, 164 na Tia Poltrona): cada um precisa escolher. O saldo é calculado no banco.
 
 - **Antes da festa, para apagar as moedas dos testes:** `select public.zerar_loja();`
 - **Mudar um preço:** `update public.itens set preco = 7 where id = 'confete';`
 - **Peça para a casa:** acrescente em `CASA` e desenhe no objeto da parte, em `js/decoracao.js`; o preço vai no `04_loja.sql` com o id `parte-valor` (ex.: `piso-gelo`). Móvel novo de chão também precisa do tamanho em `TAMANHOS`, em `js/casa.js`.
-- **Relíquias da prateleira:** acrescente em `REFERENCIAS`, em `js/loja.js` (Dona Cômoda), `js/cabideiro.js` (Seu Cabideiro) ou `js/poltrona.js` (Tia Poltrona).
+- **Relíquias da prateleira:** o desenho e a fala ficam em `js/reliquias.js`, na lista da loja que vai expor. As cinco primeiras da Dona Cômoda estão em `js/loja.js`.
+- **Referência no mapa:** posição em `RECANTOS` (`js/mapa.js`); clique, fala e desenho em `js/recantos.js`.
+- **Regra das falas:** sempre indiretas. Descrevem a coisa; não citam de quem é nem explicam a piada.
+- **Roupa nova:** nome, cor da manga e `loja: true` em `OPCOES.roupa` (`js/avatar.js`); desenho em `js/roupas.js`; preço com o id `roupa-valor`.
+- **Pose nova:** acrescente em `js/poses.js` com o id `pose-valor` e ponha o preço no `04_loja.sql`.
 - **Adereço novo:** desenhe em `js/avatar.js`, marque com `loja: true` e ponha o preço no `04_loja.sql` com o id `parte-valor` (ex.: `gorro-mago`). O `04_loja.sql` pode ser rodado de novo sem perder dados.
 - Se rodar o `01_vila.sql` de novo, rode o `04_loja.sql` em seguida.
 
@@ -86,6 +90,8 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/atracoes.js` | Sino, trenó, fogueira, fogos, boneco de neve e pinguim: o que cada um faz e como é desenhado |
 | `js/utensilios.js` | O que se segura e usa: confete, mão gigante, corneta e bola de neve |
 | `js/emotes.js` | Os gestos (acenar, rir, dançar...), o menu e a plateia que reage no palco |
+| `js/poses.js` | As poses de corpo inteiro que a Dona Cômoda vende |
+| `js/roupas.js` | O desenho das roupas do armário |
 | `js/premios.js` | O editor de categorias do Moderador |
 | `js/trofeu.js`, `js/imagem.js` | Desenho do troféu; redução das imagens escolhidas |
 | `supabase/03_noite.sql` | Etapas da noite, prêmios e ações do apresentador |
@@ -93,7 +99,9 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/cabideiro.js` | A loja de adereços: a barraca, o Seu Cabideiro e o espelho de provar |
 | `js/poltrona.js` | A loja de coisas para casa: a barraca, a Tia Poltrona e o quadro que mostra a sua casa |
 | `js/decoracao.js` | O catálogo da casa (parede, piso, tapete, móveis...) e o desenho de cada peça |
-| `js/mamulengo.js` | O Mamulengo, que se esconde nas árvores, e a cabana abandonada |
+| `js/mamulengo.js` | A sombra que aparece atrás das árvores, a lamparina e a cabana abandonada |
+| `js/recantos.js` | As referências espalhadas pelo mapa: desenho, clique e falas |
+| `js/reliquias.js` | As relíquias do grupo expostas nas lojas |
 | `js/versao.js` | Percebe que saiu versão nova e atualiza os arquivos guardados no navegador |
 | `supabase/04_loja.sql` | Moedas achadas, compras e preços |
 

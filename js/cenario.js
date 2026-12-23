@@ -10,6 +10,7 @@
 import { MUNDO, CABANA, PRACA, TELAO, ARVORE, ARMANDO, RENA, SINO, FOGUEIRA, FOGOS, LAGO, NEVE, ARCO, CLAREIRAS, noCaminho, sorteador } from './mapa.js';
 import { criarArmando } from './armando.js';
 import { criarAtracoes, criarPorCima, criarPinguim, desenharFogos, rotaDoTreno, SHOW, VAGAS } from './atracoes.js';
+import { criarRecantos } from './recantos.js';
 import { criarBarraca } from './loja.js';
 import { criarProvador } from './cabideiro.js';
 import { criarSalinha } from './poltrona.js';
@@ -263,6 +264,7 @@ export async function criarCenario(mapa) {
   mapa.enfeites.forEach((e) => por(enfeite[e.tipo], e.x, e.y, e.tamanho));
   const estado = { voo: null, gente: [], bolas: [] };
   objetos.push(...criarAtracoes(E, mexidos, estado));
+  const recantos = criarRecantos(E, mexidos); objetos.push(...recantos.objetos);
   const mamulengo = criarMamulengo(mapa.esconderijos);
   objetos.push(criarBarraca(E), criarProvador(E), criarSalinha(E), criarCabanaPorFora(E, mamulengo));
   const luzesArco = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [Math.cos(a) * ARCO.meia, -92 + Math.sin(a) * 52]; });
@@ -284,7 +286,7 @@ export async function criarCenario(mapa) {
 
   objetos.sort((a, b) => a.y - b.y);
   return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante, moedas: [], // as moedas são de cada um: o main.js põe só as minhas
-    mamulengo, pinguim: criarPinguim(E, mexidos), porCima: criarPorCima(E, estado),
+    falantes: recantos.falantes, mamulengo, pinguim: criarPinguim(E, mexidos), porCima: criarPorCima(E, estado),
     ceu(c, larg, alt, paraTela) {
       const ms = performance.now() - (mexidos.fogos ?? -1e9);
       if (ms < SHOW) desenharFogos(c, larg, alt, ms, paraTela(FOGOS.x, FOGOS.y - 60));

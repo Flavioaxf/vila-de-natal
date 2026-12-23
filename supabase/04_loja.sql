@@ -15,12 +15,15 @@ create table if not exists public.itens (
 insert into public.itens (id, preco) values
   ('confete', 8), ('corneta', 10), ('mao', 12),
   ('amor', 6), ('chorar', 6), ('cambalhota', 8), ('cochilar', 5),
+  -- poses da Dona Cômoda (ver js/poses.js)
+  ('pose-t', 4), ('pose-ninja', 6), ('pose-apontar', 8), ('pose-dramatica', 8), ('pose-envergar', 8),
+  ('pose-voar', 10), ('pose-pouso', 10), ('pose-teia', 10), ('pose-energia', 12), ('pose-poder', 12),
   -- adereços do Seu Cabideiro. O id é "parte-valor", igual ao avatar: assim o
   -- salvar_avatar (lá embaixo) sabe conferir se a peça foi mesmo comprada.
   ('gorro-aureola', 6), ('gorro-unicornio', 8), ('gorro-pirata', 8),
   ('gorro-mago', 10), ('gorro-pinheirinho', 10), ('gorro-astronauta', 14),
   ('acessorio-perolas', 6), ('acessorio-monoculo', 6), ('acessorio-faixa', 8),
-  ('acessorio-paleto', 10), ('acessorio-capa', 12), ('acessorio-asas', 14),
+  ('acessorio-capa', 12), ('acessorio-asas', 14),
   -- segunda leva
   ('madeira-metal', 14), ('madeira-gelo', 16), ('madeira-fogo', 20), ('madeira-terra', 14),
   ('gorro-capitao', 8), ('gorro-quepe', 10), ('gorro-pinguim', 8), ('gorro-embrulho', 6),
@@ -28,6 +31,9 @@ insert into public.itens (id, preco) values
   ('acessorio-esqui', 8), ('acessorio-bolas', 6), ('acessorio-mascara', 14), ('acessorio-meia', 6),
   ('gorro-boina', 8), ('acessorio-coracao', 8), ('acessorio-galante', 10),
   ('gorro-roqueiro', 10), ('gorro-doutora', 8), ('acessorio-granada', 12), ('acessorio-manopla', 16),
+  -- roupas (ver js/roupas.js)
+  ('roupa-paleto', 10), ('roupa-couro', 10), ('roupa-noel', 12), ('roupa-vestido', 10), ('roupa-jaleco', 8),
+  ('roupa-camisa10', 8), ('roupa-quimono', 12), ('roupa-nuvens', 14), ('roupa-colegial', 14), ('roupa-heroi', 12),
   -- coisas para casa, da Tia Poltrona (também "parte-valor"; ver js/decoracao.js)
   ('parede-noite', 8), ('parede-bengala', 6), ('parede-floral', 8), ('piso-xadrez', 8),
   ('piso-carpete', 6), ('piso-gelo', 10), ('tapete-estrela', 6), ('tapete-biscoito', 8),
@@ -56,6 +62,14 @@ create table if not exists public.compras (
   preco           int not null,
   primary key (participante_id, item)
 );
+
+-- O paletó era acessório e virou roupa: quem já tinha comprado continua com ele.
+insert into public.compras (participante_id, item, preco)
+  select participante_id, 'roupa-paleto', preco from public.compras where item = 'acessorio-paleto' on conflict do nothing;
+delete from public.compras where item = 'acessorio-paleto';
+delete from public.itens   where id   = 'acessorio-paleto';
+update public.participantes set avatar = avatar || '{"acessorio": "nenhum", "roupa": "paleto"}'
+where avatar ->> 'acessorio' = 'paleto';
 
 -- A decoração da casa de cada um: { "piso": "gelo", "tapete": "estrela", ... }
 create table if not exists public.casas (
