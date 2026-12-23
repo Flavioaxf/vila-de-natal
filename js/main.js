@@ -2,9 +2,10 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, CABANA } from './mapa.js';
+import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
+import { CASA_PADRAO, normalizarCasa, pecaDaCasa } from './decoracao.js';
 import { Mundo, Tela, DURACAO_GESTO } from './mundo.js';
 import { OPCOES, AVATAR_PADRAO, peca, normalizarAvatar, avatarAleatorio, desenharAvatar } from './avatar.js';
 import { normalizarEmbrulho } from './presente.js';
@@ -182,7 +183,7 @@ $('abrir-inventario').onclick = () => {
       vila.rede.enviar('mao', { id: sessao.eu.id, mao: null, arvore: true });
       atualizarArvore();
     },
-  }, [...(carteira?.itens ?? [])].filter((id) => !peca(id))); // adereço se veste, não fica na prateleira
+  }, [...(carteira?.itens ?? [])].filter((id) => !peca(id) && !pecaDaCasa(id))); // adereço se veste e móvel vai para a casa
 };
 
 // ===================== MOEDAS E LOJA =====================
@@ -229,7 +230,9 @@ function colherMoedas() {
 
 const loja = criarLoja({
   avatar: () => sessao.eu.avatar, carteira: () => carteira,
-  async vestir(p, parte) {
+  casa: () => minhaCasa(),
+  async usar(onde, p, parte) {
+    if (onde === 'casa') return decorar({ ...minhaCasa(), [parte]: p?.valor ?? CASA_PADRAO[parte] });
     const usando = sessao.eu.avatar[parte];
     if (p && !OPCOES[parte][usando]?.loja) antesDaPeca[parte] = usando;
     try { await vestirAvatar({ ...sessao.eu.avatar, [parte]: p?.valor ?? semPeca(parte) }); return true; }
@@ -314,12 +317,13 @@ async function trocarDeLugar(local, ponto) {
   await cortina(() => {
     if (vila !== esta) return;
     esta.mundo.mudarLocal(esta.eu, local, ponto);
-    esta.lugar = local === LOCAL_CABANA ? (esta.cabana ??= criarCabana(esta.cenario.mamulengo, () => [...esta.mundo.pessoas.values()])) : local ? criarCasa() : esta.cenario;
+    esta.lugar = local === LOCAL_CABANA ? (esta.cabana ??= criarCabana(esta.cenario.mamulengo, () => [...esta.mundo.pessoas.values()])) : local ? criarCasa(esta.decoracao[local]) : esta.cenario;
     esta.tela.cortar();
     esta.movimentoPendente = true;
     const casa = esta.mapa.casas.find((k) => k.dono === local);
     $('lugar').textContent = casa ? `Casa: ${casa.nome}` : local === LOCAL_CABANA ? 'Cabana abandonada' : 'Vila de Natal';
     $('sair-casa').hidden = !local;
+    $('decorar').hidden = local !== sessao.eu.id;
   });
 }
 const entrarNaCasa = (casa) => trocarDeLugar(casa.dono, ENTRADA_CASA);
@@ -329,6 +333,37 @@ function sairDaCasa() {
   return trocarDeLugar(0, casa ? { x: casa.x, y: casa.y + 30 } : lugarDeChegada(vila.mapa.grade));
 }
 $('sair-casa').onclick = () => { if (vila.eu.local) sairDaCasa(); };
+
+// ---------- decoração ----------
+// vila.decoracao: { id do dono: decoração }. Vem toda do banco ao chegar; depois,
+// quem muda a casa avisa os outros.
+const minhaCasa = () => normalizarCasa(vila?.decoracao[sessao.eu.id]);
+async function carregarCasas() {
+  const esta = vila;
+  try { const d = await api.casasDecoradas(sessao.token); if (d && vila === esta) { esta.decoracao = d; arrumarSala(); } }
+  catch (e) { console.warn('Sem decoração:', e.message); } // banco antigo ou sem rede: casas no padrão
+}
+// Estou dentro de uma casa que mudou: troca a sala sem me tirar do lugar.
+function arrumarSala() {
+  const { eu, decoracao } = vila;
+  if (eu.local > 0 && vila.lugar !== vila.cenario) vila.lugar = criarCasa(decoracao[eu.local]);
+}
+async function decorar(casa) {
+  const esta = vila;
+  try {
+    if (!(await api.salvarCasa(sessao.token, casa))) return false;
+    if (vila !== esta) return true;
+    esta.decoracao[sessao.eu.id] = casa; arrumarSala();
+    esta.orcamento.gastar(-99);
+    esta.rede.enviar('casa', { id: sessao.eu.id, d: casa });
+    return true;
+  } catch (e) { console.error(e); return false; }
+}
+$('decorar').onclick = () => {
+  if (!vila || vila.eu.local !== sessao.eu.id || vila.tela.foco) return;
+  if (carteira && [...carteira.itens].some(pecaDaCasa)) loja.abrir('poltrona', true);
+  else avisar('Você ainda não tem nada para pôr aqui. A Tia Poltrona vende, perto da fogueira.');
+};
 
 // ===================== MAMULENGO =====================
 // n: a "vez" dele quando a pessoa clicou. Se demorou demais, ele já fugiu.
@@ -368,7 +403,7 @@ async function abrirVila() {
   $('chat-erro').textContent = '';
   $('estado').hidden = false;
   $('lugar').textContent = 'Vila de Natal';
-  $('sair-casa').hidden = true;
+  $('sair-casa').hidden = $('decorar').hidden = true;
 
   const mapa = criarMapa(participantes);
   const cenario = await criarCenario(mapa);
@@ -377,12 +412,12 @@ async function abrirVila() {
   const tela = new Tela($('tela'));
   const rede = modoDemo ? new RedeDemo(sessao.canal) : new RedeSupabase(sessao.canal);
 
-  vila = { mapa, cenario, lugar: cenario, aoChegar: null, mundo, eu, tela, rede, movimentoPendente: false, respostaMarcada: null, vistoEm: new Map() };
+  vila = { mapa, cenario, lugar: cenario, aoChegar: null, mundo, eu, tela, rede, movimentoPendente: false, respostaMarcada: null, vistoEm: new Map(), decoracao: {} };
   vila.orcamento = new Orcamento(() => rede.presentes().size);
 
   rede.aoReceber = receber;
   rede.aoMudarPresenca = conferirPresenca;
-  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); vila?.noite.atualizar(); };
+  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); vila?.noite.atualizar(); carregarCasas(); };
   rede.aoCair = () => { $('estado').hidden = false; };
   vila.noite = criarNoite({
     token: () => sessao.token,
@@ -474,6 +509,7 @@ function receber(tipo, d) {
     return;
   }
   if (tipo === 'noite') { vila.noite.atualizar(); return; }
+  if (tipo === 'casa') { if (id > 0) { vila.decoracao[id] = normalizarCasa(d.d); arrumarSala(); } return; }
   if (tipo === 'mexer') {
     const o = String(d.o), quem = mundo.pessoas.get(id);
     if (o === 'mamulengo') { if (vila.cenario.mamulengo.achado(quem?.nome ?? 'você')) registrar(null, `${quem?.nome ?? 'Alguém'} achou o Mamulengo!`); return; }
@@ -699,7 +735,9 @@ function oQueHaEm(destino) {
     else if (perto(CANTINHO, 60, 130, 24)) { destino = { x: CANTINHO.x - 62, y: CANTINHO.y + 34 }; aoChegar = conversarNaCabana; }
     else if (perto(CAVALETE, 92, 200, 8)) { destino = { x: CAVALETE.x + 20, y: CAVALETE.y + 34 }; aoChegar = () => mundo.falar(eu, '(Um armário? Uma pista? Quem desenhou isso?)'); }
   } else if (eu.local) {
-    if (perto(BANCADA, 118, 150, 6)) { destino = { x: BANCADA.x, y: BANCADA.y + 26 }; aoChegar = irParaBancada; }
+    const movel = lugar.moveis.find((m) => perto(m, m.meia, m.altura, 8));
+    if (movel) destino = { x: destino.x, y: movel.y + 24 };
+    else if (perto(BANCADA, 118, 150, 6)) { destino = { x: BANCADA.x, y: BANCADA.y + 26 }; aoChegar = irParaBancada; }
     else if (perto(TAPETE_SAIDA, 76, 32, 60)) { destino = { ...TAPETE_SAIDA }; aoChegar = sairDaCasa; }
   } else {
     // Clicar em qualquer parte de uma casa leva até a porta e entra. (A da frente ganha.)
@@ -710,6 +748,7 @@ function oQueHaEm(destino) {
     else if (casa) { destino = { x: casa.x, y: casa.y + 24 }; aoChegar = () => entrarNaCasa(casa); }
     else if (perto(LOJA, 100, 165, 8)) { destino = { x: Math.min(LOJA.x + 60, Math.max(LOJA.x - 60, eu.x)), y: LOJA.y + 34 }; aoChegar = () => abrirLoja('comoda', LOJA); }
     else if (perto(ADERECOS, 84, 200, 8)) { destino = { x: Math.min(ADERECOS.x + 50, Math.max(ADERECOS.x - 50, eu.x)), y: ADERECOS.y + 34 }; aoChegar = () => abrirLoja('cabideiro', ADERECOS); }
+    else if (perto(MOVEIS, 84, 158, 8)) { destino = { x: Math.min(MOVEIS.x + 50, Math.max(MOVEIS.x - 50, eu.x)), y: MOVEIS.y + 32 }; aoChegar = () => abrirLoja('poltrona', MOVEIS); }
     else if (perto(ARMANDO, 50, 130)) {
       // para do lado de onde você veio; ele olha, dá tchau e fala
       destino = { x: ARMANDO.x + (eu.x < ARMANDO.x ? -72 : 72), y: ARMANDO.y + 24 };

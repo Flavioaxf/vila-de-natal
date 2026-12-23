@@ -47,6 +47,8 @@ const real = {
   minhaCarteira: (token) => rpc('minha_carteira', { p_token: token }),
   pegarMoeda: (token, moeda) => rpc('pegar_moeda', { p_token: token, p_moeda: moeda }),
   comprar: (token, item) => rpc('comprar', { p_token: token, p_item: item }),
+  salvarCasa: (token, decoracao) => rpc('salvar_casa', { p_token: token, p_decoracao: decoracao }),
+  casasDecoradas: (token) => rpc('casas_decoradas', { p_token: token }),
 };
 
 const demoLista = DEMO.map((nome, i) => ({ id: i + 1, nome, lote: i }));
@@ -59,11 +61,13 @@ const demoSessao = (id) => {
 const demoPresente = (token) => JSON.parse(localStorage.getItem(`vila-demo-presente-${token}`) || 'null');
 const guardarDemo = (token, p) => localStorage.setItem(`vila-demo-presente-${token}`, JSON.stringify(p));
 // a loja da demonstração mora no navegador; a de verdade, no banco
-const PRECOS_DEMO = { confete: 8, corneta: 10, mao: 12, amor: 6, chorar: 6, cambalhota: 8, cochilar: 5, 'gorro-aureola': 6, 'gorro-unicornio': 8, 'gorro-pirata': 8, 'gorro-mago': 10, 'gorro-pinheirinho': 10, 'gorro-astronauta': 14, 'acessorio-perolas': 6, 'acessorio-monoculo': 6, 'acessorio-faixa': 8, 'acessorio-paleto': 10, 'acessorio-capa': 12, 'acessorio-asas': 14, 'madeira-metal': 14, 'madeira-gelo': 16, 'madeira-fogo': 20, 'madeira-terra': 14, 'gorro-capitao': 8, 'gorro-quepe': 10, 'gorro-pinguim': 8, 'gorro-embrulho': 6, 'gorro-iglu': 10, 'gorro-seta': 10, 'acessorio-torcida': 8, 'acessorio-relogio': 12, 'acessorio-esqui': 8, 'acessorio-bolas': 6, 'acessorio-mascara': 14, 'acessorio-meia': 6, 'gorro-boina': 8, 'acessorio-coracao': 8, 'acessorio-galante': 10, 'gorro-roqueiro': 10, 'gorro-doutora': 8, 'acessorio-granada': 12, 'acessorio-manopla': 16 };
+const PRECOS_DEMO = { confete: 8, corneta: 10, mao: 12, amor: 6, chorar: 6, cambalhota: 8, cochilar: 5, 'gorro-aureola': 6, 'gorro-unicornio': 8, 'gorro-pirata': 8, 'gorro-mago': 10, 'gorro-pinheirinho': 10, 'gorro-astronauta': 14, 'acessorio-perolas': 6, 'acessorio-monoculo': 6, 'acessorio-faixa': 8, 'acessorio-paleto': 10, 'acessorio-capa': 12, 'acessorio-asas': 14, 'madeira-metal': 14, 'madeira-gelo': 16, 'madeira-fogo': 20, 'madeira-terra': 14, 'gorro-capitao': 8, 'gorro-quepe': 10, 'gorro-pinguim': 8, 'gorro-embrulho': 6, 'gorro-iglu': 10, 'gorro-seta': 10, 'acessorio-torcida': 8, 'acessorio-relogio': 12, 'acessorio-esqui': 8, 'acessorio-bolas': 6, 'acessorio-mascara': 14, 'acessorio-meia': 6, 'gorro-boina': 8, 'acessorio-coracao': 8, 'acessorio-galante': 10, 'gorro-roqueiro': 10, 'gorro-doutora': 8, 'acessorio-granada': 12, 'acessorio-manopla': 16, 'parede-noite': 8, 'parede-bengala': 6, 'parede-floral': 8, 'piso-xadrez': 8, 'piso-carpete': 6, 'piso-gelo': 10, 'tapete-estrela': 6, 'tapete-biscoito': 8, 'tapete-persa': 8, 'sofa-florido': 10, 'sofa-balanco': 8, 'sofa-pufes': 6, 'canto-piano': 14, 'canto-aquario': 10, 'canto-fliperama': 14, 'quadro-retrato': 6, 'quadro-cuco': 8, 'luz-pisca': 6, 'luz-globo': 14 };
 const lojaDemo = (token) => JSON.parse(localStorage.getItem(`vila-demo-loja-${token}`) || '{"moedas":[],"itens":[]}');
 const saldoDemo = (k) => k.moedas.reduce((s, m) => s + ((m > 40 && m < 46) || m > 75 ? 5 : 1), 0) - k.itens.reduce((s, i) => s + PRECOS_DEMO[i], 0);
 const guardarLoja = (token, k) => { localStorage.setItem(`vila-demo-loja-${token}`, JSON.stringify(k)); return { ok: true, saldo: saldoDemo(k) }; };
 const demo = {
+  salvarCasa: async (token, d) => { localStorage.setItem('vila-demo-casas', JSON.stringify({ ...(await demo.casasDecoradas()), [token]: d })); return true; },
+  casasDecoradas: async () => JSON.parse(localStorage.getItem('vila-demo-casas') || '{}'),
   minhaCarteira: async (token) => { const k = lojaDemo(token); return { ok: true, ...k, saldo: saldoDemo(k), precos: PRECOS_DEMO }; },
   pegarMoeda: async (token, m) => { const k = lojaDemo(token); if (!k.moedas.includes(m)) k.moedas.push(m); return guardarLoja(token, k); },
   comprar: async (token, item) => { const k = lojaDemo(token); if (saldoDemo(k) < PRECOS_DEMO[item]) return { ok: false, erro: 'saldo' }; if (!k.itens.includes(item)) k.itens.push(item); return guardarLoja(token, k); },

@@ -5,6 +5,7 @@
 import { criarGrade, chao } from './mapa.js';
 import { carimbo, objeto, caixa, bola, poligono, brilho } from './cenario.js';
 import { desenharGavetinha } from './gavetinha.js';
+import { normalizarCasa, PAREDES, PISOS, TAPETES, SOFAS, CANTOS, QUADROS, LUMINARIAS, luzesDoGlobo } from './decoracao.js';
 
 const SALA = { largura: 1000, altura: 700 }, PAREDE = 205;
 export const BANCADA = { x: 250, y: 335 };
@@ -12,9 +13,17 @@ export const TAPETE_SAIDA = { x: 500, y: 640 };
 export const ENTRADA_CASA = { x: 500, y: 575 };
 const GAVETINHA = { x: 400, y: 305 }, LAREIRA = { x: 690, y: 238 }, ARVORINHA = { x: 895, y: 340 };
 
-let pronta = null; // a sala é igual para todos por enquanto, então montamos uma vez
-export function criarCasa() {
-  if (pronta) return pronta;
+// Os lugares marcados da decoração.
+const TAPETE = { x: 560, y: 455 }, SOFA = { x: 170, y: 560 }, CANTO = { x: 850, y: 580 }, QUADRO = { x: 285, y: 72 }, GLOBO = { x: 572, y: 62 };
+// tamanho de cada móvel: [meia largura, altura do desenho]
+const TAMANHOS = { florido: [112, 104], balanco: [60, 152], pufes: [96, 100], piano: [96, 146], aquario: [78, 148], fliperama: [54, 186] };
+
+// O balão da Gavetinha é um só, para a fala não sumir se a decoração mudar.
+const falante = { x: GAVETINHA.x, y: GAVETINHA.y + 12, balao: null };
+const prontas = new Map(); // as últimas salas montadas, uma por decoração
+export function criarCasa(decoracao) {
+  const d = normalizarCasa(decoracao), chave = Object.values(d).join('|');
+  if (prontas.has(chave)) return prontas.get(chave);
   const E = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   const objetos = [
     objeto(carimbo(240, 170, 120, 150, E, desenharBancada), BANCADA.x, BANCADA.y),
@@ -22,25 +31,47 @@ export function criarCasa() {
     objeto(carimbo(130, 170, 65, 162, E, desenharArvorinha), ARVORINHA.x, ARVORINHA.y),
     { y: GAVETINHA.y, x0: GAVETINHA.x - 40, x1: GAVETINHA.x + 40, y0: GAVETINHA.y - 110, y1: GAVETINHA.y + 8, desenhar: (c, t) => desenharGavetinha(c, GAVETINHA.x, GAVETINHA.y, { escala: 1.1, t }) },
     { y: LAREIRA.y + 1, x0: LAREIRA.x - 60, x1: LAREIRA.x + 60, y0: LAREIRA.y - 80, y1: LAREIRA.y, desenhar: desenharFogo },
-  ].sort((a, b) => a.y - b.y);
+  ];
+  const moveis = []; // para o clique num móvel levar até a frente dele
   const obstaculos = [chao(BANCADA.x, BANCADA.y, 112, 110), chao(LAREIRA.x, LAREIRA.y, 100, 40), chao(ARVORINHA.x, ARVORINHA.y, 40, 24), chao(GAVETINHA.x, GAVETINHA.y, 26, 16)];
-  pronta = { ...SALA, interno: true, chao: pintarSala(), objetos, grade: criarGrade(obstaculos, SALA, PAREDE + 30), falante: { x: GAVETINHA.x, y: GAVETINHA.y + 12, balao: null } };
-  return pronta;
+
+  // Uma peça comprada vira um objeto comum da sala. y é a ordem de desenho.
+  const pendurar = (o, caixaDele, desenhar) => { const [x0, y0, x1, y1] = caixaDele; objetos.push({ y: o.ordem ?? 0, x0, y0, x1, y1, desenhar: (c, t) => { c.save(); c.translate(o.x, o.y); desenhar(c, t); c.restore(); } }); };
+  for (const [lugar, valor, desenhos] of [[SOFA, d.sofa, SOFAS], [CANTO, d.canto, CANTOS]]) {
+    if (!desenhos[valor]) continue;
+    const [meia, altura] = TAMANHOS[valor];
+    pendurar({ ...lugar, ordem: lugar.y }, [lugar.x - meia - 10, lugar.y - altura, lugar.x + meia + 10, lugar.y + 12], desenhos[valor]);
+    // bloqueia quase até o topo, para ninguém sumir atrás de um móvel alto
+    obstaculos.push(chao(lugar.x, lugar.y, meia, altura - 40));
+    moveis.push({ ...lugar, meia, altura });
+  }
+  if (QUADROS[d.quadro]) pendurar(QUADRO, [QUADRO.x - 50, 0, QUADRO.x + 50, 150], QUADROS[d.quadro]);
+  if (d.luz === 'pisca') pendurar({ x: 0, y: 0 }, [0, 0, SALA.largura, 45], (c, t) => LUMINARIAS.pisca(c, t, SALA.largura));
+  if (d.luz === 'globo') {
+    pendurar(GLOBO, [GLOBO.x - 30, 0, GLOBO.x + 30, GLOBO.y + 30], LUMINARIAS.globo);
+    pendurar({ x: 0, y: 0 }, [0, PAREDE, SALA.largura, SALA.altura], (c, t) => luzesDoGlobo(c, t, 40, PAREDE + 30, SALA.largura - 40, SALA.altura - 30));
+  }
+  objetos.sort((a, b) => a.y - b.y);
+
+  const sala = { ...SALA, interno: true, chao: pintarSala(d), objetos, moveis, grade: criarGrade(obstaculos, SALA, PAREDE + 30), falante };
+  if (prontas.size >= 5) prontas.delete(prontas.keys().next().value);
+  prontas.set(chave, sala);
+  return sala;
+}
+// A sala inteira parada, numa caixa de "larg" de largura: o modelo da loja.
+export function maqueteDaCasa(c, decoracao, larg, t) {
+  const sala = criarCasa(decoracao), k = larg / SALA.largura;
+  c.save(); c.scale(k, k); c.drawImage(sala.chao, 0, 0);
+  for (const o of sala.objetos) o.desenhar(c, t);
+  c.restore();
 }
 
-function pintarSala() {
+function pintarSala(d) {
   const img = document.createElement('canvas'); img.width = SALA.largura; img.height = SALA.altura;
   const c = img.getContext('2d'), { largura: L, altura: A } = SALA;
-  // tábuas do piso
-  c.fillStyle = '#b98a5c'; c.fillRect(0, PAREDE, L, A);
-  for (let y = PAREDE, i = 0; y < A; y += 34, i++) {
-    c.fillStyle = i % 2 ? 'rgba(255,236,200,.10)' : 'rgba(70,40,20,.07)'; c.fillRect(0, y, L, 34);
-    c.fillStyle = 'rgba(70,40,20,.28)'; c.fillRect(0, y, L, 1.5);
-    for (let x = (i % 3) * 90 + 40; x < L; x += 270) c.fillRect(x, y, 1.5, 34);
-  }
+  c.save(); c.beginPath(); c.rect(0, PAREDE, L, A - PAREDE); c.clip(); c.translate(0, PAREDE); PISOS[d.piso](c, L, A - PAREDE); c.restore();
   // papel de parede, lambri e rodapé
-  c.fillStyle = '#2c5a48'; c.fillRect(0, 0, L, PAREDE);
-  c.fillStyle = 'rgba(246,236,216,.07)'; for (let x = 0; x < L; x += 44) c.fillRect(x, 0, 20, PAREDE);
+  c.save(); c.beginPath(); c.rect(0, 0, L, 146); c.clip(); PAREDES[d.parede](c, L, 146); c.restore();
   c.fillStyle = '#9a6238'; c.fillRect(0, 146, L, PAREDE - 146); c.fillStyle = '#b37748'; for (let x = 6; x < L; x += 62) c.fillRect(x, 156, 50, 36);
   c.fillStyle = '#6e4426'; c.fillRect(0, 142, L, 6); c.fillRect(0, PAREDE - 7, L, 9);
   c.fillStyle = 'rgba(30,15,5,.18)'; c.fillRect(0, PAREDE + 2, L, 12);
@@ -53,7 +84,7 @@ function pintarSala() {
     c.fillStyle = '#f6ecd8'; c.fillRect(x - 2, 35, 4, 82); c.fillRect(x - 41, 74, 82, 4); caixa(c, x - 54, 121, 108, 9, 3, '#fff');
   }
   // tapete da sala e tapetinho da saída
-  bola(c, 560, 455, 190, '#c8323a', 82); bola(c, 560, 455, 174, '#f6ecd8', 72); bola(c, 560, 455, 162, '#a82630', 64); bola(c, 560, 455, 70, '#c8323a', 28);
+  c.save(); c.translate(TAPETE.x, TAPETE.y); TAPETES[d.tapete](c); c.restore();
   const s = TAPETE_SAIDA; caixa(c, s.x - 72, s.y - 28, 144, 58, 8, '#2f7a4b'); c.strokeStyle = '#f6ecd8'; c.lineWidth = 2.5; c.strokeRect(s.x - 64, s.y - 20, 128, 42);
   c.fillStyle = '#f6ecd8'; c.font = '700 20px "DM Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Saída', s.x, s.y + 2);
   brilho(c, LAREIRA.x, LAREIRA.y + 30, 260, 'rgba(255,180,80,.38)'); brilho(c, BANCADA.x, BANCADA.y - 30, 220, 'rgba(255,215,130,.30)');

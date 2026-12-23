@@ -100,7 +100,7 @@ legend { font-weight: 700; padding: 0 0 6px; }
   padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left)); }
 #vila header strong { font: 600 1.55rem/44px var(--titulo); background: rgb(18 56 41 / .95); padding: 0 16px; border-radius: 10px; }
 .onde { display: flex; flex-wrap: wrap; min-width: 0; gap: 8px; }
-#sair-casa, .acoes-vila > button:not(.principal) { background: rgb(18 56 41 / .95); pointer-events: auto; }
+#sair-casa, #decorar, .acoes-vila > button:not(.principal) { background: rgb(18 56 41 / .95); pointer-events: auto; }
 /* z-index 2: os emotes continuam à mão com o palco aberto */
 .acoes-vila { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; pointer-events: none; }
 .acoes-vila > * { pointer-events: auto; }
@@ -233,7 +233,10 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
   .acoes-vila { bottom: calc(66px + env(safe-area-inset-bottom)); }
   #palco { padding-bottom: calc(122px + env(safe-area-inset-bottom)); } /* espaço para emotes e chat */
   #loja-itens, #loja-itens.muitos { grid-template-columns: repeat(4, 1fr); }
-  .onde strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  /* lugar em cima, botões da casa lado a lado embaixo (podem passar por baixo do saldo) */
+  .onde { display: grid; grid-template-columns: auto auto; justify-content: start; }
+  .onde button { white-space: nowrap; }
+  .onde strong { grid-column: 1 / -1; justify-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(100%, 44vw); }
   #saldo { margin-right: 6px; padding: 0 10px; }
   #emotes canvas { width: 54px; height: 61px; }
   #emotes button { padding: 4px 1px 6px; font-size: .72rem; }

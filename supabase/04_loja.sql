@@ -27,7 +27,13 @@ insert into public.itens (id, preco) values
   ('gorro-iglu', 10), ('gorro-seta', 10), ('acessorio-torcida', 8), ('acessorio-relogio', 12),
   ('acessorio-esqui', 8), ('acessorio-bolas', 6), ('acessorio-mascara', 14), ('acessorio-meia', 6),
   ('gorro-boina', 8), ('acessorio-coracao', 8), ('acessorio-galante', 10),
-  ('gorro-roqueiro', 10), ('gorro-doutora', 8), ('acessorio-granada', 12), ('acessorio-manopla', 16)
+  ('gorro-roqueiro', 10), ('gorro-doutora', 8), ('acessorio-granada', 12), ('acessorio-manopla', 16),
+  -- coisas para casa, da Tia Poltrona (também "parte-valor"; ver js/decoracao.js)
+  ('parede-noite', 8), ('parede-bengala', 6), ('parede-floral', 8), ('piso-xadrez', 8),
+  ('piso-carpete', 6), ('piso-gelo', 10), ('tapete-estrela', 6), ('tapete-biscoito', 8),
+  ('tapete-persa', 8), ('sofa-florido', 10), ('sofa-balanco', 8), ('sofa-pufes', 6),
+  ('canto-piano', 14), ('canto-aquario', 10), ('canto-fliperama', 14), ('quadro-retrato', 6),
+  ('quadro-cuco', 8), ('luz-pisca', 6), ('luz-globo', 14)
 on conflict (id) do update set preco = excluded.preco;
 
 -- Cada moeda do mapa tem um número. A chave dupla (pessoa, moeda) é o que
@@ -51,10 +57,17 @@ create table if not exists public.compras (
   primary key (participante_id, item)
 );
 
+-- A decoração da casa de cada um: { "piso": "gelo", "tapete": "estrela", ... }
+create table if not exists public.casas (
+  participante_id int primary key references public.participantes(id) on delete cascade,
+  decoracao       jsonb not null
+);
+
+alter table public.casas   enable row level security;
 alter table public.itens   enable row level security;
 alter table public.coletas enable row level security;
 alter table public.compras enable row level security;
-revoke all on public.itens, public.coletas, public.compras from anon, authenticated;
+revoke all on public.itens, public.coletas, public.compras, public.casas from anon, authenticated;
 
 -- As estrelas escondidas (41 a 45 e 76 a 80) valem 5. As outras valem 1.
 create or replace function public._saldo(p_id int)
@@ -129,6 +142,37 @@ begin
   return found;
 end $$;
 
+-- Guarda a decoração, conferindo se cada peça à venda foi mesmo comprada.
+create or replace function public.salvar_casa(p_token uuid, p_decoracao jsonb)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare v_eu int := public._quem(p_token);
+begin
+  if v_eu is null or p_decoracao is null or jsonb_typeof(p_decoracao) <> 'object' or length(p_decoracao::text) > 500 then
+    return false;
+  end if;
+  if exists (
+    select 1 from jsonb_each_text(p_decoracao) d
+    join public.itens i on i.id = d.key || '-' || d.value
+    where not exists (select 1 from public.compras c where c.participante_id = v_eu and c.item = i.id)
+  ) then return false; end if;
+  insert into public.casas (participante_id, decoracao) values (v_eu, p_decoracao)
+  on conflict (participante_id) do update set decoracao = excluded.decoracao;
+  return true;
+end $$;
+
+-- As casas de todo mundo de uma vez: { "1": {...}, "7": {...} }. Assim, entrar
+-- na casa de alguém não precisa esperar o banco.
+create or replace function public.casas_decoradas(p_token uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if public._quem(p_token) is null then return null; end if;
+  return (select coalesce(jsonb_object_agg(participante_id, decoracao), '{}'::jsonb) from public.casas);
+end $$;
+
 -- Só organizador, no SQL Editor. Apaga moedas e compras de TODO MUNDO: serve
 -- para limpar os testes antes da festa.
 create or replace function public.zerar_loja()
@@ -138,6 +182,7 @@ as $$
 begin
   delete from public.compras where true;
   delete from public.coletas where true;
+  delete from public.casas where true;
   -- quem vestia uma peça comprada fica sem ela
   update public.participantes p set avatar = p.avatar || (
     select jsonb_object_agg(a.key, case a.key when 'madeira' then 'carvalho' else 'nenhum' end) from jsonb_each_text(p.avatar) a join public.itens i on i.id = a.key || '-' || a.value)
@@ -148,8 +193,9 @@ end $$;
 
 revoke execute on function
   public._saldo(int), public.minha_carteira(uuid), public.pegar_moeda(uuid, int),
-  public.comprar(uuid, text), public.zerar_loja()
+  public.comprar(uuid, text), public.salvar_casa(uuid, jsonb), public.casas_decoradas(uuid), public.zerar_loja()
 from public, anon, authenticated;
 grant execute on function
-  public.minha_carteira(uuid), public.pegar_moeda(uuid, int), public.comprar(uuid, text)
+  public.minha_carteira(uuid), public.pegar_moeda(uuid, int), public.comprar(uuid, text),
+  public.salvar_casa(uuid, jsonb), public.casas_decoradas(uuid)
 to anon, authenticated;

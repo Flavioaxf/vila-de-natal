@@ -16,6 +16,7 @@ export const NEVE = { x: 1135, y: 872 };
 export const ARCO = { x: 1400, y: 1350, meia: 62 };
 export const LOJA = { x: 1650, y: 1120 };
 export const ADERECOS = { x: 1165, y: 1120 }; // a loja do Seu Cabideiro, do outro lado da árvore
+export const MOVEIS = { x: 1105, y: 1305 }; // a loja da Tia Poltrona, entre a praça e a fogueira
 export const CABANA = { x: 2692, y: 345 }; // no canto da floresta, longe de tudo
 export const noGelo = (x, y) => ((x - LAGO.x) / LAGO.rx) ** 2 + ((y - LAGO.y) / LAGO.ry) ** 2 < 1;
 
@@ -132,7 +133,7 @@ export function criarMapa(participantes) {
     chao(ARCO.x - ARCO.meia, ARCO.y, 7, 8), chao(ARCO.x + ARCO.meia, ARCO.y, 7, 8),
     chao(TELAO.x, TELAO.y, TELAO.largura / 2 + 8, 26),
     chao(ARVORE.x, ARVORE.y + 48, 118, 88), // a árvore e a pilha de presentes na frente dela
-    chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38), chao(ADERECOS.x, ADERECOS.y, 78, 36), chao(CABANA.x, CABANA.y, 62, 52),
+    chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38), chao(ADERECOS.x, ADERECOS.y, 78, 36), chao(MOVEIS.x, MOVEIS.y, 80, 34), chao(CABANA.x, CABANA.y, 62, 52),
   ];
 
   const grade = criarGrade(obstaculos, MUNDO, 170);
@@ -199,10 +200,11 @@ function tracarCaminhos(casas, fileiras) {
   const ate = (pontos, r = 15) => lista.push(trilha(pontos.reverse(), r, { abre: 10, semente: pontos[0][0] }));
   ate([[1130, 850], [1088, 800], [1082, 765], [1030, 728]]); ate([[1670, 850], [1706, 800], [1696, 755], [1690, 722]]);
   ate([[1398, 1500], [1330, 1512], [1262, 1488], [1200, 1484]], 17); ate([[1398, 1478], [1450, 1482], [1490, 1452], [1522, 1440]], 17);
+  ate([[1196, 1200], [1212, 1262], [1186, 1326], [1112, 1334]], 16);
   ate([[1404, 1650], [1362, 1690], [1318, 1738], [1268, 1736]]);
   return lista;
 }
-export const CLAREIRAS = [{ x: FOGUEIRA.x, y: FOGUEIRA.y + 16, rx: 138, ry: 66 }, { x: RENA.x, y: RENA.y + 8, rx: 128, ry: 38 }, { x: SINO.x - 14, y: SINO.y + 6, rx: 86, ry: 32 }, { x: FOGOS.x, y: FOGOS.y + 16, rx: 66, ry: 34 }];
+export const CLAREIRAS = [{ x: FOGUEIRA.x, y: FOGUEIRA.y + 16, rx: 138, ry: 66 }, { x: RENA.x, y: RENA.y + 8, rx: 128, ry: 38 }, { x: SINO.x - 14, y: SINO.y + 6, rx: 86, ry: 32 }, { x: FOGOS.x, y: FOGOS.y + 16, rx: 66, ry: 34 }, { x: MOVEIS.x, y: MOVEIS.y + 18, rx: 112, ry: 30 }];
 
 // O ponto (x, y) fica a menos de "folga" da beira de algum caminho?
 export function noCaminho(caminhos, x, y, folga = 0) {
@@ -213,7 +215,7 @@ export function noCaminho(caminhos, x, y, folga = 0) {
 // cairiam em cima de rua, casa, atração ou outro enfeite.
 function espalharEnfeites({ casas, caminhos, postes, pinheiros }) {
   const r = sorteador(1225), lista = [], TIPOS = ['arbusto', 'arbusto', 'bengala', 'pedra', 'monte', 'toco', 'neve'];
-  const atracoes = [RENA, SINO, FOGUEIRA, FOGOS, LAGO, CABANA];
+  const atracoes = [RENA, SINO, FOGUEIRA, FOGOS, LAGO, CABANA, MOVEIS];
   for (let i = 0; i < 1500 && lista.length < 90; i++) {
     const x = 90 + r() * (MUNDO.largura - 180), y = 250 + r() * (MUNDO.altura - 320), tipo = TIPOS[Math.floor(r() * TIPOS.length)], k = r();
     const livre = Math.hypot((x - PRACA.x) / (PRACA.rx + 50), (y - PRACA.y) / (PRACA.ry + 45)) > 1

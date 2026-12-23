@@ -12,6 +12,7 @@ import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
 import { CABIDEIRO } from './cabideiro.js';
+import { POLTRONA } from './poltrona.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXTO = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
@@ -199,7 +200,10 @@ const COMODA = {
     tem: (n) => `${n} já é seu. Está em Emotes e itens.`, comprou: (n) => `Prontinho! ${n} está em Emotes e itens.`,
   },
 };
-const LOJAS = { comoda: COMODA, cabideiro: CABIDEIRO };
+// Quem vende coisas de usar diz também: peca(id) -> { parte, valor }, onde a peça
+// vai ('avatar' ou 'casa') e o nome dos botões.
+Object.assign(CABIDEIRO, { onde: 'avatar', peca, verbos: { por: 'Vestir', tirar: 'Tirar', usando: 'Vestindo' } });
+const LOJAS = { comoda: COMODA, cabideiro: CABIDEIRO, poltrona: POLTRONA };
 
 // A relíquia clicada vem para a frente, grande.
 function aproximar(c, t, vista, desde) {
@@ -208,8 +212,8 @@ function aproximar(c, t, vista, desde) {
   c.save(); c.translate(vista.x + (L / 2 - vista.x) * q, vista.y + (248 - vista.y) * q); c.scale(s, s); vista.desenhar(c); c.restore();
 }
 
-// ganchos: avatar(), carteira(), comprar(id) -> { ok, erro }, acharamMamulengo(),
-//          vestir(peca ou null, parte) -> deu certo?
+// ganchos: avatar(), casa(), carteira(), comprar(id) -> { ok, erro }, acharamMamulengo(),
+//          usar(onde, peca ou null, parte) -> deu certo?
 export function criarLoja(ganchos) {
   const janela = $('loja'), lista = $('loja-itens'), botao = $('loja-comprar');
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -217,15 +221,15 @@ export function criarLoja(ganchos) {
 
   const dizer = (texto) => { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; };
   const uma = (falas) => falas[Math.floor(Math.random() * falas.length)];
-  const vestindo = (id) => { const p = peca(id); return !!p && ganchos.avatar()[p.parte] === p.valor; };
+  const vestindo = (id) => { const p = loja.peca?.(id); return !!p && ganchos[loja.onde]()[p.parte] === p.valor; };
   function pintarEstado() {
     const k = ganchos.carteira();
     $('loja-saldo').textContent = moedas(k?.saldo ?? 0);
-    for (const x of cartoes) { const meu = k.itens.has(x.id); x.b.setAttribute('aria-pressed', x.id === escolhido); x.preco.textContent = vestindo(x.id) ? 'Vestindo' : meu ? 'É seu' : k.precos[x.id]; x.preco.classList.toggle('preco', !meu); }
+    for (const x of cartoes) { const meu = k.itens.has(x.id); x.b.setAttribute('aria-pressed', x.id === escolhido); x.preco.textContent = vestindo(x.id) ? loja.verbos.usando : meu ? 'É seu' : k.precos[x.id]; x.preco.classList.toggle('preco', !meu); }
     const meu = k.itens.has(escolhido);
-    botao.hidden = !escolhido || (meu && !peca(escolhido)); 
+    botao.hidden = !escolhido || (meu && !loja.peca);
     if (botao.hidden) return;
-    botao.textContent = !meu ? `Comprar por ${k.precos[escolhido]}` : vestindo(escolhido) ? 'Tirar' : 'Vestir';
+    botao.textContent = !meu ? `Comprar por ${k.precos[escolhido]}` : vestindo(escolhido) ? loja.verbos.tirar : loja.verbos.por;
     botao.disabled = ocupado || (!meu && k.saldo < k.precos[escolhido]);
   }
   function escolher(id) {
@@ -236,7 +240,7 @@ export function criarLoja(ganchos) {
   botao.onclick = async () => {
     const id = escolhido, qual = loja; ocupado = true; botao.disabled = true;
     if (ganchos.carteira().itens.has(id)) { // já é dele: vestir ou tirar
-      const p = peca(id), tirar = vestindo(id), ok = await ganchos.vestir(tirar ? null : p, p.parte);
+      const p = loja.peca(id), tirar = vestindo(id), ok = await ganchos.usar(loja.onde, tirar ? null : p, p.parte);
       if (qual === loja) dizer(!ok ? 'A conexão falhou. Tente de novo.' : tirar ? qual.falas.tirou : uma(qual.falas.vestiu));
     } else {
       const r = await ganchos.comprar(id);
@@ -258,30 +262,31 @@ export function criarLoja(ganchos) {
     aberta: () => janela.open, fechar: () => janela.close(),
     // Falso quando o banco ainda não tem os itens desta loja.
     pronta: (qual) => { const k = ganchos.carteira(); return !!k && Object.keys(k.precos).some(LOJAS[qual].vende); },
-    abrir(qual) {
+    // soMeus: mostra só o que já comprei (é o botão "Decorar" de dentro de casa)
+    abrir(qual, soMeus = false) {
       loja = LOJAS[qual];
       const k = ganchos.carteira(); escolhido = vista = null;
-      $('loja-titulo').textContent = loja.titulo; $('loja-referencias').replaceChildren(...botoesDasReliquias());
-      cartoes = Object.keys(k.precos).filter(loja.vende).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {
+      $('loja-titulo').textContent = soMeus ? 'Decorar minha casa' : loja.titulo; $('loja-referencias').replaceChildren(...botoesDasReliquias());
+      cartoes = Object.keys(k.precos).filter((id) => loja.vende(id) && (!soMeus || k.itens.has(id))).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {
         const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span'), preco = document.createElement('b');
         b.type = 'button'; nome.textContent = loja.nome(id); b.append(cv, nome, preco); b.onclick = () => escolher(id);
         return { id, b, preco, cv };
       });
       const grupos = (loja.grupos ?? [[null, '']]).flatMap(([titulo, comeco]) => {
-        const deste = cartoes.filter((x) => x.id.startsWith(comeco)).map((x) => x.b);
+        const deste = cartoes.filter((x) => [].concat(comeco).some((p) => x.id.startsWith(p))).map((x) => x.b);
         if (!titulo || !deste.length) return deste;
         const h = document.createElement('h3'); h.textContent = titulo; return [h, ...deste];
       });
       lista.replaceChildren(...grupos); lista.classList.toggle('muitos', cartoes.length > 7);
       pintarEstado(); janela.showModal(); janela.scrollTop = 0;
-      dizer(uma(cartoes.some((x) => k.itens.has(x.id)) ? loja.falas.volta : loja.falas.ola));
+      dizer(uma(soMeus ? loja.falas.minhaCasa : cartoes.some((x) => k.itens.has(x.id)) ? loja.falas.volta : loja.falas.ola));
       const c = prepararCanvas($('loja-tela'), L, A), telas = cartoes.map((x) => ({ id: x.id, c: prepararCanvas(x.cv, 64, 72) })), inicio = performance.now();
       let vez = 0;
       const quadro = (agora) => {
         if (!janela.open) return;
         vez++;
         const t = calma ? 0 : agora, avatar = ganchos.avatar();
-        loja.cena(c, t, agora < falaAte, { avatar, escolhido });
+        loja.cena(c, t, agora < falaAte, { avatar, casa: ganchos.casa(), escolhido, quieta: agora - Math.max(falaAte, inicio) });
         if (vista) aproximar(c, t, vista, desde);
         // com muitas miniaturas, cada quadro refaz só um terço: leve em celular
         for (const [i, x] of telas.entries()) { if (telas.length > 7 && vez > 3 && (i + vez) % 3) continue; x.c.clearRect(0, 0, 64, 72); x.c.save(); loja.miniatura(x.c, x.id, avatar, agora, Math.max(0, agora - inicio)); x.c.restore(); }
