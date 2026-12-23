@@ -122,15 +122,26 @@ function cena(c, t, falando, { avatar, escolhido }) {
 
 export const CABIDEIRO = {
   titulo: 'Adereços do Seu Cabideiro', referencias: REFERENCIAS, cena,
+  grupos: [['Corpo', 'madeira-'], ['Na cabeça', 'gorro-'], ['Acessórios', 'acessorio-']], // [título, começo do id]
   vende: (id) => !!peca(id), nome: (id) => peca(id).nome,
   miniatura(c, id, avatar, t) { const p = peca(id); c.translate(32, 67); c.scale(0.5, 0.5); desenharAvatar(c, { ...avatar, [p.parte]: p.valor }, 0, 0, { escala: 1, t }); },
   falas: {
     ola: ['Hum. Dá para salvar. Escolha uma peça e olhe no espelho.', 'Entre, entre. Alguém precisa cuidar desse visual.', 'Já vi armário pior. Não muitos.'],
     volta: ['Voltou! Eu sabia que uma peça só não ia bastar.', 'Olha quem voltou, e quase apresentável.'],
     oferece: (n, m) => `${n}. Olhe no espelho e me diga se não são ${m} bem gastas.`,
-    falta: (n, m, f) => `${n} custa ${m}. Faltam ${f}, mas olhar no espelho é de graça.`,
-    tem: (n) => `${n} já é seu. Use com moderação. Ou não.`,
-    comprou: (n) => `${n}, excelente. Agora é só vestir.`,
+    // comentário próprio de algumas peças (sempre indireto, sem explicar a piada)
+    sobre: {
+      'gorro-boina': 'Boina verde, recém-chegada. Dessas eu nunca vendo uma só: elas andam em bando.',
+      'acessorio-coracao': 'Sobre este colar eu só falo bem. Já vi muita guerra começar por menos.',
+      'acessorio-galante': 'Cuidado com este bigode. Já teve gente suspirando só de abrir a caixa.',
+      'acessorio-granada': 'Um mestre das fantasias já vestiu este par. Só não recomendo para quem tem pavio curto.',
+      'acessorio-manopla': 'Seis joias numa luva só. Por favor, não estale os dedos aqui dentro.',
+      'gorro-roqueiro': 'Isso não é peruca, é rock na veia. Fica ótima em foto no espelho.',
+      'gorro-doutora': 'Cartola de rena estudada. Se elogiar, ela finge que nem ligou.',
+    },
+    falta: (n, m, f) => `${n}: ${m}. Faltam ${f}, mas olhar no espelho é de graça.`,
+    tem: (n) => `${n}? Já é seu. Use com moderação. Ou não.`,
+    comprou: (n) => `${n}: excelente escolha. Agora é só vestir.`,
     vestiu: ['Agora sim!', 'Que diferença. Eu me emociono.', 'Caiu como uma luva. E olha que é um armário.'], tirou: 'Já vai tirar? Bom, o gosto é seu.',
   },
 };

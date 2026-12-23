@@ -20,7 +20,14 @@ insert into public.itens (id, preco) values
   ('gorro-aureola', 6), ('gorro-unicornio', 8), ('gorro-pirata', 8),
   ('gorro-mago', 10), ('gorro-pinheirinho', 10), ('gorro-astronauta', 14),
   ('acessorio-perolas', 6), ('acessorio-monoculo', 6), ('acessorio-faixa', 8),
-  ('acessorio-paleto', 10), ('acessorio-capa', 12), ('acessorio-asas', 14)
+  ('acessorio-paleto', 10), ('acessorio-capa', 12), ('acessorio-asas', 14),
+  -- segunda leva
+  ('madeira-metal', 14), ('madeira-gelo', 16), ('madeira-fogo', 20), ('madeira-terra', 14),
+  ('gorro-capitao', 8), ('gorro-quepe', 10), ('gorro-pinguim', 8), ('gorro-embrulho', 6),
+  ('gorro-iglu', 10), ('gorro-seta', 10), ('acessorio-torcida', 8), ('acessorio-relogio', 12),
+  ('acessorio-esqui', 8), ('acessorio-bolas', 6), ('acessorio-mascara', 14), ('acessorio-meia', 6),
+  ('gorro-boina', 8), ('acessorio-coracao', 8), ('acessorio-galante', 10),
+  ('gorro-roqueiro', 10), ('gorro-doutora', 8), ('acessorio-granada', 12), ('acessorio-manopla', 16)
 on conflict (id) do update set preco = excluded.preco;
 
 -- Cada moeda do mapa tem um número. A chave dupla (pessoa, moeda) é o que
@@ -133,7 +140,7 @@ begin
   delete from public.coletas where true;
   -- quem vestia uma peça comprada fica sem ela
   update public.participantes p set avatar = p.avatar || (
-    select jsonb_object_agg(a.key, 'nenhum') from jsonb_each_text(p.avatar) a join public.itens i on i.id = a.key || '-' || a.value)
+    select jsonb_object_agg(a.key, case a.key when 'madeira' then 'carvalho' else 'nenhum' end) from jsonb_each_text(p.avatar) a join public.itens i on i.id = a.key || '-' || a.value)
   where jsonb_typeof(p.avatar) = 'object'
     and exists (select 1 from jsonb_each_text(p.avatar) a join public.itens i on i.id = a.key || '-' || a.value);
   return 'Loja zerada: todos voltam a ter 0 moedas.';

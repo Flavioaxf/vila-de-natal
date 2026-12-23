@@ -19,6 +19,7 @@ const mistura = (a, b, k) => a + (b - a) * k;
 const acaso = (i) => { const v = sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 // loja: true = precisa comprar (o preço está no banco)
+// cobreMao: a pessoa enfia a mão DENTRO do objeto, então a luva não aparece
 // dura: quanto o uso leva (ms); verbo: texto do botão
 // guarda/usa: onde a mão fica ([x, y] a partir do chão) e quanto o objeto gira
 // desenhar(c, ms, desvira): origem na mão; ms = -1 quando só está segurando.
@@ -39,7 +40,7 @@ export const UTENSILIOS = {
     },
   },
   mao: {
-    loja: true, nome: 'Mão nº 1', verbo: 'Torcer', dura: 2600,
+    loja: true, cobreMao: true, nome: 'Mão nº 1', verbo: 'Torcer', dura: 2600,
     guarda: { mao: [40, -40], gira: 0.1 },
     usa: (ms) => ({ mao: [42 + sin(ms / 130) * 9, -70 - abs(cos(ms / 130)) * 5], gira: 0.12 + sin(ms / 130) * 0.42, cresce: 1.3 }),
     desenhar(c, ms, desvira) {

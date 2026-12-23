@@ -32,7 +32,7 @@ Quem está marcado como organizador vê um botão vermelho com o próximo passo 
 
 ## Moedas e loja
 
-São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) e 10 estrelas escondidas (valem 5). O total é 120, e comprar tudo custa 167 (55 na Dona Cômoda, 112 no Seu Cabideiro): cada um precisa escolher. O saldo é calculado no banco.
+São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) e 10 estrelas escondidas (valem 5). O total é 120, e comprar tudo custa 409 (55 na Dona Cômoda, 354 no Seu Cabideiro): cada um precisa escolher. O saldo é calculado no banco.
 
 - **Antes da festa, para apagar as moedas dos testes:** `select public.zerar_loja();`
 - **Mudar um preço:** `update public.itens set preco = 7 where id = 'confete';`

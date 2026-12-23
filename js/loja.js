@@ -231,7 +231,7 @@ export function criarLoja(ganchos) {
   function escolher(id) {
     const k = ganchos.carteira(), preco = k.precos[id], nome = loja.nome(id), { falas } = loja;
     escolhido = id; vista = null; pintarEstado();
-    dizer(k.itens.has(id) ? falas.tem(nome) : k.saldo < preco ? falas.falta(nome, moedas(preco), preco - k.saldo) : falas.oferece(nome, moedas(preco)));
+    dizer(k.itens.has(id) ? falas.tem(nome) : k.saldo < preco ? falas.falta(nome, moedas(preco), preco - k.saldo) : falas.sobre?.[id] ?? falas.oferece(nome, moedas(preco)));
   }
   botao.onclick = async () => {
     const id = escolhido, qual = loja; ocupado = true; botao.disabled = true;
@@ -267,16 +267,24 @@ export function criarLoja(ganchos) {
         b.type = 'button'; nome.textContent = loja.nome(id); b.append(cv, nome, preco); b.onclick = () => escolher(id);
         return { id, b, preco, cv };
       });
-      lista.replaceChildren(...cartoes.map((x) => x.b)); lista.classList.toggle('muitos', cartoes.length > 7);
+      const grupos = (loja.grupos ?? [[null, '']]).flatMap(([titulo, comeco]) => {
+        const deste = cartoes.filter((x) => x.id.startsWith(comeco)).map((x) => x.b);
+        if (!titulo || !deste.length) return deste;
+        const h = document.createElement('h3'); h.textContent = titulo; return [h, ...deste];
+      });
+      lista.replaceChildren(...grupos); lista.classList.toggle('muitos', cartoes.length > 7);
       pintarEstado(); janela.showModal(); janela.scrollTop = 0;
       dizer(uma(cartoes.some((x) => k.itens.has(x.id)) ? loja.falas.volta : loja.falas.ola));
       const c = prepararCanvas($('loja-tela'), L, A), telas = cartoes.map((x) => ({ id: x.id, c: prepararCanvas(x.cv, 64, 72) })), inicio = performance.now();
+      let vez = 0;
       const quadro = (agora) => {
         if (!janela.open) return;
+        vez++;
         const t = calma ? 0 : agora, avatar = ganchos.avatar();
         loja.cena(c, t, agora < falaAte, { avatar, escolhido });
         if (vista) aproximar(c, t, vista, desde);
-        for (const x of telas) { x.c.clearRect(0, 0, 64, 72); x.c.save(); loja.miniatura(x.c, x.id, avatar, agora, Math.max(0, agora - inicio)); x.c.restore(); }
+        // com muitas miniaturas, cada quadro refaz só um terço: leve em celular
+        for (const [i, x] of telas.entries()) { if (telas.length > 7 && vez > 3 && (i + vez) % 3) continue; x.c.clearRect(0, 0, 64, 72); x.c.save(); loja.miniatura(x.c, x.id, avatar, agora, Math.max(0, agora - inicio)); x.c.restore(); }
         requestAnimationFrame(quadro);
       };
       requestAnimationFrame(quadro);

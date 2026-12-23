@@ -85,6 +85,9 @@ async function aoEntrar(r) {
 
 // ===================== MONTAR O ARMÁRIO =====================
 let rascunho = null, guardaRoupa = OPCOES;
+// O que fica no lugar de uma peça tirada: o que a pessoa usava antes dela.
+const antesDaPeca = {};
+const semPeca = (parte) => antesDaPeca[parte] ?? (OPCOES[parte].nenhum ? 'nenhum' : AVATAR_PADRAO[parte]);
 
 // O que posso vestir: tudo o que é de graça e as peças que comprei. (Sem a
 // carteira não dá para saber, então fica também o que já estou usando.)
@@ -96,7 +99,7 @@ function meuGuardaRoupa(av) {
 function abrirArmario() {
   rascunho = { ...(sessao.eu.avatar ?? avatarAleatorio()) };
   guardaRoupa = meuGuardaRoupa(rascunho);
-  for (const parte of Object.keys(guardaRoupa)) if (!guardaRoupa[parte][rascunho[parte]]) rascunho[parte] = 'nenhum';
+  for (const parte of Object.keys(guardaRoupa)) if (!guardaRoupa[parte][rascunho[parte]]) rascunho[parte] = semPeca(parte);
   $('armario-dica').hidden = !vila || !loja.pronta('cabideiro');
   $('armario-cancelar').hidden = !vila;
   $('armario-erro').textContent = '';
@@ -224,7 +227,9 @@ function colherMoedas() {
 const loja = criarLoja({
   avatar: () => sessao.eu.avatar, carteira: () => carteira,
   async vestir(p, parte) {
-    try { await vestirAvatar({ ...sessao.eu.avatar, [parte]: p?.valor ?? 'nenhum' }); return true; }
+    const usando = sessao.eu.avatar[parte];
+    if (p && !OPCOES[parte][usando]?.loja) antesDaPeca[parte] = usando;
+    try { await vestirAvatar({ ...sessao.eu.avatar, [parte]: p?.valor ?? semPeca(parte) }); return true; }
     catch (e) { console.error(e); return false; }
   },
   acharamMamulengo: () => !!vila?.cenario.mamulengo.emCasa,
