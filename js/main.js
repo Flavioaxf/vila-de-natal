@@ -116,7 +116,10 @@ function pintar(canvas, larg, alt, zoom, av) {
 }
 function pintarArmario() {
   pintar($('previa'), 200, 250, 1.95, rascunho);
-  pintarOpcoes(guardaRoupa, rascunho, (c, av, parte) => {
+  // As miniaturas ficam sempre na cor padrão (marrom, luvas verdes): a cor que a
+  // pessoa escolhe só aparece no boneco grande. Senão, tudo mudava a cada clique.
+  const { madeira, cor } = AVATAR_PADRAO, base = { ...rascunho, madeira, cor };
+  pintarOpcoes(guardaRoupa, base, (c, av, parte) => {
     // rosto e portas aparecem de perto: [zoom, altura do boneco que fica no meio]
     const [k, meio] = { rosto: [1.1, 63], porta: [1.05, 36] }[parte] ?? [0.54, 51];
     c.scale(k, k); desenharAvatar(c, av, 30 / k, 36 / k + meio, { escala: Math.ceil(k) });
@@ -124,7 +127,7 @@ function pintarArmario() {
 }
 
 $('armario-sortear').onclick = () => {
-  rascunho = avatarAleatorio();
+  Object.assign(rascunho, avatarAleatorio()); // muda o mesmo objeto: é nele que os botões mexem
   for (const r of document.querySelectorAll('#armario input')) r.checked = rascunho[r.name] === r.value;
   pintarArmario();
 };
