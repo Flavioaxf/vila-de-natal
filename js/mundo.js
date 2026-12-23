@@ -279,7 +279,7 @@ export class Tela {
     // Intercala objetos (já ordenados) e pessoas pela linha do chão.
     const pessoas = [...mundo.pessoas.values()]
       .filter((p) => p.local === eu.local && !p.voo && p.x > vis.x0 - 60 && p.x < vis.x1 + 60 && p.y > vis.y0 - 10 && p.y < vis.y1 + 130)
-      .concat(cenario.pinguim ?? [], (cenario.moedas ?? []).filter((m) => m.x > vis.x0 - 30 && m.x < vis.x1 + 30 && m.y > vis.y0 - 10 && m.y < vis.y1 + 90)).sort((a, b) => a.y - b.y);
+      .concat(cenario.pinguim ?? [], cenario.mamulengo?.aqui(agora) ?? [], (cenario.moedas ?? []).filter((m) => m.x > vis.x0 - 30 && m.x < vis.x1 + 30 && m.y > vis.y0 - 10 && m.y < vis.y1 + 90)).sort((a, b) => a.y - b.y);
     const t = this.calma ? 0 : agora;
     cenario.falante.olhar = eu; // cada pessoa vê o Armando olhando para ela
     let i = 0;
@@ -298,6 +298,7 @@ export class Tela {
     for (const p of gente) this.#nome(p, p === eu);
     for (const p of gente) this.#balao(p, 122 + p.alto, agora, vis);
     this.#balao(cenario.falante, 112, agora, vis);
+    if (cenario.mamulengo) this.#balao(cenario.mamulengo, 104, agora, vis);
 
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (!this.calma) cenario.ceu?.(c, this.larg, this.alt, (x, y) => [(x - camera.x) * zoom, (y - camera.y) * zoom]);

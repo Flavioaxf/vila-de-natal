@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@600&family=DM+Sans:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/versao.js"></script>
 </head>
 <body>
 
@@ -43,8 +43,11 @@
       </div>
       <div class="armario-opcoes">
         <fieldset><legend>Madeira</legend><div id="op-madeira" class="opcoes"></div></fieldset>
+        <fieldset><legend>Portas</legend><div id="op-porta" class="opcoes"></div></fieldset>
+        <fieldset><legend>Rosto</legend><div id="op-rosto" class="opcoes"></div></fieldset>
         <fieldset><legend>Na cabeça</legend><div id="op-gorro" class="opcoes"></div></fieldset>
         <fieldset><legend>Acessório</legend><div id="op-acessorio" class="opcoes"></div></fieldset>
+        <fieldset><legend>Luvas e botas</legend><div id="op-cor" class="opcoes"></div></fieldset>
         <p id="armario-erro" class="erro" role="alert"></p>
         <div class="acoes">
           <button id="armario-cancelar" type="button">Cancelar</button>
@@ -74,7 +77,11 @@
         <fieldset><legend>Papel</legend><div id="op-papel" class="opcoes"></div></fieldset>
         <fieldset><legend>Estampa</legend><div id="op-estampa" class="opcoes"></div></fieldset>
       </div>
-      <div id="parte-fita"><div id="op-fita" class="opcoes" role="group" aria-label="Cor da fita"></div></div>
+      <div id="parte-fita">
+        <fieldset><legend>Cor da fita</legend><div id="op-fita" class="opcoes"></div></fieldset>
+        <fieldset><legend>Laço</legend><div id="op-laco" class="opcoes"></div></fieldset>
+        <fieldset><legend>Enfeite</legend><div id="op-enfeite" class="opcoes"></div></fieldset>
+      </div>
       <p id="bancada-erro" class="erro" role="alert"></p>
       <div class="acoes">
         <button id="bancada-voltar" type="button">Sair</button>

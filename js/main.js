@@ -2,7 +2,7 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA } from './mapa.js';
+import { criarMapa, acharCaminho, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, CABANA } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { Mundo, Tela, DURACAO_GESTO } from './mundo.js';
@@ -15,6 +15,7 @@ import { ATRACOES } from './atracoes.js';
 import { EMOTES, ehEmote, criarMenu, criarPlateia } from './emotes.js';
 import { UTENSILIOS, ehUtensilio, ALCANCE } from './utensilios.js';
 import { criarLoja, criarMoedas } from './loja.js';
+import { criarCabana, falaDoMamulengo, falaDaCabanaVazia, LOCAL_CABANA, ENTRADA_CABANA, SAIDA_CABANA, CAVALETE, CANTINHO } from './mamulengo.js';
 import { criarNoite } from './noite.js';
 
 const $ = (id) => document.getElementById(id);
@@ -102,7 +103,11 @@ function pintar(canvas, larg, alt, zoom, av) {
 }
 function pintarArmario() {
   pintar($('previa'), 200, 250, 1.95, rascunho);
-  pintarOpcoes(OPCOES, rascunho, (c, av) => { c.scale(0.54, 0.54); desenharAvatar(c, av, 55, 118, { escala: 1 }); });
+  pintarOpcoes(OPCOES, rascunho, (c, av, parte) => {
+    // rosto e portas aparecem de perto: [zoom, altura do boneco que fica no meio]
+    const [k, meio] = { rosto: [1.1, 63], porta: [1.05, 36] }[parte] ?? [0.54, 51];
+    c.scale(k, k); desenharAvatar(c, av, 30 / k, 36 / k + meio, { escala: Math.ceil(k) });
+  });
 }
 
 $('armario-sortear').onclick = () => {
@@ -282,20 +287,39 @@ async function trocarDeLugar(local, ponto) {
   await cortina(() => {
     if (vila !== esta) return;
     esta.mundo.mudarLocal(esta.eu, local, ponto);
-    esta.lugar = local ? criarCasa() : esta.cenario;
+    esta.lugar = local === LOCAL_CABANA ? (esta.cabana ??= criarCabana(esta.cenario.mamulengo, () => [...esta.mundo.pessoas.values()])) : local ? criarCasa() : esta.cenario;
     esta.tela.cortar();
     esta.movimentoPendente = true;
     const casa = esta.mapa.casas.find((k) => k.dono === local);
-    $('lugar').textContent = casa ? `Casa: ${casa.nome}` : 'Vila de Natal';
+    $('lugar').textContent = casa ? `Casa: ${casa.nome}` : local === LOCAL_CABANA ? 'Cabana abandonada' : 'Vila de Natal';
     $('sair-casa').hidden = !local;
   });
 }
 const entrarNaCasa = (casa) => trocarDeLugar(casa.dono, ENTRADA_CASA);
 function sairDaCasa() {
+  if (vila.eu.local === LOCAL_CABANA) return trocarDeLugar(0, { x: CABANA.x, y: CABANA.y + 30 });
   const casa = vila.mapa.casas.find((k) => k.dono === vila.eu.local);
   return trocarDeLugar(0, casa ? { x: casa.x, y: casa.y + 30 } : lugarDeChegada(vila.mapa.grade));
 }
 $('sair-casa').onclick = () => { if (vila.eu.local) sairDaCasa(); };
+
+// ===================== MAMULENGO =====================
+// n: a "vez" dele quando a pessoa clicou. Se demorou demais, ele já fugiu.
+function pegarMamulengo(n) {
+  const { eu, cenario } = vila, m = cenario.mamulengo;
+  if (m.emCasa) return;
+  if (!m.alcancado(n, eu)) { avisar('Quase! Já trocou de árvore.'); return; }
+  virarPara(m.x);
+  if (m.achado(eu.nome)) { registrar(null, `${eu.nome} achou o Mamulengo!`); vila.contarMamulengo = true; }
+}
+let falaMamulengo = Math.floor(Math.random() * 7);
+function conversarNaCabana() {
+  const { eu, lugar, mundo, cenario } = vila;
+  virarPara(CANTINHO.x);
+  if (!cenario.mamulengo.emCasa) { mundo.falar(eu, falaDaCabanaVazia()); return; }
+  const falas = falaDoMamulengo(eu.nome, [...mundo.pessoas.values()].filter((p) => p !== eu).map((p) => p.nome));
+  mundo.falar(lugar.falante, falas[falaMamulengo++ % falas.length]);
+}
 
 // Enfeite, não essencial: se falhar, a vila abre sem a pilha de presentes.
 async function atualizarArvore() {
@@ -347,6 +371,7 @@ async function abrirVila() {
     },
     aoMudarArvore: atualizarArvore,
   });
+  cenario.mamulengo.hora = vila.noite.agora;
   rede.entrar(cartao());
   atualizarArvore();
   carregarInventario();
@@ -361,6 +386,8 @@ async function abrirVila() {
     if (voava && !eu.voo) vila.movimentoPendente = true; // pousou: conta a todos onde parou
     voava = !!eu.voo;
     if (vila.movimentoPendente) mandarMovimento();
+    // recado importante: se não houver ficha agora, tenta de novo no próximo quadro
+    if (vila.contarMamulengo && vila.orcamento.gastar()) { vila.contarMamulengo = false; rede.enviar('mexer', { id: sessao.eu.id, o: 'mamulengo' }); }
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
     colherMoedas();
     if (loja.aberta() && !$('palco').hidden) loja.fechar(); // a premiação começou
@@ -393,7 +420,7 @@ function minhaRota() {
   vila.mundo.avancar();
   return [vila.eu, ...vila.eu.caminho].map((p) => [Math.round(p.x), Math.round(p.y)]);
 }
-const meuEstado = () => ({ ...cartao(), p: minhaRota(), l: vila.eu.local, mao: vila.eu.mao, i: vila.eu.item });
+const meuEstado = () => ({ ...cartao(), p: minhaRota(), l: vila.eu.local, mao: vila.eu.mao, i: vila.eu.item, m: vila.cenario.mamulengo.emCasa ? 1 : 0 });
 const lerItem = (i) => (ehUtensilio(String(i)) ? String(i) : null);
 const lerMao = (m) => (m ? normalizarEmbrulho(m) : null);
 
@@ -420,7 +447,12 @@ function receber(tipo, d) {
     return;
   }
   if (tipo === 'noite') { vila.noite.atualizar(); return; }
-  if (tipo === 'mexer') { const o = String(d.o); if (o === 'armando' || o === 'pinguim' || Object.hasOwn(ATRACOES, o) || /^p\d{1,3}$/.test(o)) vila.cenario.mexer(o, mundo.pessoas.get(id), mundo); return; }
+  if (tipo === 'mexer') {
+    const o = String(d.o), quem = mundo.pessoas.get(id);
+    if (o === 'mamulengo') { if (vila.cenario.mamulengo.achado(quem?.nome ?? 'você')) registrar(null, `${quem?.nome ?? 'Alguém'} achou o Mamulengo!`); return; }
+    if (o === 'armando' || o === 'pinguim' || Object.hasOwn(ATRACOES, o) || /^p\d{1,3}$/.test(o)) vila.cenario.mexer(o, quem, mundo);
+    return;
+  }
   vila.vistoEm.set(id, performance.now());
   let p = mundo.pessoas.get(id);
 
@@ -438,6 +470,7 @@ function receber(tipo, d) {
     mundo.seguir(p, rota);
     if (d.avatar) p.avatar = normalizarAvatar(d.avatar);
     if (tipo === 'oi') responderOi();
+    if (d.m) vila.cenario.mamulengo.emCasa = true; // já tinha sido achado antes de eu chegar
     if (tipo === 'estado') p.item = lerItem(d.i);
     if (tipo === 'usar' && lerItem(d.i)) {
       const item = lerItem(d.i), ate = item === 'neve' ? lerRota([d.a])?.[0] : null;
@@ -634,13 +667,20 @@ function oQueHaEm(destino) {
   let aoChegar = null;
   const perto = (o, meiaLargura, acima, abaixo = 0) => Math.abs(destino.x - o.x) < meiaLargura && destino.y > o.y - acima && destino.y < o.y + abaixo;
 
-  if (eu.local) {
+  if (eu.local === LOCAL_CABANA) {
+    if (perto(SAIDA_CABANA, 64, 30, 60)) { destino = { ...SAIDA_CABANA }; aoChegar = sairDaCasa; }
+    else if (perto(CANTINHO, 60, 130, 24)) { destino = { x: CANTINHO.x - 62, y: CANTINHO.y + 34 }; aoChegar = conversarNaCabana; }
+    else if (perto(CAVALETE, 92, 200, 8)) { destino = { x: CAVALETE.x + 20, y: CAVALETE.y + 34 }; aoChegar = () => mundo.falar(eu, '(Um armário? Uma pista? Quem desenhou isso?)'); }
+  } else if (eu.local) {
     if (perto(BANCADA, 118, 150, 6)) { destino = { x: BANCADA.x, y: BANCADA.y + 26 }; aoChegar = irParaBancada; }
     else if (perto(TAPETE_SAIDA, 76, 32, 60)) { destino = { ...TAPETE_SAIDA }; aoChegar = sairDaCasa; }
   } else {
     // Clicar em qualquer parte de uma casa leva até a porta e entra. (A da frente ganha.)
+    const [mam] = vila.cenario.mamulengo.aqui();
     const casa = vila.mapa.casas.filter((k) => perto(k, 86, 146)).sort((a, b) => b.y - a.y)[0];
-    if (casa) { destino = { x: casa.x, y: casa.y + 24 }; aoChegar = () => entrarNaCasa(casa); }
+    if (mam && !mam.balao && perto(mam, 40, 104, 14)) { const n = mam.vez(); destino = { x: mam.x + (mam.lado || 1) * 66, y: mam.y + 18 }; aoChegar = () => pegarMamulengo(n); }
+    else if (perto(CABANA, 78, 140, 8)) { destino = { x: CABANA.x, y: CABANA.y + 26 }; aoChegar = () => trocarDeLugar(LOCAL_CABANA, ENTRADA_CABANA); }
+    else if (casa) { destino = { x: casa.x, y: casa.y + 24 }; aoChegar = () => entrarNaCasa(casa); }
     else if (perto(LOJA, 100, 165, 8)) { destino = { x: Math.min(LOJA.x + 60, Math.max(LOJA.x - 60, eu.x)), y: LOJA.y + 34 }; aoChegar = abrirLoja; }
     else if (perto(ARMANDO, 50, 130)) {
       // para do lado de onde você veio; ele olha, dá tchau e fala

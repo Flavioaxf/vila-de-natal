@@ -319,6 +319,7 @@ export function criarNoite(ganchos) {
 
   return {
     atualizar,
+    agora: () => Date.now() + diferenca, // o relógio do servidor, igual para todos
     fechar() {
       vivo = false; clearInterval(segundo); clearInterval(ronda); document.removeEventListener('visibilitychange', aoVoltar);
       palco.esconder(); $('painel').close();

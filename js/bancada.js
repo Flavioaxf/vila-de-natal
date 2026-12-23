@@ -103,6 +103,7 @@ export function abrirBancada(dados, avatar, salvar) {
       if (parte === 'formato') { anim.por('caixa', 0.6); anim.ir('caixa', 1, 700, 0, elastico); }
       if (parte === 'papel' || parte === 'estampa') { anim.por('papel', 0); anim.ir('papel', 1, 900); }
       if (parte === 'fita') amarrar(0);
+      if (parte === 'laco' || parte === 'enfeite') { anim.por('laco', 0.4); anim.ir('laco', 1, 800, 0, elastico); }
     }
     function amarrar(espera) {
       for (const n of ['fitaV', 'fitaH', 'laco']) anim.por(n, 0);
@@ -252,16 +253,16 @@ function pintarFundo(c, ox, oy, emb) {
   c.fillStyle = 'rgba(246,236,216,.06)'; for (let x = Math.floor(x0 / 40) * 40; x < x0 + w; x += 40) c.fillRect(x, -oy, 18, oy + 238);
   // prateleira com os carretéis; o da fita escolhida fica maior
   c.fillStyle = '#6e4426'; c.fillRect(x0, 74, w, 9); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(x0, 83, w, 5);
-  Object.entries(EMBRULHO.fita).forEach(([nome, f], i) => {
-    const x = 34 + i * 33, r = nome === emb.fita ? 15 : 12;
+  Object.entries(EMBRULHO.fita).forEach(([nome, f], i, { length }) => { // o espaço se divide entre os que houver
+    const x = 26 + (i * 150) / (length - 1), r = nome === emb.fita ? 14 : 9.5;
     c.fillStyle = f.sombra; c.beginPath(); c.arc(x + 2, 74 - r, r, 0, Math.PI * 2); c.fill();
     c.fillStyle = f.cor; c.beginPath(); c.arc(x, 74 - r, r, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#9a6238'; c.beginPath(); c.arc(x, 74 - r, 4.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#9a6238'; c.beginPath(); c.arc(x, 74 - r, 3.6, 0, Math.PI * 2); c.fill();
   });
-  Object.entries(EMBRULHO.papel).forEach(([nome, p], i) => {
-    const x = 222 + i * 27, h = nome === emb.papel ? 58 : 46;
-    c.fillStyle = p.sombra; c.beginPath(); c.roundRect(x, 74 - h, 17, h, 5); c.fill();
-    c.fillStyle = p.cor; c.beginPath(); c.roundRect(x, 74 - h, 11, h, 5); c.fill();
+  Object.entries(EMBRULHO.papel).forEach(([nome, p], i, { length }) => {
+    const x = 206 + (i * 190) / (length - 1), h = nome === emb.papel ? 58 : 46;
+    c.fillStyle = p.sombra; c.beginPath(); c.roundRect(x, 74 - h, 15, h, 5); c.fill();
+    c.fillStyle = p.cor; c.beginPath(); c.roundRect(x, 74 - h, 10, h, 5); c.fill();
   });
   // tampo da mesa
   c.fillStyle = '#b37748'; c.fillRect(x0, 238, w, 62); c.fillStyle = '#c48a58'; c.fillRect(x0, 238, w, 4);

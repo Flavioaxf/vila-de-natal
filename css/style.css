@@ -46,6 +46,9 @@ textarea { display: block; width: 100%; margin-top: 6px; border: 0; padding: 10p
 
 .armario-conteudo { width: min(100%, 860px); margin: auto; display: grid; gap: 28px; grid-template-columns: 240px 1fr; align-items: center; padding-bottom: 40px; }
 .armario-previa { display: grid; justify-items: center; text-align: center; align-content: center; gap: 12px; }
+/* a prévia e o botão de salvar acompanham a rolagem: são muitas opções */
+.armario-previa { position: sticky; top: 34px; align-self: start; z-index: 1; }
+.armario-opcoes .acoes { position: sticky; bottom: -32px; padding: 10px 0; background: var(--verde); z-index: 1; }
 #previa { width: 200px; height: 250px; }
 .armario-opcoes { display: grid; gap: 16px; min-width: 0; }
 fieldset { border: 0; padding: 0; min-width: 0; }
@@ -73,7 +76,8 @@ legend { font-weight: 700; padding: 0 0 6px; }
 .parte-dentro { display: grid; gap: 8px; }
 .parte-dentro > label { font-weight: 700; }
 .parte-dentro textarea { margin: 0; }
-#parte-embrulho { display: grid; gap: 10px; }
+#parte-embrulho, #parte-fita { display: grid; gap: 10px; }
+#bancada-painel > .acoes { position: sticky; bottom: 0; padding-top: 8px; background: var(--verde); z-index: 1; }
 .botao { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--creme); color: var(--verde); font-weight: 700; cursor: pointer; }
 .escondido { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; padding: 0; }
 .parte-dentro .acoes:has(.escondido:focus-visible) .botao { outline: 3px solid var(--dourado); outline-offset: 2px; }
@@ -222,7 +226,7 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 
 @media (max-width: 700px) {
   .armario-conteudo { grid-template-columns: 1fr; gap: 18px; }
-  #previa { width: 140px; height: 175px; }
+  #previa { width: 112px; height: 140px; }
   #bancada-painel { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
   .acoes-vila { bottom: calc(66px + env(safe-area-inset-bottom)); }
   #palco { padding-bottom: calc(122px + env(safe-area-inset-bottom)); } /* espaço para emotes e chat */
@@ -234,7 +238,9 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
   #vila header strong { font-size: 1.25rem; padding: 0 12px; }
   #palco-indicados.muitos strong { font-size: .72rem; }
   #vila:has(#sair-casa:not([hidden])):not(:has(#palco:not([hidden]))) #avisos { top: calc(114px + env(safe-area-inset-top)); }
-  .armario-previa { gap: 6px; }
+  body > #nova-versao { bottom: calc(126px + env(safe-area-inset-bottom)); white-space: nowrap; }
+  .armario-previa { gap: 6px; background: var(--verde); padding: 10px 0 8px; top: -48px; /* desconta a margem do cartaz */ grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 18px; }
+  .armario-previa h1 { grid-column: 1 / -1; }
   .opcoes { flex-wrap: nowrap; overflow-x: auto; padding: 3px 3px 8px; }
   .opcao { flex: none; }
   .acoes .principal { flex: 1; }
@@ -244,3 +250,6 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
   .conversa-aberta #conversa:not(:empty) { display: block; }
 }
 @media (max-height: 480px) { #conversa { max-height: 24vh; } }
+
+/* Aviso de versão nova, para quem deixou a aba aberta (js/versao.js) */
+#nova-versao { position: fixed; z-index: 50; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); box-shadow: 0 4px 18px rgb(0 0 0 / .35); }

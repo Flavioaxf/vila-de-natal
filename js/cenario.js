@@ -7,10 +7,11 @@
 //     fundo para a frente junto com os avatares. Quem tem o pé mais embaixo na
 //     tela é desenhado por último; é isso que deixa passar por trás das casas.
 
-import { MUNDO, PRACA, TELAO, ARVORE, ARMANDO, RENA, SINO, FOGUEIRA, FOGOS, LAGO, NEVE, ARCO, CLAREIRAS, noCaminho, sorteador } from './mapa.js';
+import { MUNDO, CABANA, PRACA, TELAO, ARVORE, ARMANDO, RENA, SINO, FOGUEIRA, FOGOS, LAGO, NEVE, ARCO, CLAREIRAS, noCaminho, sorteador } from './mapa.js';
 import { criarArmando } from './armando.js';
 import { criarAtracoes, criarPorCima, criarPinguim, desenharFogos, rotaDoTreno, SHOW, VAGAS } from './atracoes.js';
 import { criarBarraca } from './loja.js';
+import { criarMamulengo, criarCabanaPorFora } from './mamulengo.js';
 import { desenharPresente, normalizarEmbrulho } from './presente.js';
 
 const LUZES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a'];
@@ -108,7 +109,7 @@ function pintarChao(mapa) {
   for (const p of mapa.pinheiros) bola(c, p.x + 8, p.y, 34 * p.tamanho, s, 10 * p.tamanho);
   for (const k of mapa.casas) bola(c, k.x + 14, k.y - 4, 100, s, 20);
   for (const e of mapa.enfeites) bola(c, e.x + 4, e.y, 20 * e.tamanho, s, 6 * e.tamanho);
-  for (const [o, w] of [[NEVE, 32], [RENA, 112], [SINO, 62], [FOGOS, 46]]) bola(c, o.x + 5, o.y, w, s, 11);
+  for (const [o, w] of [[NEVE, 32], [RENA, 112], [SINO, 62], [FOGOS, 46], [CABANA, 80]]) bola(c, o.x + 5, o.y, w, s, 11);
   bola(c, ARVORE.x + 10, ARVORE.y, 100, s, 24); bola(c, TELAO.x + 10, TELAO.y, 230, s, 14); bola(c, ARMANDO.x + 4, ARMANDO.y, 42, s, 10);
   return img;
 }
@@ -260,7 +261,8 @@ export async function criarCenario(mapa) {
   mapa.enfeites.forEach((e) => por(enfeite[e.tipo], e.x, e.y, e.tamanho));
   const estado = { voo: null, gente: [], bolas: [] };
   objetos.push(...criarAtracoes(E, mexidos, estado));
-  objetos.push(criarBarraca(E));
+  const mamulengo = criarMamulengo(mapa.esconderijos);
+  objetos.push(criarBarraca(E), criarCabanaPorFora(E, mamulengo));
   const luzesArco = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [Math.cos(a) * ARCO.meia, -92 + Math.sin(a) * 52]; });
   por(carimbo(160, 176, 80, 164, E, desenharArco), ARCO.x, ARCO.y, 1, luzesArco);
 
@@ -280,7 +282,7 @@ export async function criarCenario(mapa) {
 
   objetos.sort((a, b) => a.y - b.y);
   return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante, moedas: [], // as moedas são de cada um: o main.js põe só as minhas
-    pinguim: criarPinguim(E, mexidos), porCima: criarPorCima(E, estado),
+    mamulengo, pinguim: criarPinguim(E, mexidos), porCima: criarPorCima(E, estado),
     ceu(c, larg, alt, paraTela) {
       const ms = performance.now() - (mexidos.fogos ?? -1e9);
       if (ms < SHOW) desenharFogos(c, larg, alt, ms, paraTela(FOGOS.x, FOGOS.y - 60));

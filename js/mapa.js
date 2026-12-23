@@ -15,6 +15,7 @@ export const FOGOS = { x: 1265, y: 1700 };
 export const NEVE = { x: 1130, y: 1010 };
 export const ARCO = { x: 1400, y: 1350, meia: 62 };
 export const LOJA = { x: 1650, y: 1120 };
+export const CABANA = { x: 2692, y: 345 }; // no canto da floresta, longe de tudo
 export const noGelo = (x, y) => ((x - LAGO.x) / LAGO.rx) ** 2 + ((y - LAGO.y) / LAGO.ry) ** 2 < 1;
 
 // ---------- terrenos ----------
@@ -97,6 +98,9 @@ export function criarMapa(participantes) {
     }
   });
 
+  // a floresta abre uma clareira para a cabana (some só com os pinheiros de lá)
+  for (let i = pinheiros.length - 1; i >= 0; i--) if (Math.abs(pinheiros[i].x - CABANA.x) < 112 && pinheiros[i].y > 175 && pinheiros[i].y < CABANA.y + 85) pinheiros.splice(i, 1);
+
   const postes = [[1060, 880], [1740, 880], [1040, 1130], [1760, 1130], [1230, 1262], [1570, 1262]].map(([x, y]) => ({ x, y }));
   // e um poste entre cada par de casas vizinhas
   for (const f of comCasa) {
@@ -121,10 +125,27 @@ export function criarMapa(participantes) {
     chao(ARCO.x - ARCO.meia, ARCO.y, 7, 8), chao(ARCO.x + ARCO.meia, ARCO.y, 7, 8),
     chao(TELAO.x, TELAO.y, TELAO.largura / 2 + 8, 26),
     chao(ARVORE.x, ARVORE.y + 48, 118, 88), // a árvore e a pilha de presentes na frente dela
-    chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38),
+    chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38), chao(CABANA.x, CABANA.y, 62, 52),
   ];
 
-  return { casas, caminhos, pinheiros, postes, enfeites, grade: criarGrade(obstaculos, MUNDO, 170) };
+  const grade = criarGrade(obstaculos, MUNDO, 170);
+  return { casas, caminhos, pinheiros, postes, enfeites, grade, esconderijos: escolherEsconderijos(pinheiros, grade) };
+}
+
+// As árvores do Mamulengo, na ordem em que ele passa: só as que dá para alcançar
+// a pé, cada uma a uma corridinha da anterior. Sorteio com semente = igual para todos.
+function escolherEsconderijos(pinheiros, grade) {
+  const livre = (x, y) => !grade.bloqueio[celulaDe(grade, x, y)];
+  const boas = pinheiros.filter((p) => p.y > 215 && p.y < MUNDO.altura - 70 && livre(p.x - 40, p.y + 8) && livre(p.x + 40, p.y + 8));
+  const r = sorteador(9), rota = [];
+  let atual = PRACA;
+  while (boas.length && rota.length < 60) {
+    const longe = (p) => Math.hypot(p.x - atual.x, p.y - atual.y);
+    const perto = boas.filter((p) => longe(p) > 170 && longe(p) < 620);
+    atual = perto.length ? perto[Math.floor(r() * perto.length)] : boas.reduce((a, b) => (longe(a) < longe(b) ? a : b));
+    boas.splice(boas.indexOf(atual), 1); rota.push(atual);
+  }
+  return rota;
 }
 
 // ---------- caminhos ----------
@@ -185,7 +206,7 @@ export function noCaminho(caminhos, x, y, folga = 0) {
 // cairiam em cima de rua, casa, atração ou outro enfeite.
 function espalharEnfeites({ casas, caminhos, postes, pinheiros }) {
   const r = sorteador(1225), lista = [], TIPOS = ['arbusto', 'arbusto', 'bengala', 'pedra', 'monte', 'toco', 'neve'];
-  const atracoes = [RENA, SINO, FOGUEIRA, FOGOS, LAGO];
+  const atracoes = [RENA, SINO, FOGUEIRA, FOGOS, LAGO, CABANA];
   for (let i = 0; i < 1500 && lista.length < 90; i++) {
     const x = 90 + r() * (MUNDO.largura - 180), y = 250 + r() * (MUNDO.altura - 320), tipo = TIPOS[Math.floor(r() * TIPOS.length)], k = r();
     const livre = Math.hypot((x - PRACA.x) / (PRACA.rx + 50), (y - PRACA.y) / (PRACA.ry + 45)) > 1

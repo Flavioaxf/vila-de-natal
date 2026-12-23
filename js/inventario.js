@@ -26,6 +26,7 @@ export function abrirInventario(avatar, item, acoes, compras = []) {
   const janela = $('inventario'), canvas = $('inventario-tela');
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const madeira = OPCOES.madeira[avatar.madeira];
+  luva = (OPCOES.cor[avatar.cor] ?? OPCOES.cor.classica).luva;
   const naMao = item?.onde === 'mao';
   const temPresente = item?.onde === 'dentro' || item?.onde === 'mao';
   let inicio = performance.now() - (calma ? FIM : 0), achou = false, saindo = 0, aoSair = null;
@@ -168,14 +169,15 @@ function desenharInterior(c, m, t, calma, compras, avatar) {
   }
 }
 
-// Luva verde com punho creme, igual à do boneco. (x, y) é a palma.
+let luva = OPCOES.cor.classica.luva; // a de quem abriu a janela
+// Luva da cor que a pessoa escolheu, com punho creme. (x, y) é a palma.
 function desenharMao(c, x, y, s) {
   const ox = L / 2 + s * 150, oy = A + 40;
   c.strokeStyle = '#5a3820'; c.lineWidth = 20; c.lineCap = 'round';
   c.beginPath(); c.moveTo(ox, oy); c.quadraticCurveTo(ox + s * 12, (y + oy) / 2 - 20, x + s * 10, y + 20); c.stroke();
   c.save(); c.translate(x, y); c.rotate(s * -0.35);
-  caixa(c, -17, 12, 34, 13, 6, '#f6ecd8'); bola(c, 0, 0, 19, '#2f7a4b', 18); bola(c, -s * 16, 3, 7.5, '#2f7a4b', 9);
-  c.strokeStyle = 'rgba(12,50,30,.45)'; c.lineWidth = 2; for (const d of [-6, 2, 10]) { c.beginPath(); c.moveTo(d * s * -1, -15); c.lineTo(d * s * -1, -6); c.stroke(); }
+  caixa(c, -17, 12, 34, 13, 6, '#f6ecd8'); bola(c, 0, 0, 19, luva, 18); bola(c, -s * 16, 3, 7.5, luva, 9);
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 2; for (const d of [-6, 2, 10]) { c.beginPath(); c.moveTo(d * s * -1, -15); c.lineTo(d * s * -1, -6); c.stroke(); }
   c.restore();
 }
 

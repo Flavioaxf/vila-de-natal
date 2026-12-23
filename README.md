@@ -87,6 +87,8 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/trofeu.js`, `js/imagem.js` | Desenho do troféu; redução das imagens escolhidas |
 | `supabase/03_noite.sql` | Etapas da noite, prêmios e ações do apresentador |
 | `js/loja.js` | A barraca, a Dona Cômoda, as moedas, as compras e as relíquias da prateleira |
+| `js/mamulengo.js` | O Mamulengo, que se esconde nas árvores, e a cabana abandonada |
+| `js/versao.js` | Percebe que saiu versão nova e atualiza os arquivos guardados no navegador |
 | `supabase/04_loja.sql` | Moedas achadas, compras e preços |
 
 Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`, `noite.js`, `palco.js`.

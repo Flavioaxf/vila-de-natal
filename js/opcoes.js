@@ -15,11 +15,11 @@ export function montarOpcoes(catalogo, escolha, aoMudar) {
   }
 }
 
-// Redesenha as miniaturas. desenhar(c, larg, alt, valores) pinta uma delas.
+// Redesenha as miniaturas. desenhar(c, valores, parte) pinta uma delas.
 export function pintarOpcoes(catalogo, escolha, desenhar) {
   for (const parte of Object.keys(catalogo)) {
     for (const r of document.querySelectorAll(`#op-${parte} label`)) {
-      desenhar(prepararCanvas(r.querySelector('canvas'), 60, 72), { ...escolha, [parte]: r.firstChild.value });
+      desenhar(prepararCanvas(r.querySelector('canvas'), 60, 72), { ...escolha, [parte]: r.firstChild.value }, parte);
     }
   }
 }
