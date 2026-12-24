@@ -13,7 +13,7 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 ## Ligar o Supabase
 
 1. Crie o projeto em supabase.com (plano Free, região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql` e `supabase/05_jogos.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
+2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql`, `supabase/05_jogos.sql` e `supabase/06_tabuleiro.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
 3. Copie `supabase/participantes.exemplo.sql` para `supabase/participantes.sql`, troque os nomes e rode. **O resultado mostra o código de cada pessoa uma única vez**: copie na hora.
 4. Em **Connect**, copie a URL e a *publishable key* para `js/config.js`. Nunca use a *secret key* no site.
 
@@ -56,6 +56,27 @@ No **Moderador**, "Jogar" chama todos que estão na vila e "Treinar" abre só pa
 - **Biscoitos** são o prêmio pela colocação (10, 8, 7, 6...) e somam o placar da noite. Não se misturam com as moedas da loja. "Zerar o placar" apaga tudo, útil depois do ensaio.
 - **Rede:** o banco sorteia uma semente e marca a hora da largada, então cada navegador monta os mesmos obstáculos sozinho. Pela rede vai só o caminho de cada um, num recado a cada 1,9 s com 12 pessoas. Isso gasta uns 77 dos 100 eventos por segundo do plano grátis.
 - **Jogo novo:** crie `js/jogos/nome.js` com a ficha e a função `criar` (o começo de `js/jogos.js` explica cada parte) e acrescente na lista `JOGOS`.
+
+## Tabuleiro
+
+Um jogo de trilha com 53 casas, num mapa só dele, separado da vila. No **Moderador**, escolha as rodadas e aperte "Abrir o tabuleiro". Cada rodada leva uns 3 minutos.
+
+1. **Saída:** cada pessoa começa na frente da própria casinha, em 14 pontos diferentes da trilha. Assim ninguém sai amontoado.
+2. **Dado:** cada um joga e já sai andando, sem esperar os outros. São 45 segundos para jogar, escolher caminho e comprar. Se o tempo acaba, o boneco segue sozinho; depois de duas rodadas sem jogar, os outros param de esperar por essa pessoa.
+3. **Trilha:** verde dá 3 biscoitos, vermelha tira 3 (o dobro nas duas últimas rodadas), presente é surpresa, trenó leva ao ponto seguinte e o Mamulengo apronta. Passar pela partida dá 5.
+4. **Paradas:** são os tapetes entre as casas. Não gastam passo: ao passar por um, o boneco para, a pessoa escolhe e ele anda o que faltava.
+   - **Três lojas:** um item no máximo por parada, ou seguir sem comprar. No bolso cabe um item só.
+   - **Fogueira:** descansar rende biscoitos, mas a caminhada termina ali.
+   - **Sino:** apostar 4 biscoitos; metade das vezes ele toca e paga 10.
+   - **Lago:** cortar pelo gelo adianta 3 casas.
+5. **Estrela:** passar pelo Armando com 10 biscoitos compra uma estrela, e com 20, duas. Depois ele muda de casa.
+6. **Minijogo:** um por rodada. Os biscoitos da colocação entram no tabuleiro e também no placar da noite. Começa em até 40 segundos com quem estiver pronto.
+
+No fim saem três prêmios surpresa, cada um valendo uma estrela, e o pódio. Quem chega atrasado entra na rodada seguinte pela faixa do topo. Se algo travar, use **Moderador → Não esperar mais** dentro do tabuleiro.
+
+- **Regras:** estão todas em `js/trilha.js`, sem nada de tela. Mude ali `PRECO`, `MAXIMO`, `COMECO`, `VOLTA`, `FACES` e `RETA_FINAL`. As casas e os tapetes ficam em `TRECHOS`, e os itens e preços em `ITENS`.
+- **A jogada:** é um texto de algarismos, um para cada escolha (usar o item, por onde ir, o que comprar). `caminhar()` lê esse texto e devolve o passo a passo que a tela mostra.
+- **Como todos veem o mesmo:** o banco guarda a etapa, o estado e uma semente por rodada. Cada navegador calcula a rodada com `rodar()`, que dá sempre a mesma resposta para a mesma entrada, e só depois encena. O primeiro da fila entrega a conta ao banco; se ele sumir, o seguinte entrega.
 
 ## Som
 
@@ -122,6 +143,11 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/som.js` | Fabrica todos os sons e a música na hora, sem arquivo de áudio; volumes |
 | `js/controles.js` | Joystick, botão de ação e teclas, para a vila e para os jogos |
 | `js/jogos.js` | Apresenta os minijogos: regras, contagem, relógio, resultado e pódio |
+| `js/trilha.js` | As casas, as paradas, os itens e as regras do tabuleiro, só contas |
+| `js/tabuleiro.js` | O tabuleiro na tela: dado, caminhada, perguntas, avisos e fim |
+| `js/campo.js` | O mapa do tabuleiro: chão, casinhas, lojas, árvore e lago |
+| `js/itens.js` | O desenho dos itens vendidos no tabuleiro |
+| `js/podio.js` | Pódio, confete e textos, usados pelos jogos e pelo tabuleiro |
 | `js/jogos/` | Um arquivo por minijogo: corrida, pintura e memória |
 | `js/sonoplastia.js` | Olha a vila a cada quadro e decide quando cada som toca |
 | `js/mamulengo.js` | A sombra que aparece atrás das árvores, a lamparina e a cabana abandonada |
@@ -130,6 +156,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/versao.js` | Percebe que saiu versão nova e atualiza os arquivos guardados no navegador |
 | `supabase/04_loja.sql` | Moedas achadas, compras e preços |
 | `supabase/05_jogos.sql` | Partida atual, resultados e biscoitos dos minijogos |
+| `supabase/06_tabuleiro.sql` | Etapas, rodadas e jogadas do tabuleiro |
 
 Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`, `noite.js`, `palco.js`.
 

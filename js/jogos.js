@@ -16,20 +16,18 @@
 // Os outros aparecem com esse pequeno atraso, o que não muda o resultado.
 
 import { api } from './api.js';
-import { desenharAvatar, normalizarAvatar } from './avatar.js';
+import { normalizarAvatar } from './avatar.js';
 import { prepararCanvas } from './opcoes.js';
-import { controles, noToque } from './controles.js';
+import { controles, noToque, deitarTela } from './controles.js';
 import { tocar } from './som.js';
+import { CORES, TITULO, escrever, desenharPodio, el, rosto } from './podio.js';
 import { corrida } from './jogos/corrida.js';
 import { pintura } from './jogos/pintura.js';
 import { memoria } from './jogos/memoria.js';
 
 const $ = (id) => document.getElementById(id);
 export const JOGOS = Object.fromEntries([corrida, pintura, memoria].map((j) => [j.id, j]));
-// Uma cor por pessoa, fáceis de distinguir entre si.
-const CORES = ['#e0394a', '#2f7fd6', '#f2b51d', '#2f9e5b', '#8d55c7', '#f0782c', '#20b5b0', '#ec6fae', '#7a5230', '#8fc93a', '#26406e', '#9aa5ad', '#c9a227', '#b01e6d', '#5b8c85', '#3d3d3d'];
 const FIM = 1700; // quanto tempo o "Fim!" fica na tela
-const FONTE = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
 
 // Números "sorteados" que saem iguais em todos os navegadores.
 export function sorteador(semente) {
@@ -38,7 +36,7 @@ export function sorteador(semente) {
 }
 
 // ganchos: token(), eu() -> {id, nome, avatar}, online() -> [{id, nome}], enviar(tipo, dados),
-//   podeAbrir(), aoMudar(aberto)
+//   podeAbrir(), aoMudar(aberto), noTabuleiro() -> esta partida faz parte do tabuleiro?, aoMudarFase()
 export function criarJogos(ganchos) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let e = null, vivo = true, diferenca = 0, semBanco = false, emCurso = null, repetir = false, perguntou = 0;
@@ -67,7 +65,7 @@ export function criarJogos(ganchos) {
   function aplicar(novo) {
     const antes = e; e = novo; diferenca = novo.agora - Date.now();
     const nova = !antes || antes.n !== e.n || antes.fase !== e.fase;
-    pintarPainel(); pintarFaixa();
+    pintarPainel(); pintarFaixa(); if (nova) ganchos.aoMudarFase();
     if (partida?.treino) return; // quem está treinando termina primeiro
     if (dispensei === e.n || !JOGOS[e.jogo]) { if (e.fase === 'nada' || dispensei === e.n) fechar(); return; }
     if (e.fase === 'nada') fechar();
@@ -93,7 +91,7 @@ export function criarJogos(ganchos) {
 
   // ===================== abrir e fechar =====================
   function abrirTela(qual) {
-    if (!vista) { ganchos.aoMudar(true); $('jogo').hidden = false; ultimo = 0; document.querySelectorAll('dialog[open]').forEach((d) => d.close()); }
+    if (!vista) { vista = qual; ganchos.aoMudar(true); $('jogo').hidden = false; ultimo = 0; document.querySelectorAll('dialog[open]').forEach((d) => d.close()); }
     vista = qual; $('jogo').dataset.vista = qual; ajustar();
     $('jogo-cartao').hidden = qual === 'jogo' || qual === 'espera';
     controles.aoApertar = controles.aoSoltar = null; controles.soltarTudo(); pintarControles();
@@ -106,23 +104,16 @@ export function criarJogos(ganchos) {
   // Sempre deitado: com o aparelho em pé, a tela inteira é desenhada de lado.
   function ajustar() {
     if (!vista) return;
-    const w = document.documentElement.clientWidth, h = innerHeight, girar = noToque() && h > w;
-    controles.girado = girar;
-    for (const id of ['jogo', 'controles']) $(id).classList.toggle('girado', girar);
-    L = girar ? h : w; A = girar ? w : h;
-    document.documentElement.style.setProperty('--jogo-l', `${L}px`); document.documentElement.style.setProperty('--jogo-a', `${A}px`);
+    recorte = deitarTela('jogo', 'controles'); ({ L, A } = recorte); controles.girado = recorte.girar;
     c = prepararCanvas($('jogo-tela'), L, A);
   }
   // Quanto da tela já tem dono: recorte do aparelho, joystick e placar. Cada jogo
   // recebe isso em arena.espaco() e desenha o que importa no que sobrou.
   const espaco = { esq: 0, dir: 0, recorteE: 0, recorteD: 0 };
+  let recorte = { esq: 0, dir: 0 };
   function medirEspaco() {
-    const [cima, direita, baixo, esquerda] = ['Top', 'Right', 'Bottom', 'Left'].map((l) => parseFloat(getComputedStyle($('jogo-recorte'))[`padding${l}`]) || 0);
-    // com o jogo desenhado de lado, a esquerda dele é o topo do aparelho
-    const [e2, d2, b2] = controles.girado ? [cima, baixo, esquerda] : [esquerda, direita, baixo];
-    for (const [nome, v] of [['e', e2], ['d', d2], ['b', b2]]) document.documentElement.style.setProperty(`--recorte-${nome}`, `${v}px`);
     const j = $('joystick'), temJoystick = noToque() && vista === 'jogo' && !j.hidden;
-    Object.assign(espaco, { recorteE: e2, recorteD: d2, toque: temJoystick, esq: temJoystick ? j.offsetLeft + j.offsetWidth + 8 : e2, dir: temJoystick ? d2 + 100 : d2 });
+    Object.assign(espaco, { recorteE: recorte.esq, recorteD: recorte.dir, toque: temJoystick, esq: temJoystick ? j.offsetLeft + j.offsetWidth + 8 : recorte.esq, dir: temJoystick ? recorte.dir + 100 : recorte.dir });
   }
   const aoRedimensionar = () => { ajustar(); medirEspaco(); };
   addEventListener('resize', aoRedimensionar);
@@ -133,11 +124,6 @@ export function criarJogos(ganchos) {
   }
 
   // ===================== regras =====================
-  const el = (tag, props = {}, ...filhos) => { const x = Object.assign(document.createElement(tag), props); x.append(...filhos); return x; };
-  function rosto(av, px = 44) {
-    const k = el('canvas', { className: 'rosto' }); const d = prepararCanvas(k, px, px * 1.15), z = px / 104;
-    k.style.width = `${px}px`; d.scale(z, z); desenharAvatar(d, normalizarAvatar(av), 52, 116, { escala: z * 2 }); return k;
-  }
   function mostrarRegras(nova) {
     const ficha = JOGOS[e.jogo], eu = ganchos.eu().id, estou = e.jogam.find((p) => p.id === eu)?.pronto;
     if (partida?.n !== e.n) partida = { n: e.n, ficha };
@@ -149,7 +135,7 @@ export function criarJogos(ganchos) {
       el('ul', { className: 'jogo-prontos' }, ...e.jogam.map((p) => el('li', { className: p.pronto ? 'pronto' : '' }, rosto(p.avatar, 34), p.nome))),
       el('div', { className: 'acoes' },
         el('button', { type: 'button', className: 'principal', textContent: estou ? 'Esperando os outros...' : 'Estou pronto', disabled: !!estou, onclick: ficarPronto }),
-        ...(e.organizador ? [el('button', { type: 'button', textContent: 'Começar já', onclick: () => agir('comecar') }), el('button', { type: 'button', textContent: 'Cancelar', onclick: () => agir('encerrar') })] : estou ? [] : [el('button', { type: 'button', textContent: 'Agora não', onclick: sair })])),
+        ...(e.organizador && !ganchos.noTabuleiro() ? [el('button', { type: 'button', textContent: 'Começar já', onclick: () => agir('comecar') }), el('button', { type: 'button', textContent: 'Cancelar', onclick: () => agir('encerrar') })] : estou ? [] : [el('button', { type: 'button', textContent: ganchos.noTabuleiro() ? 'Pular este' : 'Agora não', onclick: sair })])),
     ]);
   }
   function cartaoDeRegras(ficha, embaixo) {
@@ -244,8 +230,8 @@ export function criarJogos(ganchos) {
           ...(noite ? [] : [el('small', { textContent: ficha.formato(p.pontos) })]), el('strong', { className: 'biscoito', textContent: noite ? p.biscoitos : `+${p.biscoitos}` })))),
         el('div', { className: 'acoes' },
           el('button', { type: 'button', textContent: noite ? 'Ver esta partida' : 'Placar da noite', onclick() { noite = !noite; pintarLista(); } }),
-          e.organizador ? el('button', { type: 'button', className: 'principal', textContent: 'Encerrar para todos', onclick: () => agir('encerrar') })
-            : el('button', { type: 'button', className: 'principal', textContent: 'Voltar para a vila', onclick: sair })));
+          e.organizador && !ganchos.noTabuleiro() ? el('button', { type: 'button', className: 'principal', textContent: 'Encerrar para todos', onclick: () => agir('encerrar') })
+            : el('button', { type: 'button', className: 'principal', textContent: ganchos.noTabuleiro() ? 'Voltar ao tabuleiro' : 'Voltar para a vila', onclick: sair })));
     };
     pintarLista();
   }
@@ -253,16 +239,12 @@ export function criarJogos(ganchos) {
   $('jogo-sair').onclick = () => { if (vista !== 'jogo' || partida?.treino || confirm('Sair do jogo? Você fica sem pontos nesta partida.')) sair(); };
 
   // ===================== desenho =====================
-  const texto = (t, x, y, px, cor, { borda = 'rgba(11,36,25,.85)', alinhar = 'center', fonte = FONTE, peso = 700 } = {}) => {
-    c.font = `${peso} ${px}px ${fonte}`; c.textAlign = alinhar; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    if (borda) { c.strokeStyle = borda; c.lineWidth = Math.max(3, px * 0.16); c.strokeText(t, x, y); }
-    c.fillStyle = cor; c.fillText(t, x, y);
-  };
+  const texto = (...args) => escrever(c, ...args);
   function quadro(agora) {
     if (!vista || !c) return;
     const dt = ultimo ? Math.min(0.1, (agora - ultimo) / 1000) : 0; ultimo = agora;
     if (vista === 'regras') { partida.ficha.capa(c, L, A, agora); return; }
-    if (vista === 'placar') { desenharPodio(agora); return; }
+    if (vista === 'placar') { desenharPodio(c, L, A, partida.podio, agora - partida.t0, agora, calma); return; }
     const p = partida, t = agora - p.t0, dura = p.ficha.dura, jogo = p.jogo;
     if (t > 0 && t < dura && vista === 'jogo') {
       jogo.passo(t, dt);
@@ -306,21 +288,6 @@ export function criarJogos(ganchos) {
       texto(p.ficha.formato(x.v), dir - 8, y + 12, 12.5, '#ffd75e', { borda: null, alinhar: 'right' });
     });
   }
-  const papel = Array.from({ length: 70 }, (_, i) => ({ x: (i * 0.618) % 1, v: 40 + ((i * 37) % 50), f: i * 1.7, cor: CORES[i % 9] }));
-  function desenharPodio(agora) {
-    const ceu = c.createLinearGradient(0, 0, 0, A); ceu.addColorStop(0, '#0b2a3f'); ceu.addColorStop(1, '#1d5a48'); c.fillStyle = ceu; c.fillRect(0, 0, L, A);
-    const t = agora - partida.t0, meio = L * 0.27, chao = A * 0.94, z = Math.min(1.15, A / 420);
-    c.fillStyle = '#e8f1f2'; c.beginPath(); c.ellipse(meio, chao + 30, L * 0.42, 60, 0, 0, 7); c.fill();
-    if (partida.podio) [[1, 0, 96], [0, -1, 132], [2, 1, 68]].sort((a, b) => b[0] - a[0]).forEach(([lugar, lado, alt]) => {
-      const p = partida.podio[lugar]; if (!p) return;
-      const sobe = calma ? 1 : Math.min(1, Math.max(0, (t - (2 - lugar) * 550) / 420)), h = alt * z * (1 - (1 - sobe) ** 3), x = meio + lado * 98 * z, w = 92 * z;
-      c.fillStyle = ['#e8b23a', '#b9c4ca', '#c07f4a'][lugar]; c.beginPath(); c.roundRect(x - w / 2, chao - h, w, h + 14, 6); c.fill(); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x - w / 2, chao - h, w, 7 * z);
-      if (h > 30) texto(`${p.lugar}º`, x, chao - h / 2, 26 * z, '#fff', { fonte: TITULO, peso: 600 });
-      if (sobe > 0) { const festa = sobe === 1 && t > 1500; c.save(); c.translate(x, chao - h); c.scale(z, z); desenharAvatar(c, p.avatar, 0, 0, { t: calma ? 0 : agora, semente: lugar, escala: z * 2, emote: festa && !calma ? { nome: lugar ? 'aplaudir' : 'comemorar', ms: (t - 1500) % 3000 } : null, trofeu: false }); c.restore(); texto(p.nome.slice(0, 14), x, chao - h - 122 * z, 14, '#fff'); }
-    });
-    if (!calma) for (const q of papel) { const y = ((t / 1000) * q.v + q.f * 90) % (A + 40) - 20; c.save(); c.translate(q.x * L + Math.sin(t / 600 + q.f) * 14, y); c.rotate(t / 400 + q.f); c.fillStyle = q.cor; c.fillRect(-4, -2.5, 8, 5); c.restore(); }
-  }
-
   // tocar na tela (memória, e quem mais precisar): converte para o espaço do jogo
   $('jogo-tela').addEventListener('pointerdown', (ev) => {
     if (vista !== 'jogo' || tempo() < 0) return;
@@ -340,7 +307,7 @@ export function criarJogos(ganchos) {
   $('jogos-zerar').onclick = () => { if (confirm('Apagar todos os biscoitos e começar o placar do zero?')) agir('zerar'); };
   function pintarPainel() { $('jogos-encerrar').hidden = !e || e.fase === 'nada'; }
   function pintarFaixa() {
-    const mostra = e && !vista && JOGOS[e.jogo] && ['regras', 'jogando'].includes(e.fase);
+    const mostra = e && !vista && JOGOS[e.jogo] && ['regras', 'jogando'].includes(e.fase) && (!ganchos.noTabuleiro() || (participo() && !e.entreguei));
     $('faixa-jogo').hidden = !mostra;
     if (!mostra) return;
     const volta = e.fase === 'regras' || (participo() && !e.entreguei);
@@ -360,7 +327,7 @@ export function criarJogos(ganchos) {
 
   return {
     atualizar, quadro, treinar,
-    aberto: () => !!vista,
+    aberto: () => !!vista, pintarFaixa,
     receber(tipo, id, d) {
       if (tipo === 'lance') { const i = partida?.n === d.n && partida.jogo ? partida.arena.jogadores.findIndex((p) => p.id === id) : -1; if (i >= 0 && d.d && typeof d.d === 'object') { try { partida.jogo.receber(i, d.d); } catch (erro) { console.warn('Lance ignorado:', erro.message); } } return; }
       if (d.pronto && e?.fase === 'regras' && d.pronto === e.n) { // só mais um pronto: não precisa perguntar ao banco

@@ -67,6 +67,19 @@ function soltarTudo() { apertadas.clear(); largar(); controles.aoSoltar?.(); }
 addEventListener('blur', soltarTudo); // trocou de janela com a tecla apertada
 document.addEventListener('visibilitychange', () => { if (document.hidden) soltarTudo(); });
 
+// Jogos e tabuleiro são sempre deitados. Com o aparelho em pé, estas partes da
+// página são giradas, e largura e altura trocam de papel. Devolve o tamanho e
+// quanto o recorte da câmera come de cada lado (já no sentido girado).
+export function deitarTela(...ids) {
+  const w = document.documentElement.clientWidth, h = innerHeight, girar = noToque() && h > w, regua = getComputedStyle($('jogo-recorte'));
+  for (const id of ids) $(id).classList.toggle('girado', girar);
+  const [cima, direita, baixo, esquerda] = ['Top', 'Right', 'Bottom', 'Left'].map((l) => parseFloat(regua[`padding${l}`]) || 0);
+  // de lado, a esquerda do jogo é o topo do aparelho
+  const t = { girar, L: girar ? h : w, A: girar ? w : h, esq: girar ? cima : esquerda, dir: girar ? baixo : direita, baixo: girar ? esquerda : baixo };
+  for (const [nome, v] of [['jogo-l', t.L], ['jogo-a', t.A], ['recorte-e', t.esq], ['recorte-d', t.dir], ['recorte-b', t.baixo]]) document.documentElement.style.setProperty(`--${nome}`, `${v}px`);
+  return t;
+}
+
 // O que aparece na tela agora. acao: o texto do botão, ou nada para escondê-lo.
 function pintar({ joystick = false, acao = '', tecla = '' }) {
   const toque = noToque();

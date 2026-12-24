@@ -20,6 +20,7 @@ const FONTE = '"DM Sans", system-ui, sans-serif';
 export class Mundo {
   pessoas = new Map();
   pegadas = []; // marcas na neve, que somem sozinhas
+  noGelo = noGelo; // onde se patina (o tabuleiro tem outro lago)
   temNeve = () => true; // o main.js troca pela conta de verdade, que conhece o mapa
   riscos = []; // riscos de patins no gelo: { x0, y0, x1, y1, t }
   efeitos = []; // confete e bolas de neve no ar (ver utensilios.js)
@@ -129,7 +130,7 @@ export class Mundo {
   // em todos os navegadores.
   #animar(p, dt, agora) {
     const andando = p.caminho.length > 0, d = Math.min(dt, 0.05);
-    const patina = p.local === 0 && noGelo(p.x, p.y); // no lago ninguém dá passos: desliza
+    const patina = p.local === 0 && this.noGelo(p.x, p.y); // no lago ninguém dá passos: desliza
     p.patina += ((patina && andando ? 1 : 0) - p.patina) * (1 - Math.exp(-dt * 7));
     if (patina) this.riscar(p, p.x, p.y, agora); else p.risco = null;
     if (andando) p.acao = null;
@@ -210,12 +211,13 @@ function comprimento(pontos) {
 
 // ---------- câmera e desenho ----------
 export class Tela {
-  constructor(canvas) {
-    this.canvas = canvas;
+  // medida(): { width, height }. O tabuleiro usa, porque pode estar girado na página.
+  constructor(canvas, medida = () => canvas.getBoundingClientRect()) {
+    this.canvas = canvas; this.medida = medida;
     this.c = canvas.getContext('2d', { alpha: false });
     this.camera = null;
     this.marca = null; // aneizinhos onde a pessoa clicou
-    this.foco = null; // { x, y }: a câmera larga a pessoa e se aproxima deste ponto
+    this.foco = null; // { x, y, perto }: a câmera larga a pessoa e se aproxima deste ponto
     this.perto = 1;
     this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.nevasca = criarNevasca(innerWidth < 700 ? 45 : 90);
@@ -226,7 +228,7 @@ export class Tela {
   // O canvas tem dois tamanhos: o do CSS e o de pixels reais. Em celulares com
   // tela 3x limitamos a 2x: quase não se vê diferença e o trabalho cai muito.
   ajustar() {
-    const caixa = this.canvas.getBoundingClientRect();
+    const caixa = this.medida();
     this.larg = caixa.width; this.alt = caixa.height;
     this.dpr = Math.min(2, window.devicePixelRatio || 1) * this.qualidade;
     this.canvas.width = Math.round(this.larg * this.dpr);
@@ -253,12 +255,13 @@ export class Tela {
   // meio do caminho sem a imagem escorregar para o lado.
   #seguirCamera(eu, dt, cen) {
     const k = this.calma ? 1 : 1 - Math.exp(-dt * 6); // aproxima suavemente, igual em qualquer FPS
-    this.perto += ((this.foco ? 2.4 : 1) - this.perto) * k;
+    this.perto += ((this.foco ? this.foco.perto ?? 2.4 : 1) - this.perto) * k;
     const base = cen.interno ? Math.min(1.7, Math.max(0.85, Math.min(this.larg / cen.largura, this.alt / cen.altura))) : this.zoomVila;
     this.zoom = base * this.perto;
     const vw = this.larg / this.zoom, vh = this.alt / this.zoom;
     const prende = (v, tam, max) => (tam >= max ? max / 2 : Math.min(max - tam / 2, Math.max(tam / 2, v)));
-    const alvo = this.foco ?? { x: prende(eu.x, vw, cen.largura), y: prende(eu.y - 45 - eu.alto, vh, cen.altura) };
+    const quer = this.foco ?? { x: eu.x, y: eu.y - 45 - eu.alto }; // na cerimônia o foco pode passar da borda; no tabuleiro, não
+    const alvo = this.foco && !cen.peao ? quer : { x: prende(quer.x, vw, cen.largura), y: prende(quer.y, vh, cen.altura) };
     if (!this.centro) this.centro = { ...alvo };
     this.centro.x += (alvo.x - this.centro.x) * k; this.centro.y += (alvo.y - this.centro.y) * k;
     this.camera = { x: this.centro.x - vw / 2, y: this.centro.y - vh / 2 };
@@ -277,6 +280,7 @@ export class Tela {
     const sx = Math.max(0, vis.x0), sy = Math.max(0, vis.y0);
     const sw = Math.min(cenario.largura, vis.x1) - sx, sh = Math.min(cenario.altura, vis.y1) - sy;
     c.drawImage(cenario.chao, sx, sy, sw, sh, sx, sy, sw, sh);
+    cenario.noChao?.(c, agora, vis); // a trilha do tabuleiro
     if (eu.local === 0) { this.#desenharRiscos(mundo.riscos, agora); this.#desenharPegadas(mundo.pegadas, agora, vis); }
     desenharEfeitos(c, mundo.efeitos, eu.local, agora, true, this.calma);
     cenario.pinguim?.atualizar(mundo, agora);
@@ -284,12 +288,18 @@ export class Tela {
 
     // Intercala objetos (já ordenados) e pessoas pela linha do chão.
     const pessoas = [...mundo.pessoas.values()]
-      .filter((p) => p.local === eu.local && !p.voo && p.x > vis.x0 - 60 && p.x < vis.x1 + 60 && p.y > vis.y0 - 10 && p.y < vis.y1 + 130)
+      .filter((p) => p.local === eu.local && !p.voo && !p.oculto && p.x > vis.x0 - 60 && p.x < vis.x1 + 60 && p.y > vis.y0 - 10 && p.y < vis.y1 + 130)
       .concat(cenario.pinguim ?? [], cenario.mamulengo?.aqui(agora) ?? [], (cenario.moedas ?? []).filter((m) => m.x > vis.x0 - 30 && m.x < vis.x1 + 30 && m.y > vis.y0 - 10 && m.y < vis.y1 + 90)).sort((a, b) => a.y - b.y);
     const t = this.calma ? 0 : agora;
     cenario.falante.olhar = eu; // cada pessoa vê o Armando olhando para ela
     let i = 0;
-    const pessoa = (p) => p.desenhar ? p.desenhar(c, t) : desenharAvatar(c, p.avatar, p.x, p.y, { fase: p.fase, passada: p.passada, dir: p.giro, inclina: this.calma ? 0 : p.inclina, t, semente: p.semente, escala: s, ...pose(p, agora) });
+    const k = cenario.peao ?? 1; // no tabuleiro os bonecos são menores: cabe mais gente na casa
+    const pessoa = (p) => {
+      if (p.desenhar) { p.desenhar(c, t); return; }
+      c.save(); c.translate(p.x, p.y); c.scale(k, k);
+      desenharAvatar(c, p.avatar, 0, 0, { fase: p.fase, passada: p.passada, dir: p.giro, inclina: this.calma ? 0 : p.inclina, t, semente: p.semente, escala: s * k, ...pose(p, agora) });
+      c.restore();
+    };
     for (const o of cenario.objetos) {
       while (i < pessoas.length && pessoas[i].y <= o.y) pessoa(pessoas[i++]);
       if (o.x1 > vis.x0 && o.x0 < vis.x1 && o.y1 > vis.y0 && o.y0 < vis.y1) o.desenhar(c, t);
@@ -301,7 +311,8 @@ export class Tela {
 
     // Nomes e balões por último: aparecem mesmo com a pessoa atrás de uma casa.
     const gente = pessoas.filter((p) => p.nome);
-    for (const p of gente) this.#nome(p, p === eu);
+    for (const p of gente) if (p !== eu) this.#nome(p, false);
+    if (gente.includes(eu)) this.#nome(eu, true); // o meu por cima dos outros
     for (const p of gente) this.#balao(p, 122 + p.alto, agora, vis);
     this.#balao(cenario.falante, 112, agora, vis);
     for (const f of Object.values(cenario.falantes ?? {})) { f.viver(eu, agora); this.#balao(f, f.altura, agora, vis); }

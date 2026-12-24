@@ -118,7 +118,7 @@ function pintarChao(mapa) {
 }
 
 // ---------- carimbos ----------
-function desenharPinheiro(c) {
+export function desenharPinheiro(c) {
   caixa(c, -6, -18, 12, 18, 2, '#5a3820');
   for (const [y, w, h] of [[-12, 38, 48], [-42, 30, 42], [-70, 21, 38]]) {
     poligono(c, [[-w, y], [0, y - h], [w, y]], '#24573f');
@@ -129,7 +129,7 @@ function desenharPinheiro(c) {
   }
 }
 
-function desenharCasa(c, casa) {
+export function desenharCasa(c, casa) {
   const parede = PAREDES[casa.lote % PAREDES.length];
   caixa(c, 32, -160, 22, 44, 2, '#8a4a3c'); caixa(c, 28, -165, 30, 9, 4, '#fff');
   caixa(c, -72, -88, 144, 88, 3, parede);
@@ -165,7 +165,7 @@ function desenharCasa(c, casa) {
   bola(c, -64, 0, 16, '#fff', 6); bola(c, 62, 0, 20, '#fff', 7);
 }
 
-function desenharArvore(c) {
+export function desenharArvore(c) {
   caixa(c, -14, -34, 28, 34, 3, '#5a3820');
   for (const [y, w, h] of [[-24, 98, 100], [-84, 78, 88], [-140, 56, 76], [-190, 36, 60]]) {
     poligono(c, [[-w, y], [0, y - h], [w, y]], '#2a6b4a');
@@ -198,14 +198,13 @@ function desenharTelao(c, arte) {
   c.beginPath(); c.moveTo(-l / 2 - 8, -194); c.quadraticCurveTo(-l / 4, -214, 0, -200); c.quadraticCurveTo(l / 4, -212, l / 2 + 8, -194); c.closePath(); c.fillStyle = '#fff'; c.fill();
 }
 
-function desenharPoste(c) {
+export function desenharPoste(c) {
   caixa(c, -3, -86, 6, 86, 2, '#26392f'); caixa(c, -8, -6, 16, 6, 2, '#26392f');
   brilho(c, 0, -95, 36, 'rgba(255,215,130,.75)');
   caixa(c, -9, -107, 18, 22, 3, '#ffe2a0'); caixa(c, -12, -111, 24, 6, 3, '#26392f'); caixa(c, -10, -115, 20, 6, 3, '#fff');
 }
 
-function pintarLago(c) {
-  const { x, y, rx, ry } = LAGO;
+export function pintarLago(c, { x, y, rx, ry } = LAGO) {
   bola(c, x, y + 4, rx + 20, '#f4faf7', ry + 17); bola(c, x, y, rx, '#a9d3e0', ry); bola(c, x - 12, y - 8, rx * 0.86, '#bfe0ea', ry * 0.78);
   c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.lineCap = 'round';
   for (const [a, b, w] of [[-90, -30, 60], [20, -44, 44], [60, 18, 58], [-60, 30, 40], [-10, 4, 30]]) { c.beginPath(); c.moveTo(x + a, y + b); c.lineTo(x + a + w, y + b - w * 0.22); c.stroke(); }
@@ -213,7 +212,7 @@ function pintarLago(c) {
 }
 
 // Enfeites pequenos que preenchem os vazios da vila.
-const ENFEITES = {
+export const ENFEITES = {
   arbusto(c) { bola(c, -11, -11, 14, '#2a6b4a', 12); bola(c, 11, -11, 14, '#1f5439', 12); bola(c, 0, -19, 15, '#2a6b4a', 13); bola(c, 0, -28, 12, '#fafdfb', 5); for (const [x, y] of [[-14, -13], [-3, -12], [8, -16], [15, -9], [-7, -21]]) bola(c, x, y, 2.6, '#e0313b'); },
   bengala(c) {
     const curva = () => { c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -40); c.arc(9, -40, 9, Math.PI, Math.PI * 2.1); };
@@ -241,6 +240,10 @@ export function objeto(s, x, y, k = 1, luzes = null) {
     desenhar(c, t) { carimbar(c, s, x, y, k); if (luzes) piscar(c, luzes, x, y, t); },
   };
 }
+
+// Onde ficam as lâmpadas da casa e da árvore (o tabuleiro também usa).
+export const luzesCasa = Array.from({ length: 11 }, (_, i) => [-85 + i * 17, -75 + Math.sin(i * 1.6) * 2.5]);
+export const luzesArvore = [[-28, 80], [-88, 64], [-144, 46], [-194, 28]].flatMap(([y, w]) => [-2, -1, 0, 1, 2].map((i) => [(i / 2) * w, y - 4 + (4 - i * i) * 2]));
 
 export async function criarCenario(mapa) {
   // Espera as fontes: texto desenhado no canvas não se corrige sozinho depois.
@@ -270,11 +273,8 @@ export async function criarCenario(mapa) {
   const luzesArco = Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [Math.cos(a) * ARCO.meia, -92 + Math.sin(a) * 52]; });
   por(carimbo(160, 176, 80, 164, E, desenharArco), ARCO.x, ARCO.y, 1, luzesArco);
 
-  const luzesCasa = Array.from({ length: 11 }, (_, i) => [-85 + i * 17, -75 + Math.sin(i * 1.6) * 2.5]);
   for (const casa of mapa.casas) por(carimbo(200, 185, 100, 175, E, (c) => desenharCasa(c, casa)), casa.x, casa.y, 1, luzesCasa);
 
-  const luzesArvore = [];
-  for (const [y, w] of [[-28, 80], [-88, 64], [-144, 46], [-194, 28]]) for (let i = -2; i <= 2; i++) luzesArvore.push([(i / 2) * w, y - 4 + (4 - i * i) * 2]);
   por(carimbo(220, 290, 110, 282, E, desenharArvore), ARVORE.x, ARVORE.y, 1, luzesArvore);
 
   const l = TELAO.largura;
@@ -282,10 +282,11 @@ export async function criarCenario(mapa) {
   por(carimbo(l + 30, 225, l / 2 + 15, 218, E, (c) => desenharTelao(c, arte)), TELAO.x, TELAO.y, 1, luzesTelao);
 
   if (armando) objetos.push(armando);
-  else if (parado) por(carimbo(114, 152, 58, 141, E, (c) => c.drawImage(parado, -58, -141, 114, 152)), ARMANDO.x, ARMANDO.y);
+  else por(carimbo(114, 152, 58, 141, E, (c) => { if (parado) c.drawImage(parado, -58, -141, 114, 152); }), ARMANDO.x, ARMANDO.y);
+  const mascote = objetos.at(-1); // o tabuleiro tira ele da praça e põe na trilha
 
   objetos.sort((a, b) => a.y - b.y);
-  return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante, moedas: [], // as moedas são de cada um: o main.js põe só as minhas
+  return { ...MUNDO, grade: mapa.grade, chao: pintarChao(mapa), objetos, falante, mascote, moedas: [], // as moedas são de cada um: o main.js põe só as minhas
     falantes: recantos.falantes, mamulengo, pinguim: criarPinguim(E, mexidos), porCima: criarPorCima(E, estado),
     ceu(c, larg, alt, paraTela) {
       const ms = performance.now() - (mexidos.fogos ?? -1e9);
@@ -344,7 +345,7 @@ export function porPresentes(cenario, embrulhos) {
   cenario.objetos = [...cenario.objetos.filter((o) => !o.presente), ...novos].sort((a, b) => a.y - b.y);
 }
 
-function piscar(c, pontos, x, y, t) {
+export function piscar(c, pontos, x, y, t) {
   const vez = Math.floor(t / 700);
   pontos.forEach(([px, py], i) => {
     const acesa = (i + vez) % 3 !== 0;

@@ -114,6 +114,7 @@
       </div>
       <p id="controle-erro" class="erro" role="alert"></p>
       <div id="faixa-jogo" class="faixa" hidden><span id="faixa-jogo-texto"></span><button id="faixa-jogo-ir" type="button">Entrar</button></div>
+      <div id="faixa-tab" class="faixa" hidden><span id="faixa-tab-texto"></span><button id="faixa-tab-ir" type="button">Entrar</button></div>
       <div id="faixa" class="faixa" hidden><span id="faixa-texto"></span><button id="faixa-ir" type="button" hidden></button></div>
       <button id="abrir-palco" type="button" hidden>Voltar ao palco</button>
     </div>
@@ -183,6 +184,12 @@
       <button id="painel-teste" type="button"></button>
     </section>
     <section>
+      <h3>Tabuleiro</h3>
+      <p class="dica">Chama todos que estão na vila. Cada rodada tem dado, trilha e um minijogo, e leva uns 3 minutos.</p>
+      <label class="tab-rodadas">Rodadas <select id="tab-rodadas"><option>4</option><option selected>6</option><option>8</option><option>10</option></select></label>
+      <div class="acoes"><button id="tab-abrir" type="button" class="principal">Abrir o tabuleiro</button><button id="tab-parar" type="button" hidden>Encerrar o tabuleiro</button></div>
+    </section>
+    <section>
       <h3>Minijogos</h3>
       <p class="dica">"Jogar" chama todos que estão na vila. "Treinar" é só para você e não guarda nada.</p>
       <ul id="jogos-lista"></ul>
@@ -219,6 +226,22 @@
     </details>
   </dialog>
   <div id="cortina" aria-hidden="true"></div>
+  <!-- Tabuleiro (js/tabuleiro.js): a trilha pela vila. Os minijogos abrem por cima dele -->
+  <section id="tabuleiro" aria-label="Tabuleiro" hidden>
+    <canvas id="tab-tela" aria-hidden="true"></canvas>
+    <div class="tab-canto">
+      <div class="tab-botoes">
+        <button id="tab-sair" type="button">Sair</button>
+        <details id="tab-moderar" hidden><summary>Moderador</summary><div><button id="tab-pular" type="button">Não esperar mais</button><button id="tab-encerrar" type="button">Encerrar</button></div></details>
+      </div>
+      <ol id="tab-notas" aria-live="polite"></ol>
+    </div>
+    <div id="tab-aviso" role="status" hidden><strong id="tab-aviso-titulo"></strong><span id="tab-aviso-texto"></span></div>
+    <div id="tab-bolso" hidden></div>
+    <div id="tab-acoes"></div>
+    <div id="tab-cartao" hidden></div>
+    <p id="tab-erro" class="erro" role="alert"></p>
+  </section>
   <!-- Minijogos (js/jogos.js): por cima da vila, sempre deitado -->
   <section id="jogo" aria-label="Minijogo" hidden>
     <canvas id="jogo-tela"></canvas>

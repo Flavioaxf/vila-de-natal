@@ -327,19 +327,19 @@ body:not(.toque) #acao { width: auto; height: 48px; border-radius: 12px; padding
 @media (prefers-reduced-motion: reduce) { #deitar i { animation: none; rotate: 90deg; } }
 
 /* ---------- minijogos (js/jogos.js) ---------- */
-#jogo { position: fixed; top: 0; left: 0; width: var(--jogo-l, 100vw); height: var(--jogo-a, 100dvh); z-index: 3; background: var(--verde); overflow: hidden; }
-#jogo-tela { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+:is(#jogo, #tabuleiro) { position: fixed; top: 0; left: 0; width: var(--jogo-l, 100vw); height: var(--jogo-a, 100dvh); z-index: 3; background: var(--verde); overflow: hidden; }
+:is(#jogo-tela, #tab-tela) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 /* celular em pé: tudo é desenhado de lado, com o topo no lado direito do aparelho */
-#jogo.girado { transform-origin: 0 0; transform: translateX(var(--jogo-a)) rotate(90deg); }
+:is(#jogo, #tabuleiro).girado { transform-origin: 0 0; transform: translateX(var(--jogo-a)) rotate(90deg); }
 #controles.girado { inset: auto; top: 0; left: 0; width: var(--jogo-l); height: var(--jogo-a); transform-origin: 0 0; transform: translateX(var(--jogo-a)) rotate(90deg); }
 #jogo-recorte { position: absolute; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } /* régua: diz ao JS onde fica o recorte da tela */
 #jogo-sair { position: absolute; left: calc(10px + var(--recorte-e, 0px)); top: 8px; min-height: 36px; padding: 0 14px; background: rgb(18 56 41 / .85); }
 #jogo:is([data-vista="regras"], [data-vista="placar"]) #jogo-sair { display: none; }
-#jogo-erro { position: absolute; left: 50%; bottom: 8px; translate: -50%; background: var(--verde); padding: 4px 12px; border-radius: 10px; }
-#jogo-cartao { position: absolute; background: rgb(18 56 41 / .95); border-radius: 16px; padding: 16px 20px; overflow-y: auto; overscroll-behavior: contain; }
-#jogo-cartao h2 { font: 600 clamp(1.5rem, calc(var(--jogo-a) * .07), 2.4rem)/1.05 var(--titulo); }
-#jogo-cartao .acoes { flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -20px -16px; padding: 8px 20px 14px; background: var(--verde); }
-#jogo-cartao.regras { left: 50%; top: 50%; translate: -50% -50%; width: min(calc(100% - 24px), 620px); max-height: calc(100% - 20px); display: flex; flex-direction: column; gap: 10px; }
+:is(#jogo-erro, #tab-erro) { position: absolute; left: 50%; bottom: 8px; translate: -50%; background: var(--verde); padding: 4px 12px; border-radius: 10px; }
+:is(#jogo-cartao, #tab-cartao) { position: absolute; background: rgb(18 56 41 / .95); border-radius: 16px; padding: 16px 20px; overflow-y: auto; overscroll-behavior: contain; }
+:is(#jogo-cartao, #tab-cartao) h2 { font: 600 clamp(1.5rem, calc(var(--jogo-a) * .07), 2.4rem)/1.05 var(--titulo); }
+:is(#jogo-cartao, #tab-cartao) .acoes { flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -20px -16px; padding: 8px 20px 14px; background: var(--verde); }
+:is(#jogo-cartao, #tab-cartao).regras { left: 50%; top: 50%; translate: -50% -50%; width: min(calc(100% - 24px), 620px); max-height: calc(100% - 20px); display: flex; flex-direction: column; gap: 10px; }
 .jogo-regras { padding-left: 1.2em; display: grid; gap: 3px; }
 .jogo-como { background: var(--dourado); color: #2a1d14; font-weight: 700; border-radius: 10px; padding: 7px 12px; }
 .jogo-prontos { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -348,7 +348,7 @@ body:not(.toque) #acao { width: auto; height: 48px; border-radius: 12px; padding
 .jogo-total { font: 600 2.4rem/1 var(--titulo); color: #ffd75e; }
 #controles.girado #joystick { left: calc(18px + var(--recorte-e, 0px)); bottom: calc(16px + var(--recorte-b, 0px)); }
 #controles.girado #acao { right: calc(18px + var(--recorte-d, 0px)); bottom: calc(16px + var(--recorte-b, 0px)); }
-#jogo-cartao.placar { right: calc(12px + var(--recorte-d, 0px)); top: 10px; bottom: 10px; width: min(46%, 420px); display: flex; flex-direction: column; gap: 8px; }
+:is(#jogo-cartao, #tab-cartao).placar { right: calc(12px + var(--recorte-d, 0px)); top: 10px; bottom: 10px; width: min(46%, 420px); display: flex; flex-direction: column; gap: 8px; }
 .jogo-lugares { list-style: none; padding: 0; display: grid; gap: 3px; }
 .jogo-lugares li { display: flex; align-items: center; gap: 8px; padding: 1px 10px; border-radius: 10px; background: var(--verde-claro); }
 .jogo-lugares li.eu { background: var(--vermelho); }
@@ -358,18 +358,18 @@ body:not(.toque) #acao { width: auto; height: 48px; border-radius: 12px; padding
 .biscoito::before { content: ""; display: inline-block; width: .9em; height: .9em; margin-right: .3em; vertical-align: -.1em; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #5b3318 0 12%, transparent 13%), radial-gradient(circle at 68% 45%, #5b3318 0 12%, transparent 13%), radial-gradient(circle at 45% 72%, #5b3318 0 12%, transparent 13%), #d9964e; }
 #jogos-lista { list-style: none; padding: 0; } #jogos-lista li { display: flex; align-items: center; gap: 8px; min-height: 50px; } #jogos-lista span { flex: 1; font-weight: 500; }
 #painel .acoes { flex-wrap: wrap; }
-#jogo-cartao.placar .acoes { flex-wrap: nowrap; } #jogo-cartao.placar .acoes button { flex: 1 1 0; padding: 0 8px; font-size: .9rem; line-height: 1.1; }
+:is(#jogo-cartao, #tab-cartao).placar .acoes { flex-wrap: nowrap; } :is(#jogo-cartao, #tab-cartao).placar .acoes button { flex: 1 1 0; padding: 0 8px; font-size: .9rem; line-height: 1.1; }
 /* Tela baixa (celular): regras de um lado, quem está pronto do outro. É
    "container" e não "media" porque o jogo pode estar girado dentro do aparelho. */
-#jogo { container-type: size; }
+:is(#jogo, #tabuleiro) { container-type: size; }
 @container (max-height: 480px) {
-  #jogo-cartao.regras { width: min(calc(100% - 24px), 860px); padding: 12px 18px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px 16px; align-content: start; }
-  #jogo-cartao.regras > * { grid-column: 1; }
-  #jogo-cartao.regras .jogo-regras { font-size: .92rem; line-height: 1.3; }
-  #jogo-cartao.regras .jogo-prontos { grid-column: 2; grid-row: 1 / span 3; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 4px; }
+  :is(#jogo-cartao, #tab-cartao).regras { width: min(calc(100% - 24px), 860px); padding: 12px 18px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px 16px; align-content: start; }
+  :is(#jogo-cartao, #tab-cartao).regras > * { grid-column: 1; }
+  :is(#jogo-cartao, #tab-cartao).regras .jogo-regras { font-size: .92rem; line-height: 1.3; }
+  :is(#jogo-cartao, #tab-cartao).regras .jogo-prontos { grid-column: 2; grid-row: 1 / span 3; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 4px; }
   .jogo-prontos li { font-size: .78rem; min-width: 0; padding: 0 8px 0 2px; overflow: hidden; white-space: nowrap; }
   .jogo-prontos .rosto { width: 26px !important; height: 30px !important; flex: none; }
-  #jogo-cartao.regras .acoes { grid-column: 1 / -1; bottom: -12px; margin: 0 -18px -12px; padding: 6px 18px 10px; }
+  :is(#jogo-cartao, #tab-cartao).regras .acoes { grid-column: 1 / -1; bottom: -12px; margin: 0 -18px -12px; padding: 6px 18px 10px; }
   .jogo-lugares { gap: 2px; } .jogo-lugares li { font-size: .9rem; gap: 6px; padding: 0 8px; }
 }
 
@@ -393,3 +393,50 @@ body:not(.toque) #acao { width: auto; height: 48px; border-radius: 12px; padding
 /* no palco não há joystick: Emotes e Chat descem para o rodapé e liberam a legenda */
 .toque #vila:has(#palco:not([hidden])) .acoes-vila { right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); flex-direction: row; }
 .toque #vila:has(#palco:not([hidden])) #emotes { bottom: calc(66px + env(safe-area-inset-bottom)); }
+
+
+/* ---------- tabuleiro (js/tabuleiro.js) ---------- */
+/* o minijogo vem depois no HTML, então abre por cima com o mesmo z-index */
+.tab-canto { position: absolute; left: calc(10px + var(--recorte-e, 0px)); top: 8px; display: grid; gap: 8px; justify-items: start; max-width: min(34%, 300px); }
+.tab-botoes { display: flex; gap: 8px; align-items: flex-start; }
+#tab-sair, #tab-moderar summary { min-height: 36px; padding: 0 14px; background: rgb(18 56 41 / .9); }
+#tab-moderar { position: relative; z-index: 1; }
+#tab-moderar summary { display: flex; align-items: center; list-style: none; border: 1.5px solid rgb(246 236 216 / .45); border-radius: 10px; font-weight: 700; cursor: pointer; }
+#tab-moderar summary::-webkit-details-marker { display: none; }
+#tab-moderar div { position: absolute; top: calc(100% + 6px); left: 0; display: grid; gap: 6px; padding: 8px; border-radius: 12px; background: var(--verde); white-space: nowrap; }
+#tab-notas { list-style: none; padding: 0; display: grid; gap: 4px; justify-items: start; pointer-events: none; }
+#tab-notas li { padding: 3px 11px; border-radius: 12px; background: rgb(18 56 41 / .88); font-size: .86rem; line-height: 1.25; }
+#tab-aviso { position: absolute; left: 50%; top: 50px; translate: -50%; display: grid; justify-items: center; max-width: 46%; padding: 6px 22px 9px; border-radius: 16px; background: rgb(246 236 216 / .96); color: var(--verde); text-align: center; pointer-events: none; }
+#tab-aviso strong { font: 600 clamp(1.25rem, calc(var(--jogo-a) * .058), 2rem)/1.1 var(--titulo); }
+#tab-aviso span { font-size: .92rem; line-height: 1.25; } #tab-aviso span:empty { display: none; }
+#tab-acoes { position: absolute; left: 50%; bottom: calc(14px + var(--recorte-b, 0px)); translate: -50%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; width: max-content; max-width: 54%; }
+#tab-acoes p { flex: 1 0 100%; text-align: center; font-weight: 700; padding: 6px 16px; border-radius: 14px; background: rgb(18 56 41 / .9); }
+#tab-acoes button { min-height: 54px; padding: 4px 24px; font-size: 1.1rem; line-height: 1.15; border: 2px solid var(--dourado); }
+#tab-acoes small { display: block; font-size: .78rem; font-weight: 500; }
+/* o item que está no bolso, no canto de baixo à direita */
+#tab-bolso { position: absolute; right: calc(10px + var(--recorte-d, 0px)); bottom: calc(12px + var(--recorte-b, 0px)); display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 8px; border-radius: 14px; background: rgb(18 56 41 / .9); font-size: .9rem; font-weight: 700; }
+#tab-acoes[data-tipo="inicio"] button:not(.principal) { background: var(--verde); }
+#tab-acoes[data-tipo="numero"] { gap: 6px; max-width: min(96%, 660px); }
+#tab-acoes .numero { min-width: 52px; padding: 4px 0; font: 600 1.5rem/1 var(--titulo); background: var(--creme); color: var(--verde); }
+/* a vitrine: três itens lado a lado e o botão de seguir */
+#tab-acoes[data-tipo="loja"] { display: grid; grid-template-columns: repeat(3, 1fr); align-items: stretch; width: min(62%, 620px); max-width: none; gap: 8px; }
+#tab-acoes[data-tipo="loja"] p, #tab-acoes[data-tipo="loja"] .principal { grid-column: 1 / -1; }
+#tab-acoes[data-tipo="loja"] .principal { min-height: 44px; } #tab-acoes[data-tipo="loja"] .principal small { display: inline; margin-left: 8px; }
+#tab-acoes .item { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; row-gap: 2px; padding: 8px 10px; text-align: left; font-size: .95rem; background: var(--creme); color: var(--verde); }
+#tab-acoes .item .biscoito { color: var(--vermelho); } #tab-acoes .item canvas { grid-row: span 2; } #tab-acoes .item small { grid-column: 1 / -1; line-height: 1.2; } #tab-acoes .item:disabled { opacity: .5; }
+.tab-legenda i.tapete { border-radius: 4px; }
+.tab-legenda { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .9rem; }
+.tab-legenda li { display: flex; align-items: center; gap: 6px; }
+.tab-legenda i { width: 22px; height: 14px; border-radius: 50%; border: 2px solid var(--creme); }
+.tab-rodadas { display: flex; align-items: center; gap: 10px; } .tab-rodadas select { width: 90px; }
+.estrela { color: #ffd75e; font-variant-numeric: tabular-nums; min-width: 2.6em; }
+.estrela::before { content: "★"; margin-right: .25em; }
+#jogos-lista.parado { opacity: .45; pointer-events: none; }
+@container (max-height: 480px) {
+  #tab-notas li { font-size: .76rem; } #tab-notas li:nth-last-child(n+4) { display: none; }
+  #tab-aviso { padding: 4px 16px 6px; top: 46px; } #tab-aviso span { font-size: .84rem; }
+  #tab-acoes button { min-height: 48px; font-size: 1rem; padding: 2px 18px; }
+  #tab-acoes[data-tipo="loja"] { gap: 6px; bottom: 6px; } #tab-acoes[data-tipo="loja"] p { padding: 3px 14px; font-size: .88rem; }
+  #tab-acoes .item { padding: 5px 8px; font-size: .84rem; } #tab-acoes .item small { font-size: .74rem; } #tab-acoes[data-tipo="loja"] .principal { min-height: 40px; }
+  #tab-acoes .numero { min-width: 46px; padding: 0; font-size: 1.35rem; } #tab-bolso { font-size: .8rem; } #tabuleiro:has(#tab-acoes[data-tipo="loja"]) #tab-bolso { display: none; } /* a frase da vitrine já diz o que está no bolso */
+}

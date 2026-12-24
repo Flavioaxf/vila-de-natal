@@ -55,6 +55,12 @@ const real = {
   jogoConferir: (token) => rpc('jogo_conferir', { p_token: token }),
   jogoApurar: (token, n, pontos) => rpc('jogo_apurar', { p_token: token, p_n: n, p_pontos: pontos }),
   jogoAcao: (token, acao, dados) => rpc('jogo_acao', { p_token: token, p_acao: acao, p_dados: dados }),
+  tabEstado: (token) => rpc('tabuleiro_estado', { p_token: token }),
+  tabEntrar: (token, n) => rpc('tabuleiro_entrar', { p_token: token, p_n: n }),
+  tabJogar: (token, n, rodada, rumo) => rpc('tabuleiro_jogar', { p_token: token, p_n: n, p_rodada: rodada, p_rumo: rumo }),
+  tabConferir: (token) => rpc('tabuleiro_conferir', { p_token: token }),
+  tabPassar: (token, n, passo, estado, jogo) => rpc('tabuleiro_passar', { p_token: token, p_n: n, p_passo: passo, p_estado: estado, p_jogo: jogo }),
+  tabAcao: (token, acao, dados) => rpc('tabuleiro_acao', { p_token: token, p_acao: acao, p_dados: dados }),
 };
 
 const demoLista = DEMO.map((nome, i) => ({ id: i + 1, nome, lote: i }));
@@ -92,6 +98,7 @@ const demo = {
   porNaArvore: async (token, sim) => { const p = demoPresente(token); if (p) guardarDemo(token, { ...p, na_arvore: sim }); return !!p; },
   presentesDaArvore: async () => demoLista.map((p) => demoPresente(p.id)).filter((p) => p?.na_arvore).map((p) => p.embrulho),
   jogoEstado: async () => null, // na demonstração, só o treino
+  tabEstado: async () => null,
   noiteEstado: async () => null, // as etapas da noite só existem com o banco de verdade
 };
 

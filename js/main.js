@@ -21,7 +21,8 @@ import { criarNoite } from './noite.js';
 import { criarSonoplastia } from './sonoplastia.js';
 import { volumes, mudarVolume, tocar } from './som.js';
 import { controles, noToque } from './controles.js';
-import { criarJogos } from './jogos.js';
+import { criarJogos, JOGOS } from './jogos.js';
+import { criarTabuleiro } from './tabuleiro.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CHAT = 120;
@@ -407,6 +408,10 @@ async function atualizarArvore() {
 const estaAba = Math.random().toString(36).slice(2);
 const cartao = () => ({ id: sessao.eu.id, nome: sessao.eu.nome, avatar: sessao.eu.avatar, s: estaAba });
 
+// Jogos e tabuleiro cobrem a vila. No meio do presente ou da premiação, só a faixa avisa.
+const podeAbrirJogo = () => !$('vila').hidden && $('palco').hidden;
+function aoMudarJogo(aberto) { $('deitar').hidden = true; if (aberto) { controles.pintar({}); menuEmotes.fechar(); conversar(false); loja.fechar(); } else convidarADeitar(); }
+
 async function abrirVila() {
   mostrar('vila');
   $('carregando').hidden = false;
@@ -428,7 +433,7 @@ async function abrirVila() {
 
   rede.aoReceber = receber;
   rede.aoMudarPresenca = conferirPresenca;
-  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); vila?.noite.atualizar(); vila?.jogos.atualizar(); carregarCasas(); };
+  rede.aoConectar = () => { $('estado').hidden = true; rede.enviar('oi', meuEstado()); conferirPresenca(); vila?.noite.atualizar(); vila?.jogos.atualizar(); vila?.tabuleiro.atualizar(); carregarCasas(); };
   rede.aoCair = () => { $('estado').hidden = false; };
   vila.noite = criarNoite({
     token: () => sessao.token,
@@ -449,8 +454,15 @@ async function abrirVila() {
     token: () => sessao.token, eu: () => sessao.eu,
     online: () => [...mundo.pessoas.values()].map(({ id, nome }) => ({ id, nome })),
     enviar(tipo, dados) { if (tipo !== 'lance') vila?.orcamento.gastar(-99); rede.enviar(tipo, dados); }, // os lances têm o próprio ritmo
-    podeAbrir: () => !$('vila').hidden && $('palco').hidden, // no meio do presente ou da premiação, só a faixa avisa
-    aoMudar(aberto) { $('deitar').hidden = true; if (aberto) { menuEmotes.fechar(); conversar(false); loja.fechar(); } else convidarADeitar(); },
+    podeAbrir: () => podeAbrirJogo() && vila.tabuleiro.deixaJogar(),
+    aoMudar: aoMudarJogo,
+    noTabuleiro: () => !!vila?.tabuleiro?.ativo(), aoMudarFase() { if (vila?.tabuleiro?.ativo()) vila.tabuleiro.atualizar(); },
+  });
+  vila.tabuleiro = criarTabuleiro({
+    token: () => sessao.token, eu: () => sessao.eu, JOGOS, cenario: () => cenario, jogos: () => vila.jogos,
+    online: () => [...mundo.pessoas.values()].map(({ id, nome }) => ({ id, nome })),
+    enviar(tipo, dados) { vila?.orcamento.gastar(-99); rede.enviar(tipo, dados); },
+    podeAbrir: podeAbrirJogo, aoMudar: aoMudarJogo,
   });
   vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden, jogando, emNeve: (x, y) => temNeve(mapa, x, y) });
   try { cenario.mamulengo.luz = sessionStorage.getItem('vila-lamparina') === String(eu.id); } catch { /* começa sem luz */ }
@@ -465,6 +477,7 @@ async function abrirVila() {
   let antes = performance.now(), voava = false;
   const quadro = (agora) => {
     if (!vila) return;
+    vila.quadro = requestAnimationFrame(quadro); // marca o próximo antes de tudo: um erro aqui não congela a vila
     mundo.avancar(agora);
     if (voava && !eu.voo) vila.movimentoPendente = true; // pousou: conta a todos onde parou
     voava = !!eu.voo;
@@ -477,13 +490,13 @@ async function abrirVila() {
     vila.sonoplastia.quadro(agora);
     if (loja.aberta() && !$('palco').hidden) loja.fechar(); // a premiação começou
     if (vila.jogos.aberto()) vila.jogos.quadro(agora); // o mapa descansa enquanto o jogo está na frente
+    else if (vila.tabuleiro.aberto()) vila.tabuleiro.quadro(agora);
     else if (!$('vila').hidden) {
       tela.medir(agora - antes);
       tela.desenhar(mundo, vila.lugar, eu, agora, Math.min(0.1, (agora - antes) / 1000));
     }
     if (!$('palco').hidden) plateia.desenhar(agora);
     antes = agora;
-    vila.quadro = requestAnimationFrame(quadro);
   };
   vila.quadro = requestAnimationFrame(quadro);
 }
@@ -491,7 +504,7 @@ async function abrirVila() {
 async function fecharVila() {
   if (!vila) return;
   const { rede, relogio, quadro, respostaMarcada, noite } = vila;
-  noite.fechar(); vila.jogos.fechar(); vila.sonoplastia.fechar();
+  noite.fechar(); vila.jogos.fechar(); vila.tabuleiro.fechar(); vila.sonoplastia.fechar();
   vila = null;
   fecharBancada(); controles.pintar({}); conversar(false); convidarADeitar();
   $('inventario').close(); loja.fechar();
@@ -534,6 +547,7 @@ function receber(tipo, d) {
   }
   if (tipo === 'noite') { vila.noite.atualizar(); return; }
   if (tipo === 'jogo' || tipo === 'lance') { vila.jogos.receber(tipo, id, d); return; }
+  if (tipo === 'tab') { vila.tabuleiro.receber(id, d); return; }
   if (tipo === 'casa') { if (id > 0) { vila.decoracao[id] = normalizarCasa(d.d); arrumarSala(); } return; }
   if (tipo === 'mexer') {
     const o = String(d.o), quem = mundo.pessoas.get(id);
@@ -853,7 +867,7 @@ function oferecer(pode) {
   }
   if (!jogando()) controles.pintar({ joystick: pode && !$('vila').classList.contains('conversando'), acao: $('vila').classList.contains('conversando') ? '' : oferta?.verbo, tecla: 'E' });
 }
-const jogando = () => !!vila?.jogos?.aberto();
+const jogando = () => !!(vila?.jogos?.aberto() || vila?.tabuleiro?.aberto());
 controles.aoAgir = () => {
   if (!vila || !oferta || !podeGuiar()) return;
   const { destino, aoChegar } = oQueHaEm(oferta.ponto);
@@ -939,7 +953,7 @@ function registrar(nome, texto) {
 
 // Enter foca o chat, como nos jogos antigos.
 addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter' && vila && !$('vila').hidden && document.activeElement === document.body) { ev.preventDefault(); $('mensagem').focus(); }
+  if (ev.key === 'Enter' && vila && !$('vila').hidden && !jogando() && document.activeElement === document.body) { ev.preventDefault(); $('mensagem').focus(); }
   if (ev.key === 'Escape' && document.activeElement === $('mensagem')) $('mensagem').blur();
 });
 

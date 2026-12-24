@@ -217,6 +217,12 @@ function trenoCompleto(c, t, pronto, { gente = [], carinho = 9, galope = 0, esca
   desenharRena(c, t, carinho, galope);
 }
 
+// O trenó no ar com quem estiver dentro, para quem já sabe onde ele está (o tabuleiro).
+export function criarTreno(E) {
+  const pronto = { treno: carimbo(130, 110, 112, 100, E, (c) => treno(c)), vazio: carimbo(130, 110, 112, 100, E, (c) => treno(c, false)) };
+  return (c, t, x, y, dir, gente, escala) => { c.save(); c.translate(x, y); c.scale(dir, 1); c.rotate(-0.05 + Math.sin(t / 300) * 0.03); trenoCompleto(c, t || 1, pronto, { gente, galope: 1, escala }); c.restore(); };
+}
+
 // O que passa por cima de tudo: trenó voando e bolas de neve no ar.
 export function criarPorCima(E, estado) {
   const pronto = { treno: carimbo(130, 110, 112, 100, E, (c) => treno(c)), vazio: carimbo(130, 110, 112, 100, E, (c) => treno(c, false)) };
