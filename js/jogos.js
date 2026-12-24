@@ -29,9 +29,11 @@ import { memoria } from './jogos/memoria.js';
 import { basquete } from './jogos/basquete.js';
 import { fuga } from './jogos/fuga.js';
 import { desenho } from './jogos/desenho.js';
+import { presentes } from './jogos/presentes.js';
+import { gelo } from './jogos/gelo.js';
 
 const $ = (id) => document.getElementById(id);
-export const JOGOS = Object.fromEntries([corrida, pintura, memoria, basquete, fuga, desenho].map((j) => [j.id, j]));
+export const JOGOS = Object.fromEntries([corrida, pintura, memoria, basquete, fuga, desenho, presentes, gelo].map((j) => [j.id, j]));
 const FIM = 1700; // quanto tempo o "Fim!" fica na tela
 
 // Números "sorteados" que saem iguais em todos os navegadores.
@@ -211,7 +213,7 @@ export function criarJogos(ganchos) {
   async function apurar() {
     if (apurei === e.n || !participo()) return;
     apurei = e.n; const n = e.n;
-    const pontos = JOGOS[e.jogo].apurar(e.jogam.map((p) => ({ id: p.id, dados: e.resultados.find((r) => r.id === p.id)?.dados ?? '' })));
+    const pontos = JOGOS[e.jogo].apurar(e.jogam.map((p) => ({ id: p.id, dados: e.resultados.find((r) => r.id === p.id)?.dados ?? '' })), sorteador(e.semente));
     await new Promise((ok) => setTimeout(ok, Math.random() * 500));
     if (!vivo || e.n !== n || e.fase !== 'apurando') return;
     try { if (await api.jogoApurar(ganchos.token(), n, pontos)) avisarTodos(); } catch (erro) { console.warn('Apuração:', erro.message); apurei = 0; }
@@ -268,7 +270,7 @@ export function criarJogos(ganchos) {
     } else if (t < 750) { texto('Já!', L / 2, A * 0.42, 96, '#ffd75e', { fonte: TITULO, peso: 600 }); if (p.contagem !== 0) { p.contagem = 0; tocar('sino', { vol: 0.7 }); } }
     const parou = jogo.acabou?.() && t < dura;
     p.saiEm ??= parou ? t : undefined;
-    if (parou && t - p.saiEm < 3500) { texto(p.ficha.saiu ?? 'Você saiu da corrida', L / 2, A * 0.3, 26, '#fff'); if (!p.treino) texto('Torça pelos outros', L / 2, A * 0.3 + 28, 17, '#ffd75e'); }
+    if (parou && t - p.saiEm < 3500) { texto(jogo.saiu?.() ?? p.ficha.saiu ?? 'Você saiu da corrida', L / 2, A * 0.3, 26, '#fff'); if (!p.treino && !jogo.todosFora?.()) texto('Torça pelos outros', L / 2, A * 0.3 + 28, 17, '#ffd75e'); }
     // todos já caíram, ou estou treinando: não precisa esperar o relógio
     if (parou && (p.treino || jogo.todosFora?.()) && !p.cedo) p.cedo = t + 900;
     const acabou = t >= dura || (p.cedo && t > p.cedo);
@@ -300,7 +302,7 @@ export function criarJogos(ganchos) {
   tela.addEventListener('pointerdown', (ev) => {
     if (vista !== 'jogo' || tempo() < 0 || ev.button || (dedo !== null && partida.jogo.arrastar)) return;
     if (partida.jogo.arrastar) { dedo = ev.pointerId; tela.setPointerCapture(dedo); }
-    partida.jogo.tocar?.(...naTela(ev), tempo());
+    partida.jogo.tocar?.(...naTela(ev), tempo(), ev.pointerId);
   });
   tela.addEventListener('pointermove', (ev) => {
     if (ev.pointerId !== dedo || vista !== 'jogo') return;

@@ -5,6 +5,7 @@
 //   controles.aoApertar chamado no instante em que o botão (ou espaço) desce
 //   controles.aoSoltar  chamado quando ele sobe (pulo alto = segurar)
 //   controles.aoAgir    chamado no clique completo do botão (ou tecla E)
+// O botão de ação só aparece em tela de toque: no computador bastam a tecla E e o mouse.
 //
 // girado: nos minijogos a tela é sempre deitada. Se o celular estiver em pé (ou
 // com a rotação travada), a página se desenha virada 90 graus. O dedo continua
@@ -17,7 +18,7 @@ const FOLGA = 0.22; // o miolo do joystick não anda: evita tremida
 export const controles = { dir: { x: 0, y: 0 }, girado: false, teclado: false, aoApertar: null, aoSoltar: null, aoAgir: null, pintar, soltarTudo };
 
 const base = $('joystick'), pino = $('joystick-pino'), botao = $('acao');
-let dedo = null; // qual dedo está no joystick
+let dedo = null, temAcao = false; // qual dedo está no joystick; há algo para fazer aqui perto?
 function apontar(ev) {
   const caixa = base.getBoundingClientRect(), raio = caixa.width / 2;
   let x = (ev.clientX - caixa.left - raio) / (raio * 0.72), y = (ev.clientY - caixa.top - caixa.height / 2) / (raio * 0.72);
@@ -57,7 +58,7 @@ addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || escrevendo(ev)) return;
   if (TECLAS[ev.code]) { ev.preventDefault(); controles.teclado = true; apertadas.add(ev.code); somarTeclas(); }
   if (ev.code === 'Space' && controles.aoApertar && !ev.target.closest?.('button')) { ev.preventDefault(); if (!ev.repeat) controles.aoApertar(); }
-  if (ev.code === 'KeyE' && !ev.repeat && !botao.hidden) controles.aoAgir?.();
+  if (ev.code === 'KeyE' && !ev.repeat && temAcao) controles.aoAgir?.();
 });
 addEventListener('keyup', (ev) => {
   if (apertadas.delete(ev.code)) somarTeclas();
@@ -81,12 +82,11 @@ export function deitarTela(...ids) {
 }
 
 // O que aparece na tela agora. acao: o texto do botão, ou nada para escondê-lo.
-function pintar({ joystick = false, acao = '', tecla = '' }) {
+function pintar({ joystick = false, acao = '' }) {
   const toque = noToque();
   if (base.hidden === (joystick && toque)) { base.hidden = !(joystick && toque); if (base.hidden && dedo !== null) largar(); }
-  const texto = acao && (toque || !tecla) ? acao : acao ? `${acao} (${tecla})` : '';
-  botao.hidden = !acao || (!toque && !tecla);
-  if (texto && botao.textContent !== texto) botao.textContent = texto;
+  temAcao = !!acao; botao.hidden = !acao || !toque;
+  if (acao && botao.textContent !== acao) botao.textContent = acao;
 }
 
 const marcarToque = () => document.body.classList.toggle('toque', noToque());

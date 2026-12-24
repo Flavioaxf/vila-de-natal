@@ -10,7 +10,7 @@
 
 import { tocar, conversar, mudarClima } from './som.js';
 import { BATIDAS } from './batuque.js';
-import { FOGUETES } from './atracoes.js';
+import { FOGUETES, EMBARQUE } from './atracoes.js';
 import { FOGUEIRA } from './mapa.js';
 
 const { hypot, max, floor, PI, random } = Math;
@@ -40,11 +40,14 @@ const PINHEIRO = [[0, 'galho'], [640, 'floco', { vol: 0.7 }]], BATUQUE = BATIDAS
 // A altura da voz de cada personagem.
 const VOZES = { bruto: 150, filosofo: 185, danca: 330 };
 
+// O trote das renas: forte, fraca, média, fraca.
+const TROTE = [1, 0.4, 0.65, 0.4], PISADA = 340;
+
 const ADIANTA = 90; // agenda um pouquinho antes: o relógio do som é mais firme que o dos quadros
 
 export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogando, emNeve }) {
   const visto = new WeakMap(), tocados = new Map(), baloes = new Map(), naVila = new Set();
-  let cenas = [], local = eu.local, achou = cenario.mamulengo.emCasa, pinga = 0, inicio = performance.now(), guizo = 0, primeira = true;
+  let cenas = [], local = eu.local, achou = cenario.mamulengo.emCasa, pinga = 0, inicio = performance.now(), guizo = 0, trote = -1, primeira = true;
 
   // Quanto se ouve daqui o que acontece ali. null = não se ouve.
   function ouvir(p, alcance = 760) {
@@ -112,7 +115,20 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogan
       // bola de neve chegando, em gente ou no chão
       for (const e of mundo.efeitos) if (e.tipo === 'neve' && !visto.has(e)) { visto.set(e, true); if (e.local === eu.local) encenar(e.ate, e.chega, [[0, 'floco']]); }
       // guizos enquanto o trenó passeia
-      if (agora > guizo) { const p = [...mundo.pessoas.values()].find((q) => q.voo && !eu.local); if (p) { guizo = agora + 270; soa(eu.voo ? eu : p, 'guizo', { vol: 0.65 }); } }
+      const voando = eu.local ? null : eu.voo ? eu : [...mundo.pessoas.values()].find((q) => q.voo);
+      if (!voando) guizo = 0;
+      else {
+        const ms = agora - voando.voo.t0 - EMBARQUE;
+        if (ms < -200) { if (agora > guizo) { guizo = agora + 1300; soa(voando, 'guizo', { vol: 0.35 }); } } // esperando: só uma sacudida de vez em quando
+        else { // no ar: cada pisada é marcada um pouco antes, na hora exata, para o ritmo não depender da tela
+          const n = max(0, floor(ms / PISADA) + 1);
+          if (n !== trote) {
+            trote = n; const em = n * PISADA - ms;
+            soa(voando, 'guizo', { vol: 0.7 * TROTE[n % 4] * max(0.45, 1 - ms / 8000) }, em); // vai ficando ao fundo
+            if (n % 5 === 0) soa(voando, 'brisa', { vol: 0.7 }, em);
+          }
+        }
+      }
       // estalinhos de lenha perto da fogueira ou da lareira
       if (agora > pinga) { pinga = agora + 90 + random() * 420; const perto = eu.local > 0 ? 0.35 : eu.local ? 0 : max(0, 1 - hypot(eu.x - FOGUEIRA.x, eu.y - FOGUEIRA.y) / 420); if (perto > 0.05 && !palcoAberto()) tocar('estalo', { vol: perto, pan: eu.local ? 0.2 : (FOGUEIRA.x - eu.x) / 500 }); }
 

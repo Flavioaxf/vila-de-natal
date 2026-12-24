@@ -12,7 +12,7 @@ import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
 import { tocar } from './som.js';
-import { falar, calarVoz, prepararVozes } from './vozes.js';
+import { falar, calarVoz, prepararVozes, aoLegendar } from './vozes.js';
 import { CABIDEIRO } from './cabideiro.js';
 import { POLTRONA } from './poltrona.js';
 import { DA_COMODA } from './reliquias.js';
@@ -199,27 +199,26 @@ const COMODA = {
   miniatura(c, id, _, t, ms) { c.translate(ehEmote(id) ? 32 : 25, 66); c.scale(0.46, 0.46); desenharAvatar(c, MANEQUIM, 0, 0, { escala: 1, t, ...poseDe(id, ms) }); },
   grupos: [['Gestos', ['amor', 'chorar', 'cambalhota', 'cochilar']], ['Poses', 'pose-'], ['Para segurar', ['confete', 'corneta', 'mao']]],
   sons: { abre: 'sineta', escolhe: 'gaveta' },
-  // [o que aparece no balão, código da gravação]: ver vozes.js. A voz da Dona
-  // Cômoda gravou reações que servem para várias piadas; o balão diz o resto.
+  // [descrição embaixo da cena, código da gravação]. O que ela diz em voz alta
+  // aparece na legenda (LEGENDAS, em vozes.js); a descrição só completa.
   falas: {
     sobre: { // comentário próprio das poses (indireto, como tudo por aqui)
       'pose-dramatica': ['Esta vem com um barulho no ar que ninguém sabe de onde sai.', 'C17'],
-      'pose-apontar': ['Uma mão na aba, a outra apontando. Depois dessa, ninguém discute.', 'C18'],
-      'pose-envergar': ['Cuidado com a coluna, meu bem. O último que fez isso ficou assim.', 'C16'],
+      'pose-apontar': ['Uma mão na aba, a outra apontando.', 'C18'],
+      'pose-envergar': ['O último que fez isso ficou assim.', 'C16'],
       'pose-pouso': ['Linda de ver. Péssima para o joelho.', 'C15'],
       'pose-voar': ['Fica melhor de capa. A capa é com o Seu Cabideiro.', 'C15'],
       'pose-teia': ['Gruda em tudo. Depois quem limpa o teto sou eu.', 'C15'],
       'pose-energia': ['Precisa juntar bastante ar e gritar bem comprido. Não aponte para a loja.', 'C15'],
       'pose-poder': ['Dizem que demora uns três episódios. Aqui sai em quatro segundos.', 'C18'],
       'pose-ninja': ['Braço para trás corre mais? Não. Mas quem faz jura que sim.', 'C17'],
-      'pose-t': ['É só ficar parado assim. Eu também não entendi, mas vende.', 'C17'],
+      'pose-t': ['É só ficar parado assim, de braços abertos.', 'C17'],
     },
-    ola: [['Que bom que você veio! Escolha algo, ou só fique para a conversa.', 'C01'], ['Pode entrar. A loja é pequena, mas a gaveta é funda.', 'C02']],
-    volta: [['Voltou! Escolha à vontade.', 'C03'], ['Voltou rápido! Já gastou tudo, ou veio só me ver?', 'C04']],
-    oferece: [(n, m) => `${n}? Boa escolha! São ${m}.`, 'C05'],
-    falta: [[(n, m, f) => `Ih, ${n} custa ${m}, e ${f}: dê mais uma volta, que você acha.`, 'C06'], [(n, m, f) => `Ih... ${n} custa ${m}, e ${f}.`, 'C22']],
-    tem: [(n) => `${n} já é seu, meu bem. Está em Emotes e itens.`, 'C07'],
-    comprou: [[(n) => `Prontinho! ${n} é todo seu. Está em Emotes e itens.`, 'C08'], [(n) => `Vendido! ${n} está em Emotes e itens. Pode estrear aqui mesmo, só não derrube nada.`, 'C09'], [(n) => `Ahá! ${n} é seu. Está em Emotes e itens.`, 'C21']],
+    ola: [[null, 'C01'], [null, 'C02']], volta: [[null, 'C03'], [null, 'C04']], // null: a legenda já diz tudo
+    oferece: [(n, m) => `${n} custa ${m}.`, 'C05'],
+    falta: [[(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C06'], [(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C22']],
+    tem: [(n) => `${n} já é seu. Está em Emotes e itens.`, 'C07'],
+    comprou: [[(n) => `${n} é seu! Está em Emotes e itens.`, 'C08'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C09'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C21']],
     tchau: [null, 'C10'], espera: [null, 'C20'], // sem balão: só tocam se houver gravação
   },
 };
@@ -227,15 +226,17 @@ const COMODA = {
 // vai ('avatar' ou 'casa') e o nome dos botões. Com "conjunto", dá para juntar
 // uma peça de cada parte e comprar todas de uma vez.
 // voz: a altura das sílabas de cada um; letra: o começo do código das gravações.
-Object.assign(COMODA, { voz: 330, letra: 'C' }); Object.assign(CABIDEIRO, { voz: 205, letra: 'S' }); Object.assign(POLTRONA, { voz: 265, letra: 'T' });
+Object.assign(COMODA, { quem: 'Dona Cômoda', voz: 330, letra: 'C' }); Object.assign(CABIDEIRO, { quem: 'Seu Cabideiro', voz: 205, letra: 'S' }); Object.assign(POLTRONA, { quem: 'Tia Poltrona', voz: 265, letra: 'T' });
 Object.assign(CABIDEIRO, { onde: 'avatar', peca, verbos: { por: 'Vestir', tirar: 'Tirar', usando: 'Vestindo' } });
 const LOJAS = { comoda: COMODA, cabideiro: CABIDEIRO, poltrona: POLTRONA };
 
-// A relíquia clicada vem para a frente, grande.
+const DICA = 'Toque em um item à venda ou em algo das prateleiras.';
+
+// A relíquia clicada vem para a frente, grande, sem encostar na legenda.
 function aproximar(c, t, vista, desde) {
-  const k = Math.min(1, (t ? t - desde : 1e4) / 260), s = 1 + 1.75 * (1 - (1 - k) ** 3), q = (s - 1) / 1.75;
+  const k = Math.min(1, (t ? t - desde : 1e4) / 260), s = 1 + 1.4 * (1 - (1 - k) ** 3), q = (s - 1) / 1.4;
   c.fillStyle = `rgba(20,10,4,${0.62 * q})`; c.fillRect(0, 0, L, A);
-  c.save(); c.translate(vista.x + (L / 2 - vista.x) * q, vista.y + (248 - vista.y) * q); c.scale(s, s); vista.desenhar(c); c.restore();
+  c.save(); c.translate(vista.x + (L / 2 - vista.x) * q, vista.y + (212 - vista.y) * q); c.scale(s, s); vista.desenhar(c); c.restore();
 }
 
 // ganchos: avatar(), casa(), carteira(), comprar(id) -> { ok, erro }, acharamMamulengo(),
@@ -246,6 +247,7 @@ export function criarLoja(ganchos) {
   let loja = COMODA, vista = null, desde = 0, falaAte = 0, cartoes = [], ocupado = false;
   // o que está escolhido: { parte do corpo: id }. Fora do conjunto, só cabe um.
   let provando = {}, jaJuntou = false, mexeu = 0, esperou = false, saldoNaTela = 0, abertura = 0;
+  let ficha = ''; // a descrição da peça escolhida, para voltar a ela depois de ver uma relíquia
   const escolhidos = () => Object.values(provando);
   const novos = () => escolhidos().filter((id) => !ganchos.carteira().itens.has(id));
   const custo = () => novos().reduce((s, id) => s + ganchos.carteira().precos[id], 0);
@@ -258,7 +260,17 @@ export function criarLoja(ganchos) {
     if (texto) { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; }
     return { codigo, som, texto, altura: loja.voz, aoComecar: (ms) => { if (!som) falaAte = performance.now() + ms; } };
   }
-  const falarJa = (falas, ...dados) => { mexeu = performance.now(); esperou = false; falar(dizer(falas, ...dados)); };
+  const falarJa = (falas, ...dados) => { mexeu = performance.now(); esperou = false; falar(dizer(falas, ...dados)); ficha = $('loja-fala').textContent; };
+  // Guarda a relíquia na prateleira, e a descrição dela sai junto.
+  function guardar() { if (!vista) return; vista = null; $('loja-fala').textContent = (escolhidos().length && ficha) || DICA; }
+
+  // A legenda fica sobre a cena. Com a loja já fechada (a despedida), vai para a vila, com o nome de quem fala.
+  const legenda = document.createElement('p'); legenda.id = 'legenda'; legenda.hidden = true; legenda.setAttribute('aria-hidden', 'true');
+  aoLegendar((frase) => {
+    legenda.hidden = !frase; if (!frase) return;
+    const onde = janela.open ? $('loja-cena') : document.body; if (legenda.parentNode !== onde) onde.append(legenda);
+    legenda.replaceChildren(); const s = document.createElement('span'); s.textContent = janela.open ? frase : `${loja.quem}: ${frase}`; legenda.append(s);
+  });
   const vestindo = (id) => { const p = loja.peca?.(id); return !!p && ganchos[loja.onde]()[p.parte] === p.valor; };
 
   function pintarEstado() {
@@ -326,15 +338,15 @@ export function criarLoja(ganchos) {
     try { await (novos().length ? comprar : vestir)(loja); } finally { ocupado = false; if (ganchos.carteira()) pintarEstado(); }
   };
   $('loja-fechar').onclick = () => janela.close();
-  janela.addEventListener('close', () => { calarVoz(); if (ganchos.carteira()) falar(dizer(loja.falas.tchau)); });
+  janela.addEventListener('close', () => { if (ganchos.carteira()) falar(dizer(loja.falas.tchau)); else calarVoz(); });
   // Botões invisíveis por cima do desenho: mouse, toque e teclado sem conta de posição.
   const botoesDasReliquias = () => loja.referencias.map((r) => {
     const b = document.createElement('button'); b.type = 'button'; b.title = r.titulo; b.setAttribute('aria-label', `Ver de perto: ${r.titulo}`);
     Object.assign(b.style, { left: `${((r.x - 38) / L) * 100}%`, top: `${((r.y - 88) / A) * 100}%`, width: `${(76 / L) * 100}%`, height: `${(94 / A) * 100}%` });
-    b.onclick = (ev) => { ev.stopPropagation(); if (vista === r) { vista = null; return; } vista = r; desde = performance.now(); falarJa(r.falaAchado && ganchos.acharamMamulengo() ? r.falaAchado : r.fala); };
+    b.onclick = (ev) => { ev.stopPropagation(); if (vista === r) { guardar(); return; } vista = r; desde = performance.now(); const f = ficha; falarJa(r.falaAchado && ganchos.acharamMamulengo() ? r.falaAchado : r.fala); ficha = f; };
     return b;
   });
-  $('loja-cena').onclick = () => { vista = null; };
+  $('loja-cena').onclick = guardar;
 
   return {
     aberta: () => janela.open, fechar: () => janela.close(),
@@ -343,7 +355,7 @@ export function criarLoja(ganchos) {
     // soMeus: mostra só o que já comprei (é o botão "Decorar" de dentro de casa)
     abrir(qual, soMeus = false) {
       loja = LOJAS[qual]; prepararVozes(loja.letra);
-      const k = ganchos.carteira(); provando = {}; vista = null; jaJuntou = false; saldoNaTela = k.saldo;
+      const k = ganchos.carteira(); provando = {}; vista = null; ficha = ''; $('loja-fala').textContent = DICA; jaJuntou = false; saldoNaTela = k.saldo;
       $('loja-saldo').textContent = moedas(k.saldo); conjunto.hidden = !loja.conjunto;
       $('loja-titulo').textContent = soMeus ? 'Decorar minha casa' : loja.titulo; $('loja-referencias').replaceChildren(...botoesDasReliquias());
       cartoes = Object.keys(k.precos).filter((id) => loja.vende(id) && (!soMeus || k.itens.has(id))).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {

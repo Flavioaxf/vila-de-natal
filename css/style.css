@@ -163,6 +163,11 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 #loja-referencias button { position: absolute; min-height: 0; padding: 0; border-color: transparent; }
 #loja-referencias button:hover { background: rgb(255 226 160 / .16); }
 #loja-fala { min-height: 3em; font-weight: 500; }
+/* o que o lojista está dizendo, como legenda de filme */
+#legenda { position: absolute; left: 4%; right: 4%; bottom: 7px; margin: 0; text-align: center; font-weight: 600; font-size: 1rem; line-height: 1.5; text-wrap: balance; pointer-events: none; }
+#legenda[hidden] { display: none; }
+#legenda span { padding: 2px 9px; border-radius: 6px; background: rgb(12 22 17 / .82); color: #fff; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+body > #legenda { position: fixed; inset: calc(66px + env(safe-area-inset-top)) 4% auto; z-index: 5; }
 /* a altura vem da outra coluna (height 0 + min-height 100%), nunca do tamanho da lista */
 #loja-itens { grid-column: 2; grid-row: 1 / -1; height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 3px 6px 3px 3px; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); align-content: start; grid-auto-rows: max-content; gap: 6px; }
 #loja-itens h3 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 1rem; } #loja-itens h3:first-child { margin-top: 0; }
@@ -185,7 +190,7 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 @media (max-width: 700px) and (orientation: portrait) {
   #loja { padding: 12px; } #loja-titulo { font-size: 1.15rem; }
   #loja[open] { height: 96dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 8px; }
-  #loja-itens { grid-column: 1; grid-row: auto; height: auto; min-height: 0; grid-template-columns: repeat(4, 1fr); padding: 3px; }
+  #loja-itens { grid-column: 1; grid-row: 5; height: auto; min-height: 0; grid-template-columns: repeat(4, 1fr); padding: 3px; } #loja .acoes { grid-row: 6; } /* linha fixa: sem o conjunto, as outras subiriam */
   #conjunto button { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; justify-items: center; text-align: center; padding: 2px 2px 5px; }
   #conjunto canvas { grid-row: auto; } #conjunto span { -webkit-line-clamp: 1; padding: 0 2px; }
 }
@@ -195,7 +200,7 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
   #loja-titulo { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #loja-saldo { font-size: .92rem; }
   #loja .acoes { grid-column: 2; grid-row: 1; } #loja .acoes button { min-height: 40px; padding: 0 14px; white-space: nowrap; }
   #loja-itens { grid-row: 2 / -1; }
-  #loja-fala { min-height: 2.5em; font-size: .88rem; line-height: 1.25; }
+  #loja-fala { min-height: 2.5em; font-size: .88rem; line-height: 1.25; } #legenda { font-size: .82rem; bottom: 4px; }
   #conjunto > div { margin-bottom: 2px; } #conjunto h3, #conjunto-total.preco { font-size: .92rem; }
   #conjunto-pecas li { min-height: 44px; } #conjunto-pecas .vago { font-size: .74rem; }
   #conjunto button { grid-template: 1fr / 34px minmax(0, 1fr); align-items: center; padding: 1px 16px 1px 4px; min-height: 0; }
@@ -313,7 +318,6 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 #acao { right: calc(18px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 92px; height: 92px; padding: 4px; border-radius: 50%; border: 3px solid var(--dourado); background: var(--vermelho); color: #fff; font-size: .95rem; line-height: 1.12; }
 #acao:hover { background: #b02831; }
 #acao.usando { scale: .93; }
-body:not(.toque) #acao { width: auto; height: 48px; border-radius: 12px; padding: 0 20px; right: 50%; translate: 50%; bottom: 84px; }
 .curto, #abrir-chat { display: none; }
 .toque #abrir-chat { display: block; }
 .toque .longo { display: none; } .toque .curto { display: inline; }

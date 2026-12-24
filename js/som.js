@@ -13,7 +13,7 @@
 //
 // Os navegadores só deixam sair som depois do primeiro clique ou toque da pessoa.
 
-const { min, max, random } = Math;
+const { min, max, random, floor } = Math;
 let ctx = null, saida, efeitos, trilha, filtroDaTrilha, ruido, vento;
 let canal = null, afina = 1; // para onde vai e em que altura sai o som que está sendo montado
 const PADRAO = { sons: 0.75, musica: 0.4, mudo: false };
@@ -78,6 +78,7 @@ const silaba = (t, f, dura = 0.075, vol = 0.13) => { tom(t, f, dura, { tipo: 'tr
 const metais = (t, f, dura, vol = 0.09) => { tom(t, f, dura, { tipo: 'sawtooth', vol, sobe: 0.03 }); tom(t, f * 1.006, dura, { tipo: 'sawtooth', vol: vol * 0.7, sobe: 0.03 }); };
 const palma = (t, vol = 0.3) => { chiado(t, 0.07, { f: 1300 + random() * 700, q: 1.6, vol, sobe: 0.001 }); chiado(t + 0.012, 0.05, { f: 2400, q: 1, vol: vol * 0.5, sobe: 0.001 }); };
 
+const GUIZOS = [2093, 2349, 2637, 3136, 3520]; // cinco notas que combinam em qualquer ordem
 // Uma moedinha de metal: duas notas agudas que não combinam, com um tique no começo.
 const moedinha = (t, f, vol = 0.12) => { tom(t, f, 0.16, { tipo: 'triangle', vol }); tom(t, f * 1.53, 0.24, { vol: vol * 0.55 }); chiado(t, 0.012, { f: 6500, q: 1.5, vol: vol * 0.5, sobe: 0.001 }); };
 // Sanfona: cada nota é um par levemente desafinado, e é isso que dá o tremidinho.
@@ -103,7 +104,9 @@ const SONS = {
   estrela: (t) => [988, 1319, 1568, 1976, 2637].forEach((f, i) => tom(t + i * 0.07, f, 0.4, { tipo: 'triangle', vol: 0.15 })),
   porta: (t) => { chiado(t, 0.05, { f: 1800, q: 3, vol: 0.14 }); tom(t + 0.05, 240, 0.28, { tipo: 'sawtooth', vol: 0.035, ate: 370, sobe: 0.08, treme: 0.05 }); tom(t + 0.4, 120, 0.13, { vol: 0.22, ate: 60 }); chiado(t + 0.4, 0.06, { f: 500, vol: 0.2 }); },
   sino: (t) => sino(t, 523, 3.4, 0.2),
-  guizo: (t) => { for (let i = 0; i < 4; i++) { const q = t + i * 0.018; tom(q, 4100 + random() * 1500, 0.11, { vol: 0.028 }); chiado(q, 0.05, { f: 7500, q: 3, vol: 0.05 }); } },
+  // um punhado de sininhos afinados entre si, que chacoalham quase juntos
+  guizo: (t) => { for (let i = 0; i < 7; i++) { const q = t + random() * 0.05, f = GUIZOS[floor(random() * GUIZOS.length)] * (0.996 + random() * 0.008); tom(q, f, 0.2 + random() * 0.12, { vol: 0.038, sobe: 0.002 }); tom(q, f * 2.4, 0.06, { vol: 0.007, sobe: 0.002 }); } chiado(t, 0.06, { f: 6200, q: 0.8, vol: 0.012, sobe: 0.006 }); },
+  brisa: (t) => chiado(t, 2.2, { f: 380, ate: 620, q: 0.6, vol: 0.03, sobe: 0.9 }), // o ar passando pelo trenó
   estalo: (t) => { chiado(t, 0.018 + random() * 0.03, { f: 1400 + random() * 2600, q: 2, vol: 0.1 + random() * 0.14, sobe: 0.001 }); },
   labareda: (t) => { chiado(t, 0.75, { f: 260, ate: 900, q: 0.7, vol: 0.32, sobe: 0.12 }); for (let i = 0; i < 9; i++) SONS.estalo(t + random() * 0.8); },
   galho: (t) => { for (let i = 0; i < 5; i++) chiado(t + i * 0.085, 0.09, { f: 2200 + (i % 2) * 900, q: 1, vol: 0.13 * (1 - i * 0.12), sobe: 0.02 }); },
@@ -182,7 +185,7 @@ const SONS = {
 export const nomes = Object.keys(SONS);
 
 // ---------- tocar ----------
-const LONGOS = { rufo: 3, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4 }; // segundos até poder desmontar
+const LONGOS = { rufo: 3, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4, brisa: 2.6 }; // segundos até poder desmontar
 const ultimos = new Map(); let soando = 0;
 // Devolve o canal do som, para quem precisar interromper com calar().
 export function tocar(nome, { vol = 1, pan = 0, em = 0, tom: altura = 1, dura } = {}) {
@@ -197,7 +200,7 @@ export function tocar(nome, { vol = 1, pan = 0, em = 0, tom: altura = 1, dura } 
   setTimeout(() => { soando--; g.disconnect(); }, max(0, em) + (LONGOS[nome] ?? 2) * 1000 + 400);
   return g;
 }
-export function calar(g) { if (g && ctx) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); } }
+export function calar(g) { if (g && ctx) { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.04); g.parar?.(); } }
 
 // Fala de personagem: sílabas sem palavra, uma para cada pedacinho do texto.
 export function conversar(altura, texto, { vol = 1, pan = 0 } = {}) {
@@ -223,6 +226,8 @@ let voltaDaTrilha = 0;
 export function tocarVoz(gravacao, { vol = 1 } = {}) {
   if (!ligado() || volumes.mudo || !gravacao) return null;
   const o = ctx.createBufferSource(), g = ctx.createGain(); o.buffer = gravacao; g.gain.value = min(1, vol); o.connect(g).connect(efeitos); o.onended = () => g.disconnect(); o.start();
+  // cortada no meio: para de vez e devolve a música (se vier outra fala, ela abaixa de novo)
+  g.parar = () => { o.stop(ctx.currentTime + 0.25); clearTimeout(voltaDaTrilha); voltaDaTrilha = setTimeout(aplicarVolumes, 400); };
   // a música abaixa enquanto a pessoa fala
   suave(trilha.gain, volumes.musica ** 1.5 * 0.25, 0.2); clearTimeout(voltaDaTrilha); voltaDaTrilha = setTimeout(aplicarVolumes, gravacao.duration * 1000 + 150);
   return g;

@@ -11,7 +11,7 @@ import { tocar } from '../som.js';
 const RODADAS = 5, VER = [6000, 6000, 6500, 7000, 7500], VIRAR = 1100, PENSAR = 7000, RESPOSTA = 2700;
 const COMECOS = VER.map((_, i) => VER.slice(0, i).reduce((s, v) => s + v + VIRAR + PENSAR + RESPOSTA, 0));
 const DURA = COMECOS.at(-1) + VER.at(-1) + VIRAR + PENSAR + RESPOSTA;
-const CONVIDADOS = [['Toco', { madeira: 'pinho', gorro: 'cartola' }], ['Pinha', { madeira: 'verde', gorro: 'estrela' }], ['Floco', { madeira: 'branco', gorro: 'azul' }], ['Rosinha', { madeira: 'rosa', gorro: 'rena' }], ['Lenha', { madeira: 'carvalho', gorro: 'verde' }]];
+export const CONVIDADOS = [['Toco', { madeira: 'pinho', gorro: 'cartola' }], ['Pinha', { madeira: 'verde', gorro: 'estrela' }], ['Floco', { madeira: 'branco', gorro: 'azul' }], ['Rosinha', { madeira: 'rosa', gorro: 'rena' }], ['Lenha', { madeira: 'carvalho', gorro: 'verde' }]];
 export const DESENHOS = { estrela: 'na estrela', sino: 'no sino', pinheiro: 'no pinheiro', floco: 'no floco de neve', bengala: 'na bengala doce', boneco: 'no boneco de neve', presente: 'no presente', vela: 'na vela' };
 
 export function montarRodadas(sorteio, pessoas) {

@@ -882,7 +882,7 @@ function oferecer(pode) {
     const d = Math.hypot(destino.x - eu.x, destino.y - eu.y);
     if (aoChegar && d < menor) { menor = d; oferta = { ponto, verbo }; }
   }
-  if (!jogando()) controles.pintar({ joystick: pode && !$('vila').classList.contains('conversando'), acao: $('vila').classList.contains('conversando') ? '' : oferta?.verbo, tecla: 'E' });
+  if (!jogando()) controles.pintar({ joystick: pode && !$('vila').classList.contains('conversando'), acao: $('vila').classList.contains('conversando') ? '' : oferta?.verbo });
 }
 const jogando = () => !!(vila?.jogos?.aberto() || vila?.tabuleiro?.aberto());
 controles.aoAgir = () => {

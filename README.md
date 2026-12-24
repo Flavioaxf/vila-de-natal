@@ -48,7 +48,7 @@ São 80 moedas, e cada pessoa pega cada uma uma única vez: 70 comuns (valem 1) 
 
 ## Celular
 
-`js/controles.js` cuida do joystick e do botão de ação. O botão mostra o verbo do que está perto ("Entrar na loja", "Tocar o sino"), e é assim que se entra nos lugares. Tocar no mapa continua funcionando. No computador valem as setas ou WASD, e a tecla E faz o papel do botão. A vila convida a deitar o aparelho; nos minijogos a tela já se desenha deitada, mesmo com a rotação travada.
+`js/controles.js` cuida do joystick e do botão de ação. O botão mostra o verbo do que está perto ("Entrar na loja", "Tocar o sino"), e é assim que se entra nos lugares. Tocar no mapa continua funcionando. No computador esse botão não aparece: valem o mouse, as setas ou WASD, e a tecla E faz o papel do botão. A vila convida a deitar o aparelho; nos minijogos a tela já se desenha deitada, mesmo com a rotação travada.
 
 ## Minijogos
 
@@ -149,7 +149,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/campo.js` | O mapa do tabuleiro: chão, casinhas, lojas, árvore e lago |
 | `js/itens.js` | O desenho dos itens vendidos no tabuleiro |
 | `js/podio.js` | Pódio, confete e textos, usados pelos jogos e pelo tabuleiro |
-| `js/jogos/` | Um arquivo por minijogo: corrida, pintura, memória, basquete, fuga e desenho. `comum.js` guarda o que mais de um usa |
+| `js/jogos/` | Um arquivo por minijogo: corrida, pintura, memória, basquete, fuga, desenho, presentes e gelo. `comum.js` guarda o que mais de um usa |
 | `js/sonoplastia.js` | Olha a vila a cada quadro e decide quando cada som toca |
 | `js/mamulengo.js` | A sombra que aparece atrás das árvores, a lamparina e a cabana abandonada |
 | `js/recantos.js` | As referências espalhadas pelo mapa: desenho, clique e falas |
