@@ -8,7 +8,9 @@
 //   recado() / receber(i, d)   o que contar aos outros / o que os outros contaram
 //   placar()              [{ i, v }] para a lista ao vivo, do melhor para o pior
 //   resultado()           { pontos, dados? } no fim
-//   apertar(), soltar(), tocar(x, y), acabou()   opcionais
+//   apertar(), soltar()    opcionais: o botão de ação (ou espaço) desceu / subiu
+//   tocar(x, y), arrastar(x, y), largar()   opcionais: o dedo ou o mouse na tela
+//   acabou(), todosFora()  opcionais: eu já saí / todos os outros já saíram
 //
 // COMO 12 PESSOAS CABEM NA REDE GRÁTIS: a semente e a hora da largada vêm do
 // banco, então todos os navegadores criam os MESMOS obstáculos sozinhos. Pela
@@ -24,9 +26,12 @@ import { CORES, TITULO, escrever, desenharPodio, el, rosto } from './podio.js';
 import { corrida } from './jogos/corrida.js';
 import { pintura } from './jogos/pintura.js';
 import { memoria } from './jogos/memoria.js';
+import { basquete } from './jogos/basquete.js';
+import { fuga } from './jogos/fuga.js';
+import { desenho } from './jogos/desenho.js';
 
 const $ = (id) => document.getElementById(id);
-export const JOGOS = Object.fromEntries([corrida, pintura, memoria].map((j) => [j.id, j]));
+export const JOGOS = Object.fromEntries([corrida, pintura, memoria, basquete, fuga, desenho].map((j) => [j.id, j]));
 const FIM = 1700; // quanto tempo o "Fim!" fica na tela
 
 // Números "sorteados" que saem iguais em todos os navegadores.
@@ -263,7 +268,7 @@ export function criarJogos(ganchos) {
     } else if (t < 750) { texto('Já!', L / 2, A * 0.42, 96, '#ffd75e', { fonte: TITULO, peso: 600 }); if (p.contagem !== 0) { p.contagem = 0; tocar('sino', { vol: 0.7 }); } }
     const parou = jogo.acabou?.() && t < dura;
     p.saiEm ??= parou ? t : undefined;
-    if (parou && t - p.saiEm < 3500) { texto('Você saiu da corrida', L / 2, A * 0.3, 26, '#fff'); texto('Torça pelos outros', L / 2, A * 0.3 + 28, 17, '#ffd75e'); }
+    if (parou && t - p.saiEm < 3500) { texto(p.ficha.saiu ?? 'Você saiu da corrida', L / 2, A * 0.3, 26, '#fff'); if (!p.treino) texto('Torça pelos outros', L / 2, A * 0.3 + 28, 17, '#ffd75e'); }
     // todos já caíram, ou estou treinando: não precisa esperar o relógio
     if (parou && (p.treino || jogo.todosFora?.()) && !p.cedo) p.cedo = t + 900;
     const acabou = t >= dura || (p.cedo && t > p.cedo);
@@ -280,7 +285,7 @@ export function criarJogos(ganchos) {
     const lista = p.jogo.placar(), meu = lista.findIndex((x) => x.i === p.arena.eu), mostra = lista.slice(0, 4).map((x, k) => [x, k]);
     if (meu > 3) mostra[3] = [lista[meu], meu];
     // Com joystick na tela o placar encolhe para cor e número: os nomes já estão embaixo de cada boneco.
-    const curto = espaco.toque, larg = curto ? 84 : 166, dir = L - 10 - espaco.recorteD, esq = dir - larg;
+    const curto = espaco.toque || (p.ficha.placarCurto && A < 450), larg = curto ? 84 : 166, dir = L - 10 - espaco.recorteD, esq = dir - larg;
     mostra.forEach(([x, k], linha) => {
       const j = p.arena.jogadores[x.i], y = 10 + linha * 25; c.fillStyle = x.i === p.arena.eu ? 'rgba(200,50,58,.92)' : 'rgba(18,56,41,.82)';
       c.beginPath(); c.roundRect(esq, y, larg, 22, 11); c.fill(); c.fillStyle = j.cor; c.beginPath(); c.arc(esq + 12, y + 11, 6, 0, 7); c.fill();
@@ -288,12 +293,21 @@ export function criarJogos(ganchos) {
       texto(p.ficha.formato(x.v), dir - 8, y + 12, 12.5, '#ffd75e', { borda: null, alinhar: 'right' });
     });
   }
-  // tocar na tela (memória, e quem mais precisar): converte para o espaço do jogo
-  $('jogo-tela').addEventListener('pointerdown', (ev) => {
-    if (vista !== 'jogo' || tempo() < 0) return;
-    let x = ev.clientX, y = ev.clientY; if (controles.girado) [x, y] = [ev.clientY, document.documentElement.clientWidth - ev.clientX];
-    partida.jogo.tocar?.(x, y, tempo());
+  // O dedo (ou o mouse) na tela, já convertido para o espaço do jogo. Vale um por
+  // vez: a palma encostada no celular não atrapalha quem está desenhando.
+  const tela = $('jogo-tela'); let dedo = null;
+  const naTela = (ev) => (controles.girado ? [ev.clientY, document.documentElement.clientWidth - ev.clientX] : [ev.clientX, ev.clientY]);
+  tela.addEventListener('pointerdown', (ev) => {
+    if (vista !== 'jogo' || tempo() < 0 || ev.button || (dedo !== null && partida.jogo.arrastar)) return;
+    if (partida.jogo.arrastar) { dedo = ev.pointerId; tela.setPointerCapture(dedo); }
+    partida.jogo.tocar?.(...naTela(ev), tempo());
   });
+  tela.addEventListener('pointermove', (ev) => {
+    if (ev.pointerId !== dedo || vista !== 'jogo') return;
+    // entre dois quadros o dedo passa por vários pontos: sem eles a curva fica quadrada
+    const pontos = ev.getCoalescedEvents?.() ?? []; for (const q of pontos.length ? pontos : [ev]) partida.jogo.arrastar?.(...naTela(q), tempo());
+  });
+  for (const fim of ['pointerup', 'pointercancel', 'lostpointercapture']) tela.addEventListener(fim, (ev) => { if (ev.pointerId === dedo) { dedo = null; partida?.jogo?.largar?.(); } });
   const aoTeclar = (ev) => { if (vista === 'jogo' && /^[1-9]$/.test(ev.key) && tempo() > 0) partida.jogo.escolher?.(Number(ev.key) - 1, tempo()); };
   addEventListener('keydown', aoTeclar);
 

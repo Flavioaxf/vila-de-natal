@@ -83,7 +83,15 @@ $('form-entrada').addEventListener('submit', async (ev) => {
   } finally { $('entrar').disabled = false; }
 });
 
+// Compras, presente e trocas de roupa são de UMA pessoa. Ao trocar de conta no
+// mesmo aparelho tudo isso zera aqui, antes de abrir qualquer tela: quem entra
+// pela primeira vez vai direto ao armário, sem passar pela vila.
+function esquecerConta() {
+  carteira = null; presente = null; semPegarAte = 0; $('saldo').hidden = true;
+  for (const parte of Object.keys(antesDaPeca)) delete antesDaPeca[parte];
+}
 async function aoEntrar(r) {
+  esquecerConta();
   sessao = r;
   guarda.setItem(CHAVE, r.token);
   if (r.eu.avatar) { r.eu.avatar = normalizarAvatar(r.eu.avatar); await abrirVila(); }
@@ -164,8 +172,10 @@ $('armario-salvar').onclick = async () => {
 let presente = null;
 
 async function carregarInventario() {
+  const { token } = sessao;
   try {
-    const p = await api.meuInventario(sessao.token);
+    const p = await api.meuInventario(token);
+    if (sessao?.token !== token) return; // a resposta chegou depois de trocar de conta
     presente = p?.embrulho ? { embrulho: normalizarEmbrulho(p.embrulho), onde: p.na_arvore ? 'arvore' : 'dentro' } : null;
   } catch (e) { console.warn('Sem inventário:', e.message); }
 }
@@ -198,9 +208,10 @@ let carteira = null;
 
 async function carregarCarteira(tentativas = 4) {
   carteira = null; $('saldo').hidden = true;
+  const { token } = sessao;
   try {
-    const k = await api.minhaCarteira(sessao.token);
-    if (!k?.ok || !vila) return;
+    const k = await api.minhaCarteira(token);
+    if (!k?.ok || !vila || sessao?.token !== token) return; // saiu, ou já é outra conta
     carteira = { saldo: k.saldo, itens: new Set(k.itens), precos: k.precos };
     // banco de antes do Seu Cabideiro: só conhece as 45 primeiras moedas
     vila.cenario.moedas = criarMoedas(new Set(k.moedas)).filter((m) => m.id <= 45 || loja.pronta('cabideiro'));
@@ -974,7 +985,7 @@ $('sair').onclick = async () => {
   $('menu').open = false;
   guarda.removeItem(CHAVE);
   await fecharVila();
-  sessao = null; presente = null;
+  sessao = null; esquecerConta();
   api.sair(token).catch(console.error);
   iniciar();
 };

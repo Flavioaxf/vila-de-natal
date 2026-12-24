@@ -28,6 +28,7 @@ Quem está marcado como organizador vê um botão vermelho com o próximo passo 
 - **Hora de embrulhar:** quando o último presente chega à árvore, a abertura começa sozinha. Se o tempo acabar antes, o apresentador decide.
 - **Sorteio:** participa quem está na vila na hora. Dá para desmarcar, tirar e incluir pessoas no Moderador.
 - **Testar com pouca gente:** em Moderador, "Ligar o modo teste" põe 5 bonecos no sorteio e inventa os vencedores. "Encerrar o teste" limpa tudo. **Encerre antes da festa.**
+- **Deixar tudo novo para a festa:** rode o `07_reset.sql` uma vez (ele só cria o comando) e, depois do último teste, `select public.zerar_para_a_festa();`. Zera personagens, moedas, compras, casas, sorteio, presentes, biscoitos e tabuleiro, e todos digitam o código de novo. Nomes, códigos e a premiação ficam.
 - **Depois de um ensaio com gente de verdade:** "Zerar o ensaio" apaga o sorteio e os presentes. Categorias e cadastros ficam.
 
 ## Moedas e loja
@@ -148,7 +149,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/campo.js` | O mapa do tabuleiro: chão, casinhas, lojas, árvore e lago |
 | `js/itens.js` | O desenho dos itens vendidos no tabuleiro |
 | `js/podio.js` | Pódio, confete e textos, usados pelos jogos e pelo tabuleiro |
-| `js/jogos/` | Um arquivo por minijogo: corrida, pintura e memória |
+| `js/jogos/` | Um arquivo por minijogo: corrida, pintura, memória, basquete, fuga e desenho. `comum.js` guarda o que mais de um usa |
 | `js/sonoplastia.js` | Olha a vila a cada quadro e decide quando cada som toca |
 | `js/mamulengo.js` | A sombra que aparece atrás das árvores, a lamparina e a cabana abandonada |
 | `js/recantos.js` | As referências espalhadas pelo mapa: desenho, clique e falas |
@@ -157,6 +158,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `supabase/04_loja.sql` | Moedas achadas, compras e preços |
 | `supabase/05_jogos.sql` | Partida atual, resultados e biscoitos dos minijogos |
 | `supabase/06_tabuleiro.sql` | Etapas, rodadas e jogadas do tabuleiro |
+| `supabase/07_reset.sql` | O comando que apaga os testes antes da festa |
 
 Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`, `noite.js`, `palco.js`.
 

@@ -107,6 +107,10 @@ const SONS = {
   estalo: (t) => { chiado(t, 0.018 + random() * 0.03, { f: 1400 + random() * 2600, q: 2, vol: 0.1 + random() * 0.14, sobe: 0.001 }); },
   labareda: (t) => { chiado(t, 0.75, { f: 260, ate: 900, q: 0.7, vol: 0.32, sobe: 0.12 }); for (let i = 0; i < 9; i++) SONS.estalo(t + random() * 0.8); },
   galho: (t) => { for (let i = 0; i < 5; i++) chiado(t + i * 0.085, 0.09, { f: 2200 + (i % 2) * 900, q: 1, vol: 0.13 * (1 - i * 0.12), sobe: 0.02 }); },
+  // basquete: a bola na rede, no aro e no chão
+  rede: (t) => { chiado(t, 0.16, { f: 2600, ate: 900, q: 0.8, vol: 0.32, sobe: 0.01 }); chiado(t + 0.05, 0.14, { f: 1500, ate: 600, q: 0.9, vol: 0.2, sobe: 0.02 }); },
+  aro: (t) => { tom(t, 415, 0.22, { tipo: 'triangle', vol: 0.18 }); tom(t, 1130, 0.12, { vol: 0.06 }); chiado(t, 0.03, { f: 1800, q: 1, vol: 0.12, sobe: 0.001 }); },
+  quique: (t) => { tom(t, 170, 0.12, { vol: 0.34, ate: 75 }); chiado(t, 0.03, { f: 700, q: 0.8, vol: 0.12, sobe: 0.001 }); },
   floco: (t) => { chiado(t, 0.2, { f: 900, ate: 320, q: 0.7, vol: 0.3, sobe: 0.003 }); tom(t, 130, 0.09, { vol: 0.2, ate: 60 }); },
   madeira: (t) => { tom(t, 310, 0.08, { tipo: 'triangle', vol: 0.3, ate: 210 }); chiado(t, 0.025, { f: 1100, q: 3, vol: 0.16 }); },
   pinguim: (t) => [0, 0.16, 0.27].forEach((d, i) => tom(t + d, 620 + i * 90, 0.12, { tipo: 'sawtooth', vol: 0.055, ate: 430, sobe: 0.015 })),
