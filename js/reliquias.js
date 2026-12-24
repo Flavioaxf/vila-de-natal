@@ -90,7 +90,7 @@ function valeAlmoco(c) { // encostado num copo de talheres
 export const DA_COMODA = [ // na prateleira de baixo
   { titulo: 'Bola de vôlei', x: 50, y: 186, desenhar: bolaDeVolei, fala: ['Só os craques encostam nesta bola. Eu apenas tiro o pó, e com muito respeito.', 'C14'] },
   { titulo: 'Refrigerante', x: 116, y: 186, desenhar: refrigerante, fala: ['Tem algo diferente nesse refri. Eu cheirei, tampei de volta e não faço perguntas.', 'C13'] },
-  { titulo: 'Pedra arremessada', x: 418, y: 186, desenhar: pedra, fala: ['Voou uma vez só, e com uma pontaria que ninguém esperava. Nem quem estava na frente.', 'C11'] },
+  { titulo: 'Pedra arremessada', x: 418, y: 186, desenhar: pedra, fala: ['Voou uma vez só, e com uma pontaria que ninguém esperava. Nem quem estava na frente.', 'C18'] },
   { titulo: 'Vale-almoço', x: 502, y: 186, desenhar: valeAlmoco, fala: ['Ajuda a pagar o almoço. A fila continua por sua conta.', 'C11'] },
 ];
 export const DO_CABIDEIRO = [

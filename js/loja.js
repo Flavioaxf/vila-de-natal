@@ -12,7 +12,7 @@ import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
 import { tocar } from './som.js';
-import { falar, calarVoz, prepararVozes, aoLegendar } from './vozes.js';
+import { falar, calarVoz, prepararVozes, aoLegendar, escolherFala } from './vozes.js';
 import { CABIDEIRO } from './cabideiro.js';
 import { POLTRONA } from './poltrona.js';
 import { DA_COMODA } from './reliquias.js';
@@ -165,8 +165,8 @@ function rabisco(c) {
 // citam de quem ela é. Quem é do grupo entende sozinho.
 export const REFERENCIAS = [
   { titulo: 'Papel rabiscado', x: 228, y: 88, desenhar: rabisco, fala: ['Apareceu no balcão hoje cedo. Não vi quem deixou, mas veio cheio de agulha de pinheiro.', 'C13'], falaAchado: ['Então já descobriram de quem é a letra? Eu não pergunto nada.', 'C19'] },
-  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: ['Leitura puxada. Quem começa, começa com um copo de água do lado.', 'C11'] },
-  { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: ['Dois coelhos se casando. Ela está linda, e ele está mais lindo ainda. E nervoso.', 'C11'] },
+  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: ['Leitura puxada. Quem começa, começa com um copo de água do lado.', 'C15'] },
+  { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: ['Dois coelhos se casando. Ela está linda, e ele está mais lindo ainda. E nervoso.', 'C19'] },
   { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: ['Este eu não vendo. Ia pegar mal.', 'C12'] },
   { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: ['Largaram aqui e nunca mais vieram buscar. O turno começava às seis.', 'C11'] },
   ...DA_COMODA,
@@ -215,7 +215,7 @@ const COMODA = {
       'pose-t': ['É só ficar parado assim, de braços abertos.', 'C17'],
     },
     ola: [[null, 'C01'], [null, 'C02']], volta: [[null, 'C03'], [null, 'C04']], // null: a legenda já diz tudo
-    oferece: [(n, m) => `${n} custa ${m}.`, 'C05'],
+    oferece: ['C05', 'C20', 'C15', 'C17'].map((c) => [(n, m) => `${n} custa ${m}.`, c]), // reações que servem para qualquer item
     falta: [[(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C06'], [(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C22']],
     tem: [(n) => `${n} já é seu. Está em Emotes e itens.`, 'C07'],
     comprou: [[(n) => `${n} é seu! Está em Emotes e itens.`, 'C08'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C09'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C21']],
@@ -252,10 +252,10 @@ export function criarLoja(ganchos) {
   const novos = () => escolhidos().filter((id) => !ganchos.carteira().itens.has(id));
   const custo = () => novos().reduce((s, id) => s + ganchos.carteira().precos[id], 0);
 
-  // Uma fala é [texto ou função, código da gravação, som de reserva]; uma lista
-  // de falas sorteia uma. Texto null não mexe no balão.
+  // Uma fala é [texto ou função, código da gravação, som de reserva]; de uma lista
+  // de falas sai a que está há mais tempo sem tocar. Texto null não mexe no balão.
   function dizer(falas, ...dados) {
-    const fala = Array.isArray(falas?.[0]) ? falas[Math.floor(Math.random() * falas.length)] : [].concat(falas ?? null);
+    const fala = Array.isArray(falas?.[0]) ? escolherFala(falas) : [].concat(falas ?? null);
     const [frase, codigo, som] = fala, texto = typeof frase === 'function' ? frase(...dados) : frase;
     if (texto) { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; }
     return { codigo, som, texto, altura: loja.voz, aoComecar: (ms) => { if (!som) falaAte = performance.now() + ms; } };
