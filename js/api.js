@@ -49,6 +49,11 @@ const real = {
   comprar: (token, item) => rpc('comprar', { p_token: token, p_item: item }),
   salvarCasa: (token, decoracao) => rpc('salvar_casa', { p_token: token, p_decoracao: decoracao }),
   casasDecoradas: (token) => rpc('casas_decoradas', { p_token: token }),
+  muralLista: (token) => rpc('mural_lista', { p_token: token }),
+  muralMinis: (token, ids) => rpc('mural_minis', { p_token: token, p_ids: ids }),
+  muralFoto: (token, id) => rpc('mural_foto', { p_token: token, p_id: id }),
+  muralPor: (token, { mini, foto, l, a }) => rpc('mural_por', { p_token: token, p_mini: mini, p_foto: foto, p_largura: l, p_altura: a }),
+  muralTirar: (token, id) => rpc('mural_tirar', { p_token: token, p_id: id }),
   jogoEstado: (token) => rpc('jogo_estado', { p_token: token }),
   jogoPronto: (token, n) => rpc('jogo_pronto', { p_token: token, p_n: n }),
   jogoResultado: (token, n, pontos, dados) => rpc('jogo_resultado', { p_token: token, p_n: n, p_pontos: pontos, p_dados: dados }),
@@ -77,7 +82,13 @@ const PRECOS_DEMO = { confete: 8, corneta: 10, mao: 12, amor: 6, chorar: 6, camb
 const lojaDemo = (token) => JSON.parse(localStorage.getItem(`vila-demo-loja-${token}`) || '{"moedas":[],"itens":[]}');
 const saldoDemo = (k) => k.moedas.reduce((s, m) => s + ((m > 40 && m < 46) || m > 75 ? 5 : 1), 0) - k.itens.reduce((s, i) => s + PRECOS_DEMO[i], 0);
 const guardarLoja = (token, k) => { localStorage.setItem(`vila-demo-loja-${token}`, JSON.stringify(k)); return { ok: true, saldo: saldoDemo(k) }; };
+const muralDemo = []; // o mural da demonstração some ao recarregar
 const demo = {
+  muralLista: async () => muralDemo.map(({ id, l, a }) => ({ id, l, a })),
+  muralMinis: async (_, ids) => muralDemo.filter((f) => ids.includes(f.id)).map(({ id, mini }) => ({ id, mini })),
+  muralFoto: async (_, id) => muralDemo.find((f) => f.id === id)?.foto,
+  muralPor: async (_, f) => { const repetida = muralDemo.some((x) => x.foto === f.foto); if (!repetida) muralDemo.push({ ...f, id: (muralDemo.at(-1)?.id ?? 0) + 1 }); return { ok: true, repetida }; },
+  muralTirar: async (_, id) => { muralDemo.splice(muralDemo.findIndex((f) => f.id === id), 1); return { ok: true }; },
   salvarCasa: async (token, d) => { localStorage.setItem('vila-demo-casas', JSON.stringify({ ...(await demo.casasDecoradas()), [token]: d })); return true; },
   casasDecoradas: async () => JSON.parse(localStorage.getItem('vila-demo-casas') || '{}'),
   minhaCarteira: async (token) => { const k = lojaDemo(token); return { ok: true, ...k, saldo: saldoDemo(k), precos: PRECOS_DEMO }; },

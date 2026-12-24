@@ -13,7 +13,7 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 ## Ligar o Supabase
 
 1. Crie o projeto em supabase.com (plano Free, região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql`, `supabase/05_jogos.sql` e `supabase/06_tabuleiro.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
+2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql`, `supabase/05_jogos.sql`, `supabase/06_tabuleiro.sql` e `supabase/08_mural.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
 3. Copie `supabase/participantes.exemplo.sql` para `supabase/participantes.sql`, troque os nomes e rode. **O resultado mostra o código de cada pessoa uma única vez**: copie na hora.
 4. Em **Connect**, copie a URL e a *publishable key* para `js/config.js`. Nunca use a *secret key* no site.
 
@@ -152,13 +152,15 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/jogos/` | Um arquivo por minijogo: corrida, pintura, memória, basquete, fuga, desenho, presentes e gelo. `comum.js` guarda o que mais de um usa |
 | `js/sonoplastia.js` | Olha a vila a cada quadro e decide quando cada som toca |
 | `js/mamulengo.js` | A sombra que aparece atrás das árvores, a lamparina e a cabana abandonada |
+| `js/mural.js` | O mural de recordações: o desenho no mapa, a janela e as fotos de perto |
 | `js/recantos.js` | As referências espalhadas pelo mapa: desenho, clique e falas |
 | `js/reliquias.js` | As relíquias do grupo expostas nas lojas |
 | `js/versao.js` | Percebe que saiu versão nova e atualiza os arquivos guardados no navegador |
 | `supabase/04_loja.sql` | Moedas achadas, compras e preços |
 | `supabase/05_jogos.sql` | Partida atual, resultados e biscoitos dos minijogos |
 | `supabase/06_tabuleiro.sql` | Etapas, rodadas e jogadas do tabuleiro |
-| `supabase/07_reset.sql` | O comando que apaga os testes antes da festa |
+| `supabase/07_reset.sql` | O comando que apaga os testes antes da festa (o mural fica) |
+| `supabase/08_mural.sql` | As fotos do mural, só para quem entrou com o código |
 
 Ordem boa para estudar: `avatar.js`, `mapa.js`, `mundo.js`, `rede.js`, `main.js`, `noite.js`, `palco.js`.
 

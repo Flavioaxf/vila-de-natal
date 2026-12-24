@@ -18,6 +18,9 @@ export const LOJA = { x: 1650, y: 1120 };
 export const ADERECOS = { x: 1165, y: 1120 }; // a loja do Seu Cabideiro, do outro lado da árvore
 export const MOVEIS = { x: 1105, y: 1305 }; // a loja da Tia Poltrona, entre a praça e a fogueira
 export const CABANA = { x: 2692, y: 345 }; // no canto da floresta, longe de tudo
+// O mural de recordações (mural.js), no canto de cima. Ocupa um terreno que ficou
+// vago (LOTE_MURAL): por isso não há moeda embaixo dele.
+export const MURAL = { x: 575, y: 412 }, LOTE_MURAL = 21;
 // Pequenas referências (recantos.js), em pontos que nunca viram terreno nem tapam moeda.
 // "chao" é a pegada: [meia largura, fundo].
 export const RECANTOS = {
@@ -86,8 +89,9 @@ export const chao = (x, y, meiaLargura, fundo) => ({ x0: x - meiaLargura, x1: x 
 export function criarMapa(participantes) {
   const casas = participantes
     .filter((p) => TERRENOS[p.lote])
-    .map((p) => ({ dono: p.id, nome: p.nome, lote: p.lote, ...TERRENOS[p.lote] }));
-  const ocupados = new Set(casas.map((c) => c.lote));
+    // se um dia o terreno do mural for de alguém, a casa vai para o último de todos
+    .map((p) => ({ dono: p.id, nome: p.nome, lote: p.lote, ...TERRENOS[p.lote === LOTE_MURAL ? TERRENOS.length - 1 : p.lote] }));
+  const ocupados = new Set([LOTE_MURAL, ...casas.map((c) => c.lote)]);
 
   const comCasa = FILEIRAS.map((f) => ({ y: f.y + 55, xs: casas.filter((c) => c.y === f.y).map((c) => c.x) })).filter((f) => f.xs.length);
   const caminhos = tracarCaminhos(casas, comCasa);
@@ -115,7 +119,7 @@ export function criarMapa(participantes) {
   // a floresta abre uma clareira para a cabana (some só com os pinheiros de lá)
   for (let i = pinheiros.length - 1; i >= 0; i--) if (Math.abs(pinheiros[i].x - CABANA.x) < 112 && pinheiros[i].y > 175 && pinheiros[i].y < CABANA.y + 85) pinheiros.splice(i, 1);
 
-  const postes = [[1060, 880], [1740, 880], [1040, 1130], [1760, 1130], [1230, 1262], [1570, 1262]].map(([x, y]) => ({ x, y }));
+  const postes = [[1060, 880], [1740, 880], [1040, 1130], [1760, 1130], [1230, 1262], [1570, 1262], [MURAL.x - 142, MURAL.y + 14], [MURAL.x + 142, MURAL.y + 14]].map(([x, y]) => ({ x, y }));
   // e um poste entre cada par de casas vizinhas
   for (const f of comCasa) {
     const xs = [...f.xs].sort((a, b) => a - b);
@@ -141,7 +145,7 @@ export function criarMapa(participantes) {
     // a árvore e, na frente, a pilha de presentes. A largura deixa passar dos dois lados,
     // entre ela e as lojas: se aumentar, a passagem fecha e todos dão a volta na praça.
     chao(ARVORE.x, ARVORE.y + 2, 78, 42), chao(ARVORE.x, ARVORE.y + 48, 108, 46),
-    chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38), chao(ADERECOS.x, ADERECOS.y, 78, 36), chao(MOVEIS.x, MOVEIS.y, 80, 34), chao(CABANA.x, CABANA.y, 62, 52),
+    chao(ARMANDO.x, ARMANDO.y, 34, 18), chao(LOJA.x, LOJA.y, 98, 38), chao(ADERECOS.x, ADERECOS.y, 78, 36), chao(MOVEIS.x, MOVEIS.y, 80, 34), chao(CABANA.x, CABANA.y, 62, 52), chao(MURAL.x, MURAL.y, 102, 14),
     ...Object.values(RECANTOS).map((p) => chao(p.x, p.y, ...p.chao)),
   ];
 
@@ -205,6 +209,10 @@ function tracarCaminhos(casas, fileiras) {
   lista.push(trilha([[cx - 10, sul + 10], [cx + 16, sul - 110], [cx - 14, 1500], [cx + 12, 1390], [cx, 1300], [cx, 1240]], 29, { abre: 20, semente: 5 }));
   // entrada de cada casa: um caminhinho torto da porta até a rua
   for (const c of casas) { const lado = c.lote % 2 ? 1 : -1; lista.push(trilha([[c.x, c.y + 2], [c.x + lado * 5, c.y + 26], [c.x + lado * 12, c.y + 58]], 15, { abre: 9, semente: c.lote })); }
+  // até o mural: continua a rua de cima, da última casa para a esquerda
+  const rua = 475, deCima = fileiras.find((f) => f.y === rua)?.xs.filter((x) => x < cx) ?? [], sai = Math.min(cx, ...deCima), ateMural = [];
+  for (let x = sai; x > MURAL.x + 190; x -= 137) ateMural.push([x, rua + onda(x, rua)]);
+  lista.push(trilha([...ateMural, [MURAL.x + 150, 482], [MURAL.x + 70, 466], [MURAL.x + 4, 452]], 24, { abre: 16, semente: 7 }));
   // trilhas até as atrações, terminando numa clareira de neve pisada
   const ate = (pontos, r = 15) => lista.push(trilha(pontos.reverse(), r, { abre: 10, semente: pontos[0][0] }));
   ate([[1130, 850], [1088, 800], [1082, 765], [1030, 728]]); ate([[1670, 850], [1706, 800], [1696, 755], [1690, 722]]);
@@ -213,7 +221,7 @@ function tracarCaminhos(casas, fileiras) {
   ate([[1404, 1650], [1362, 1690], [1318, 1738], [1268, 1736]]);
   return lista;
 }
-export const CLAREIRAS = [{ x: FOGUEIRA.x, y: FOGUEIRA.y + 16, rx: 138, ry: 66 }, { x: RENA.x, y: RENA.y + 8, rx: 128, ry: 38 }, { x: SINO.x - 14, y: SINO.y + 6, rx: 86, ry: 32 }, { x: FOGOS.x, y: FOGOS.y + 16, rx: 66, ry: 34 }, { x: MOVEIS.x, y: MOVEIS.y + 18, rx: 112, ry: 30 }];
+export const CLAREIRAS = [{ x: FOGUEIRA.x, y: FOGUEIRA.y + 16, rx: 138, ry: 66 }, { x: RENA.x, y: RENA.y + 8, rx: 128, ry: 38 }, { x: SINO.x - 14, y: SINO.y + 6, rx: 86, ry: 32 }, { x: FOGOS.x, y: FOGOS.y + 16, rx: 66, ry: 34 }, { x: MOVEIS.x, y: MOVEIS.y + 18, rx: 112, ry: 30 }, { x: MURAL.x, y: MURAL.y + 26, rx: 158, ry: 44 }];
 
 // O ponto (x, y) fica a menos de "folga" da beira de algum caminho?
 export function noCaminho(caminhos, x, y, folga = 0) {
@@ -231,7 +239,7 @@ export function temNeve({ caminhos }, x, y) {
 // cairiam em cima de rua, casa, atração ou outro enfeite.
 function espalharEnfeites({ casas, caminhos, postes, pinheiros }) {
   const r = sorteador(1225), lista = [], TIPOS = ['arbusto', 'arbusto', 'bengala', 'pedra', 'monte', 'toco', 'neve'];
-  const atracoes = [RENA, SINO, FOGUEIRA, FOGOS, LAGO, CABANA, MOVEIS];
+  const atracoes = [RENA, SINO, FOGUEIRA, FOGOS, LAGO, CABANA, MOVEIS, MURAL];
   for (let i = 0; i < 1500 && lista.length < 90; i++) {
     const x = 90 + r() * (MUNDO.largura - 180), y = 250 + r() * (MUNDO.altura - 320), tipo = TIPOS[Math.floor(r() * TIPOS.length)], k = r();
     const livre = Math.hypot((x - PRACA.x) / (PRACA.rx + 50), (y - PRACA.y) / (PRACA.ry + 45)) > 1

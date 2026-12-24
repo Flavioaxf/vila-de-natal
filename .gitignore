@@ -11,3 +11,6 @@ premia*.json
 codigos*
 # roteiros de dublagem: têm surpresas, nunca no repositório público
 dublagem/
+
+# fotos do mural: vão para o banco, nunca para o repositório público
+mural*/

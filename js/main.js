@@ -2,7 +2,7 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, seguirDirecao, temNeve, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA } from './mapa.js';
+import { criarMapa, acharCaminho, seguirDirecao, temNeve, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA, MURAL } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { CASA_PADRAO, normalizarCasa, pecaDaCasa } from './decoracao.js';
@@ -16,6 +16,7 @@ import { ATRACOES } from './atracoes.js';
 import { EMOTES, ehEmote, criarMenu, criarPlateia } from './emotes.js';
 import { UTENSILIOS, ehUtensilio, ALCANCE } from './utensilios.js';
 import { criarLoja, criarMoedas } from './loja.js';
+import { criarMural } from './mural.js';
 import { criarCabana, falaDoMamulengo, falaDaCabanaVazia, LOCAL_CABANA, ENTRADA_CABANA, SAIDA_CABANA, CAVALETE, CANTINHO, LAMPARINA } from './mamulengo.js';
 import { criarNoite } from './noite.js';
 import { criarSonoplastia } from './sonoplastia.js';
@@ -270,6 +271,7 @@ const loja = criarLoja({
     } catch (e) { console.error(e); return { ok: false, erro: 'conexao' }; }
   },
 });
+const mural = criarMural({ token: () => sessao.token, organizador: () => !!sessao?.eu.organizador });
 function abrirLoja(qual, onde) {
   virarPara(onde.x);
   if (loja.pronta(qual)) loja.abrir(qual); else avisar('A loja ainda está arrumando as prateleiras. Volte mais tarde!');
@@ -427,7 +429,7 @@ const cartao = () => ({ id: sessao.eu.id, nome: sessao.eu.nome, avatar: sessao.e
 
 // Jogos e tabuleiro cobrem a vila. No meio do presente ou da premiação, só a faixa avisa.
 const podeAbrirJogo = () => !$('vila').hidden && $('palco').hidden;
-function aoMudarJogo(aberto) { $('deitar').hidden = true; if (aberto) { controles.pintar({}); menuEmotes.fechar(); conversar(false); loja.fechar(); } else convidarADeitar(); }
+function aoMudarJogo(aberto) { $('deitar').hidden = true; if (aberto) { controles.pintar({}); menuEmotes.fechar(); conversar(false); loja.fechar(); mural.fechar(); } else convidarADeitar(); }
 
 async function abrirVila() {
   mostrar('vila');
@@ -505,7 +507,7 @@ async function abrirVila() {
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
     colherMoedas();
     vila.sonoplastia.quadro(agora);
-    if (loja.aberta() && !$('palco').hidden) loja.fechar(); // a premiação começou
+    if (!$('palco').hidden) { if (loja.aberta()) loja.fechar(); mural.fechar(); } // a premiação começou
     if (vila.jogos.aberto()) vila.jogos.quadro(agora); // o mapa descansa enquanto o jogo está na frente
     else if (vila.tabuleiro.aberto()) vila.tabuleiro.quadro(agora);
     else if (!$('vila').hidden) {
@@ -524,7 +526,7 @@ async function fecharVila() {
   noite.fechar(); vila.jogos.fechar(); vila.tabuleiro.fechar(); vila.sonoplastia.fechar();
   vila = null;
   fecharBancada(); controles.pintar({}); conversar(false); convidarADeitar();
-  $('inventario').close(); loja.fechar();
+  $('inventario').close(); loja.fechar(); mural.fechar();
   menuEmotes.fechar(); plateia.limpar(); atualizarUsar();
   clearInterval(relogio); clearTimeout(respostaMarcada); cancelAnimationFrame(quadro);
   await rede.sair();
@@ -658,6 +660,7 @@ const FALAS_ARMANDO = [
   'Este troféu? É de ouro. O armário, no caso.',
   'Dia 27 eu abro as portas no telão. Capricha na roupa!',
   'Prenderam meu cachecol na porta de novo...',
+  'Lá em cima, à esquerda, tem um mural de recordações. Eu já fui três vezes.',
 ];
 let falaDaVez = 0;
 
@@ -814,6 +817,7 @@ function oQueHaEm(destino) {
     else if (perto(LOJA, 100, 165, 8)) { destino = { x: Math.min(LOJA.x + 60, Math.max(LOJA.x - 60, eu.x)), y: LOJA.y + 34 }; aoChegar = () => abrirLoja('comoda', LOJA); }
     else if (perto(ADERECOS, 84, 200, 8)) { destino = { x: Math.min(ADERECOS.x + 50, Math.max(ADERECOS.x - 50, eu.x)), y: ADERECOS.y + 34 }; aoChegar = () => abrirLoja('cabideiro', ADERECOS); }
     else if (perto(MOVEIS, 84, 158, 8)) { destino = { x: Math.min(MOVEIS.x + 50, Math.max(MOVEIS.x - 50, eu.x)), y: MOVEIS.y + 32 }; aoChegar = () => abrirLoja('poltrona', MOVEIS); }
+    else if (perto(MURAL, 122, 185, 8)) { destino = { x: Math.min(MURAL.x + 70, Math.max(MURAL.x - 70, eu.x)), y: MURAL.y + 36 }; aoChegar = () => mural.abrir(); }
     else if (perto(ARMANDO, 50, 130)) {
       // para do lado de onde você veio; ele olha, dá tchau e fala
       destino = { x: ARMANDO.x + (eu.x < ARMANDO.x ? -72 : 72), y: ARMANDO.y + 24 };
@@ -866,7 +870,7 @@ function coisasPorPerto() {
   if (eu.local) return [[TAPETE_SAIDA, 'Sair', 0], [BANCADA, 'Usar a bancada', -60]];
   return [
     ...mapa.casas.map((k) => [k, k.dono === sessao.eu.id ? 'Entrar em casa' : 'Entrar', -30]),
-    [CABANA, 'Entrar', -40], [LOJA, 'Entrar na loja', -60], [ADERECOS, 'Entrar na loja', -60], [MOVEIS, 'Entrar na loja', -60],
+    [CABANA, 'Entrar', -40], [LOJA, 'Entrar na loja', -60], [ADERECOS, 'Entrar na loja', -60], [MOVEIS, 'Entrar na loja', -60], [MURAL, 'Ver as fotos', -60],
     [ARMANDO, 'Falar', -50], eu.mao && [ARVORE, 'Pôr na árvore', -40], [cenario.pinguim, 'Brincar', -20],
     ...Object.entries(ATRACOES).map(([nome, a]) => [a, VERBOS[nome] ?? 'Ver de perto', -12]),
   ];

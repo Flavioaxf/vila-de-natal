@@ -177,6 +177,18 @@
     <div id="loja-itens" role="group" aria-label="À venda"></div>
     <div class="acoes"><button id="loja-fechar" type="button">Fechar</button><button id="loja-comprar" type="button" class="principal" hidden></button></div>
   </dialog>
+  <!-- Mural de recordações (js/mural.js) -->
+  <dialog id="mural" aria-labelledby="mural-titulo">
+    <div class="painel-topo"><h2 id="mural-titulo" tabindex="-1" autofocus>Mural de recordações</h2><button id="mural-fechar" type="button">Fechar</button></div>
+    <p id="mural-aviso" role="status"></p>
+    <div id="mural-fotos"></div>
+    <div id="mural-perto" hidden>
+      <img id="mural-foto" alt="" draggable="false">
+      <button id="mural-antes" type="button" aria-label="Foto anterior">‹</button>
+      <button id="mural-depois" type="button" aria-label="Próxima foto">›</button>
+      <div class="mural-barra"><button id="mural-tirar" type="button" hidden>Tirar do mural</button><span id="mural-conta"></span><button id="mural-voltar" type="button">Voltar ao mural</button></div>
+    </div>
+  </dialog>
   <!-- Painel do apresentador: só organizadores abrem, e o banco confere de novo -->
   <dialog id="painel" aria-labelledby="painel-titulo">
     <div class="painel-topo"><h2 id="painel-titulo">Moderador</h2><button id="painel-fechar" type="button">Fechar</button></div>
@@ -200,6 +212,13 @@
       <ul id="jogos-lista"></ul>
       <p id="jogos-erro" class="erro" role="alert"></p>
       <div class="acoes"><button id="jogos-sortear" type="button">Sortear um jogo</button><button id="jogos-encerrar" type="button" hidden>Encerrar o jogo aberto</button><button id="jogos-zerar" type="button">Zerar o placar</button></div>
+    </section>
+    <section>
+      <h3>Mural de recordações</h3>
+      <p class="dica">Escolha todas as fotos de uma vez. Para tirar uma, abra o mural na vila e clique nela.</p>
+      <label for="mural-por">Colocar fotos</label>
+      <input id="mural-por" type="file" accept="image/*" multiple>
+      <p id="mural-situacao" role="status"></p>
     </section>
     <section>
       <h3>Amigo secreto</h3>

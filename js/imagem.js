@@ -21,6 +21,24 @@ export async function prepararImagem(arquivo) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// Para o mural: a mesma foto em dois tamanhos, sem os dados escondidos da câmera.
+export async function prepararFoto(arquivo) {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const img = await carregar(url), w = img.naturalWidth, h = img.naturalHeight;
+    const emTamanho = (lado, qualidade) => {
+      const k = Math.min(1, lado / Math.max(w, h)), cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+      const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.imageSmoothingQuality = 'high'; c.drawImage(img, 0, 0, cv.width, cv.height);
+      const dados = cv.toDataURL('image/webp', qualidade);
+      return { l: cv.width, a: cv.height, dados: dados.startsWith('data:image/webp') ? dados : cv.toDataURL('image/jpeg', qualidade) }; // iPhone não grava WebP
+    };
+    const ate = (limite, tentativas) => { for (const t of tentativas) { const r = emTamanho(...t); if (r.dados.length <= limite) return r; } throw new Error('foto grande demais'); };
+    const grande = ate(700000, [[1600, 0.84], [1600, 0.7], [1280, 0.7], [960, 0.65]]), mini = ate(100000, [[440, 0.78], [360, 0.7], [240, 0.6]]);
+    return { foto: grande.dados, mini: mini.dados, l: grande.l, a: grande.a };
+  } finally { URL.revokeObjectURL(url); }
+}
+
 export function carregar(src, aceitaSemTamanho = false) {
   return new Promise((ok, falha) => {
     const img = new Image();
