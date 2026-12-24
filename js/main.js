@@ -236,11 +236,17 @@ function colherMoedas() {
 const loja = criarLoja({
   avatar: () => sessao.eu.avatar, carteira: () => carteira,
   casa: () => minhaCasa(),
-  async usar(onde, p, parte) {
-    if (onde === 'casa') return decorar({ ...minhaCasa(), [parte]: p?.valor ?? CASA_PADRAO[parte] });
-    const usando = sessao.eu.avatar[parte];
-    if (p && !OPCOES[parte][usando]?.loja) antesDaPeca[parte] = usando;
-    try { await vestirAvatar({ ...sessao.eu.avatar, [parte]: p?.valor ?? semPeca(parte) }); return true; }
+  // mudancas: { parte: valor }, com null para tirar. Um conjunto vai de uma vez só.
+  async usar(onde, mudancas) {
+    const novo = {};
+    for (const [parte, valor] of Object.entries(mudancas)) {
+      if (onde === 'casa') { novo[parte] = valor ?? CASA_PADRAO[parte]; continue; }
+      const usando = sessao.eu.avatar[parte];
+      if (valor && !OPCOES[parte][usando]?.loja) antesDaPeca[parte] = usando;
+      novo[parte] = valor ?? semPeca(parte);
+    }
+    if (onde === 'casa') return decorar({ ...minhaCasa(), ...novo });
+    try { await vestirAvatar({ ...sessao.eu.avatar, ...novo }); return true; }
     catch (e) { console.error(e); return false; }
   },
   acharamMamulengo: () => !!vila?.cenario.mamulengo.emCasa,

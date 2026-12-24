@@ -11,7 +11,8 @@ import { desenharAvatar, peca, MANEQUIM } from './avatar.js';
 import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
-import { tocar, conversar } from './som.js';
+import { tocar } from './som.js';
+import { falar, calarVoz, prepararVozes } from './vozes.js';
 import { CABIDEIRO } from './cabideiro.js';
 import { POLTRONA } from './poltrona.js';
 import { DA_COMODA } from './reliquias.js';
@@ -163,11 +164,11 @@ function rabisco(c) {
 // As falas são sempre INDIRETAS: descrevem o objeto e nunca explicam a piada nem
 // citam de quem ela é. Quem é do grupo entende sozinho.
 export const REFERENCIAS = [
-  { titulo: 'Papel rabiscado', x: 228, y: 88, desenhar: rabisco, fala: 'Apareceu no balcão hoje cedo. Não vi quem deixou, mas veio cheio de agulha de pinheiro.', falaAchado: 'Então já descobriram de quem é a letra? Eu não pergunto nada.' },
-  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: 'Leitura puxada. Quem começa, começa com um copo de água do lado.' },
-  { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: 'Dois coelhos se casando. Ela está linda, e ele está mais lindo ainda (e nervoso).' },
-  { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: 'Este eu não vendo. Ia pegar mal.' },
-  { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: 'Largaram aqui e nunca mais vieram buscar. O turno começava às seis.' },
+  { titulo: 'Papel rabiscado', x: 228, y: 88, desenhar: rabisco, fala: ['Apareceu no balcão hoje cedo. Não vi quem deixou, mas veio cheio de agulha de pinheiro.', 'C13'], falaAchado: ['Então já descobriram de quem é a letra? Eu não pergunto nada.', 'C19'] },
+  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: ['Leitura puxada. Quem começa, começa com um copo de água do lado.', 'C11'] },
+  { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: ['Dois coelhos se casando. Ela está linda, e ele está mais lindo ainda. E nervoso.', 'C11'] },
+  { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: ['Este eu não vendo. Ia pegar mal.', 'C12'] },
+  { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: ['Largaram aqui e nunca mais vieram buscar. O turno começava às seis.', 'C11'] },
   ...DA_COMODA,
 ];
 
@@ -197,27 +198,36 @@ const COMODA = {
   vende: (id) => !!(EMOTES[id] ?? UTENSILIOS[id]), nome: (id) => (EMOTES[id] ?? UTENSILIOS[id]).nome,
   miniatura(c, id, _, t, ms) { c.translate(ehEmote(id) ? 32 : 25, 66); c.scale(0.46, 0.46); desenharAvatar(c, MANEQUIM, 0, 0, { escala: 1, t, ...poseDe(id, ms) }); },
   grupos: [['Gestos', ['amor', 'chorar', 'cambalhota', 'cochilar']], ['Poses', 'pose-'], ['Para segurar', ['confete', 'corneta', 'mao']]],
+  sons: { abre: 'sineta', escolhe: 'gaveta' },
+  // [o que aparece no balão, código da gravação]: ver vozes.js. A voz da Dona
+  // Cômoda gravou reações que servem para várias piadas; o balão diz o resto.
   falas: {
     sobre: { // comentário próprio das poses (indireto, como tudo por aqui)
-      'pose-dramatica': 'Esta vem com um barulho no ar que ninguém sabe de onde sai.',
-      'pose-apontar': 'Uma mão na aba, a outra apontando. Depois dessa, ninguém discute.',
-      'pose-envergar': 'Cuidado com a coluna, meu bem. O último que fez isso ficou assim.',
-      'pose-pouso': 'Linda de ver. Péssima para o joelho.',
-      'pose-voar': 'Fica melhor de capa. A capa é com o Seu Cabideiro.',
-      'pose-teia': 'Gruda em tudo. Depois quem limpa o teto sou eu.',
-      'pose-energia': 'Precisa juntar bastante ar e gritar bem comprido. Não aponte para a loja.',
-      'pose-poder': 'Dizem que demora uns três episódios. Aqui sai em quatro segundos.',
-      'pose-ninja': 'Braço para trás corre mais? Não. Mas quem faz jura que sim.',
-      'pose-t': 'É só ficar parado assim. Eu também não entendi, mas vende.',
+      'pose-dramatica': ['Esta vem com um barulho no ar que ninguém sabe de onde sai.', 'C17'],
+      'pose-apontar': ['Uma mão na aba, a outra apontando. Depois dessa, ninguém discute.', 'C18'],
+      'pose-envergar': ['Cuidado com a coluna, meu bem. O último que fez isso ficou assim.', 'C16'],
+      'pose-pouso': ['Linda de ver. Péssima para o joelho.', 'C15'],
+      'pose-voar': ['Fica melhor de capa. A capa é com o Seu Cabideiro.', 'C15'],
+      'pose-teia': ['Gruda em tudo. Depois quem limpa o teto sou eu.', 'C15'],
+      'pose-energia': ['Precisa juntar bastante ar e gritar bem comprido. Não aponte para a loja.', 'C15'],
+      'pose-poder': ['Dizem que demora uns três episódios. Aqui sai em quatro segundos.', 'C18'],
+      'pose-ninja': ['Braço para trás corre mais? Não. Mas quem faz jura que sim.', 'C17'],
+      'pose-t': ['É só ficar parado assim. Eu também não entendi, mas vende.', 'C17'],
     },
-    ola: ['Bem-vindo! Escolha algo, ou espie minhas relíquias na prateleira.'], volta: ['Voltou! Escolha à vontade.'],
-    oferece: (n, m) => `${n}? Boa escolha! São ${m}.`, falta: (n, m, f) => `${n} custa ${m}. Faltam ${f}: procure pela vila.`,
-    tem: (n) => `${n} já é seu. Está em Emotes e itens.`, comprou: (n) => `Prontinho! ${n} está em Emotes e itens.`,
+    ola: [['Que bom que você veio! Escolha algo, ou só fique para a conversa.', 'C01'], ['Pode entrar. A loja é pequena, mas a gaveta é funda.', 'C02']],
+    volta: [['Voltou! Escolha à vontade.', 'C03'], ['Voltou rápido! Já gastou tudo, ou veio só me ver?', 'C04']],
+    oferece: [(n, m) => `${n}? Boa escolha! São ${m}.`, 'C05'],
+    falta: [[(n, m, f) => `Ih, ${n} custa ${m}, e ${f}: dê mais uma volta, que você acha.`, 'C06'], [(n, m, f) => `Ih... ${n} custa ${m}, e ${f}.`, 'C22']],
+    tem: [(n) => `${n} já é seu, meu bem. Está em Emotes e itens.`, 'C07'],
+    comprou: [[(n) => `Prontinho! ${n} é todo seu. Está em Emotes e itens.`, 'C08'], [(n) => `Vendido! ${n} está em Emotes e itens. Pode estrear aqui mesmo, só não derrube nada.`, 'C09'], [(n) => `Ahá! ${n} é seu. Está em Emotes e itens.`, 'C21']],
+    tchau: [null, 'C10'], espera: [null, 'C20'], // sem balão: só tocam se houver gravação
   },
 };
 // Quem vende coisas de usar diz também: peca(id) -> { parte, valor }, onde a peça
-// vai ('avatar' ou 'casa') e o nome dos botões.
-Object.assign(COMODA, { voz: 330 }); Object.assign(CABIDEIRO, { voz: 205 }); Object.assign(POLTRONA, { voz: 265 }); // a altura da voz de cada um
+// vai ('avatar' ou 'casa') e o nome dos botões. Com "conjunto", dá para juntar
+// uma peça de cada parte e comprar todas de uma vez.
+// voz: a altura das sílabas de cada um; letra: o começo do código das gravações.
+Object.assign(COMODA, { voz: 330, letra: 'C' }); Object.assign(CABIDEIRO, { voz: 205, letra: 'S' }); Object.assign(POLTRONA, { voz: 265, letra: 'T' });
 Object.assign(CABIDEIRO, { onde: 'avatar', peca, verbos: { por: 'Vestir', tirar: 'Tirar', usando: 'Vestindo' } });
 const LOJAS = { comoda: COMODA, cabideiro: CABIDEIRO, poltrona: POLTRONA };
 
@@ -229,49 +239,99 @@ function aproximar(c, t, vista, desde) {
 }
 
 // ganchos: avatar(), casa(), carteira(), comprar(id) -> { ok, erro }, acharamMamulengo(),
-//          usar(onde, peca ou null, parte) -> deu certo?
+//          usar(onde, { parte: valor, ou null para tirar }) -> deu certo?
 export function criarLoja(ganchos) {
-  const janela = $('loja'), lista = $('loja-itens'), botao = $('loja-comprar');
+  const janela = $('loja'), lista = $('loja-itens'), botao = $('loja-comprar'), conjunto = $('conjunto');
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let loja = COMODA, escolhido = null, vista = null, desde = 0, falaAte = 0, cartoes = [], ocupado = false;
+  let loja = COMODA, vista = null, desde = 0, falaAte = 0, cartoes = [], ocupado = false;
+  // o que está escolhido: { parte do corpo: id }. Fora do conjunto, só cabe um.
+  let provando = {}, jaJuntou = false, mexeu = 0, esperou = false, saldoNaTela = 0, abertura = 0;
+  const escolhidos = () => Object.values(provando);
+  const novos = () => escolhidos().filter((id) => !ganchos.carteira().itens.has(id));
+  const custo = () => novos().reduce((s, id) => s + ganchos.carteira().precos[id], 0);
 
-  const dizer = (texto) => { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; conversar(loja.voz ?? 300, texto, { vol: 0.75 }); };
-  const uma = (falas) => falas[Math.floor(Math.random() * falas.length)];
-  const vestindo = (id) => { const p = loja.peca?.(id); return !!p && ganchos[loja.onde]()[p.parte] === p.valor; };
-  function pintarEstado() {
-    const k = ganchos.carteira();
-    $('loja-saldo').textContent = moedas(k?.saldo ?? 0);
-    for (const x of cartoes) { const meu = k.itens.has(x.id); x.b.setAttribute('aria-pressed', x.id === escolhido); x.preco.textContent = vestindo(x.id) ? loja.verbos.usando : meu ? 'É seu' : k.precos[x.id]; x.preco.classList.toggle('preco', !meu); }
-    const meu = k.itens.has(escolhido);
-    botao.hidden = !escolhido || (meu && !loja.peca);
-    if (botao.hidden) return;
-    botao.textContent = !meu ? `Comprar por ${k.precos[escolhido]}` : vestindo(escolhido) ? loja.verbos.tirar : loja.verbos.por;
-    botao.disabled = ocupado || (!meu && k.saldo < k.precos[escolhido]);
+  // Uma fala é [texto ou função, código da gravação, som de reserva]; uma lista
+  // de falas sorteia uma. Texto null não mexe no balão.
+  function dizer(falas, ...dados) {
+    const fala = Array.isArray(falas?.[0]) ? falas[Math.floor(Math.random() * falas.length)] : [].concat(falas ?? null);
+    const [frase, codigo, som] = fala, texto = typeof frase === 'function' ? frase(...dados) : frase;
+    if (texto) { $('loja-fala').textContent = texto; falaAte = performance.now() + 500 + texto.length * 38; }
+    return { codigo, som, texto, altura: loja.voz, aoComecar: (ms) => { if (!som) falaAte = performance.now() + ms; } };
   }
+  const falarJa = (falas, ...dados) => { mexeu = performance.now(); esperou = false; falar(dizer(falas, ...dados)); };
+  const vestindo = (id) => { const p = loja.peca?.(id); return !!p && ganchos[loja.onde]()[p.parte] === p.valor; };
+
+  function pintarEstado() {
+    const k = ganchos.carteira(), sel = escolhidos(), faltam = novos(), total = custo();
+    for (const x of cartoes) { const meu = k.itens.has(x.id); x.b.setAttribute('aria-pressed', sel.includes(x.id)); x.preco.textContent = vestindo(x.id) ? loja.verbos.usando : meu ? 'É seu' : k.precos[x.id]; x.preco.classList.toggle('preco', !meu); }
+    if (loja.conjunto) pintarConjunto(k, total);
+    botao.hidden = !sel.length || (!faltam.length && !loja.peca);
+    if (botao.hidden) return;
+    const falta = total - k.saldo;
+    botao.disabled = ocupado || (faltam.length > 0 && falta > 0);
+    botao.textContent = !faltam.length ? (sel.every(vestindo) ? loja.verbos.tirar : loja.verbos.por)
+      : falta > 0 ? (falta === 1 ? 'Falta 1 moeda' : `Faltam ${falta} moedas`)
+      : faltam.length > 1 ? `Comprar ${faltam.length} peças por ${total}` : `Comprar por ${total}`;
+  }
+  // ---------- o conjunto: quatro lugares fixos e o total ----------
+  function pintarConjunto(k, total) {
+    const sel = escolhidos(), soma = $('conjunto-total');
+    soma.textContent = !sel.length ? 'Toque nas peças para montar' : novos().length ? total : 'Já é tudo seu';
+    soma.classList.toggle('preco', novos().length > 0); soma.classList.toggle('demais', total > k.saldo);
+    $('conjunto-pecas').replaceChildren(...Object.entries(loja.conjunto).map(([parte, lugar]) => {
+      const li = document.createElement('li'), id = provando[parte];
+      if (!id) { li.textContent = lugar; li.className = 'vago'; return li; }
+      const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span'), preco = document.createElement('b');
+      b.type = 'button'; b.title = `Tirar do conjunto: ${loja.nome(id)}`; b.setAttribute('aria-label', b.title);
+      nome.textContent = loja.nome(id); const meu = k.itens.has(id); preco.textContent = meu ? 'É seu' : k.precos[id]; preco.classList.toggle('preco', !meu);
+      b.append(cv, nome, preco); b.onclick = () => { largar(parte); (conjunto.querySelector('button') ?? $('loja-fechar')).focus({ preventScroll: true }); }; li.append(b);
+      loja.miniatura(prepararCanvas(cv, 64, 72), id, null, 0, 0);
+      return li;
+    }));
+  }
+  function largar(parte) { delete provando[parte]; vista = null; tocar(loja.sons.tira); pintarEstado(); falarJa(loja.falas.menos); }
+
   function escolher(id) {
-    const k = ganchos.carteira(), preco = k.precos[id], nome = loja.nome(id), { falas } = loja;
-    escolhido = id; vista = null; pintarEstado();
-    dizer(k.itens.has(id) ? falas.tem(nome) : k.saldo < preco ? falas.falta(nome, moedas(preco), preco - k.saldo) : falas.sobre?.[id] ?? falas.oferece(nome, moedas(preco)));
+    const k = ganchos.carteira(), preco = k.precos[id], nome = loja.nome(id), { falas } = loja, parte = loja.conjunto ? loja.peca(id).parte : 'unico';
+    if (loja.conjunto && provando[parte] === id) { largar(parte); return; } // tocar de novo tira
+    provando[parte] = id; vista = null; pintarEstado();
+    const meu = k.itens.has(id), muitos = novos().length > 1, falta = custo() > k.saldo;
+    tocar(!meu && falta ? 'semmoeda' : loja.sons.escolhe);
+    if (meu) falarJa(falas.tem, nome);
+    else if (falta && muitos && k.saldo >= preco) falarJa(falas.apertou);
+    else if (k.saldo < preco) falarJa(falas.falta, nome, moedas(preco), preco - k.saldo === 1 ? 'falta 1' : `faltam ${preco - k.saldo}`);
+    else if (falas.sobre?.[id]) falarJa(falas.sobre[id]);
+    else if (muitos && !jaJuntou) { jaJuntou = true; falarJa(falas.juntou); }
+    else falarJa(falas.oferece, nome, moedas(preco));
+  }
+
+  async function comprar(qual) {
+    const lista = novos(), total = custo(); let feitos = 0, erro = null;
+    // um de cada vez: o banco confere o saldo em cada compra
+    for (const id of lista) { const r = await ganchos.comprar(id); if (!r.ok) { erro = r.erro; break; } feitos++; }
+    if (!erro) tocar(feitos > 1 ? 'conjunto' : 'compra', { dura: Math.min(10, Math.max(3, Math.round(total / 3))) }); else tocar('negado');
+    if (qual !== loja || !janela.open) return;
+    if (!erro) falarJa(feitos > 1 ? qual.falas.levou : qual.falas.comprou, qual.nome(lista[0]));
+    else if (feitos) falarJa(`Só ${feitos === 1 ? 'uma peça foi comprada' : `${feitos} peças foram compradas`}. O resto não foi cobrado; tente de novo.`);
+    else falarJa(erro === 'saldo' ? 'Ih, faltaram moedas. Confira seu saldo.' : 'A conexão falhou. Nada foi cobrado; tente de novo.');
+  }
+  async function vestir(qual) { // já é tudo dele: vestir ou tirar
+    const sel = escolhidos(), tirar = sel.every(vestindo), ok = await ganchos.usar(loja.onde, Object.fromEntries(sel.map((id) => { const p = qual.peca(id); return [p.parte, tirar ? null : p.valor]; })));
+    tocar(!ok ? 'negado' : tirar ? qual.sons.tira : qual.sons.veste);
+    if (qual === loja && janela.open) falarJa(!ok ? 'A conexão falhou. Tente de novo.' : tirar ? qual.falas.tirou : qual.falas.vestiu);
   }
   botao.onclick = async () => {
-    const id = escolhido, qual = loja; ocupado = true; botao.disabled = true;
-    if (ganchos.carteira().itens.has(id)) { // já é dele: vestir ou tirar
-      const p = loja.peca(id), tirar = vestindo(id), ok = await ganchos.usar(loja.onde, tirar ? null : p, p.parte);
-      tocar(ok ? 'papel' : 'negado');
-      if (qual === loja) dizer(!ok ? 'A conexão falhou. Tente de novo.' : tirar ? qual.falas.tirou : uma(qual.falas.vestiu));
-    } else {
-      const r = await ganchos.comprar(id);
-      tocar(r.ok ? 'registradora' : 'negado');
-      if (qual === loja) dizer(r.ok ? qual.falas.comprou(qual.nome(id)) : r.erro === 'saldo' ? 'Ih, faltaram moedas. Confira seu saldo.' : 'A conexão falhou. Nada foi cobrado; tente de novo.');
-    }
-    ocupado = false; if (ganchos.carteira()) pintarEstado();
+    if (ocupado) return;
+    ocupado = true; botao.disabled = true;
+    try { await (novos().length ? comprar : vestir)(loja); } finally { ocupado = false; if (ganchos.carteira()) pintarEstado(); }
   };
   $('loja-fechar').onclick = () => janela.close();
+  janela.addEventListener('close', () => { calarVoz(); if (ganchos.carteira()) falar(dizer(loja.falas.tchau)); });
   // Botões invisíveis por cima do desenho: mouse, toque e teclado sem conta de posição.
   const botoesDasReliquias = () => loja.referencias.map((r) => {
     const b = document.createElement('button'); b.type = 'button'; b.title = r.titulo; b.setAttribute('aria-label', `Ver de perto: ${r.titulo}`);
     Object.assign(b.style, { left: `${((r.x - 38) / L) * 100}%`, top: `${((r.y - 88) / A) * 100}%`, width: `${(76 / L) * 100}%`, height: `${(94 / A) * 100}%` });
-    b.onclick = (ev) => { ev.stopPropagation(); if (vista === r) { vista = null; return; } vista = r; desde = performance.now(); escolhido = null; pintarEstado(); dizer(r.falaAchado && ganchos.acharamMamulengo() ? r.falaAchado : r.fala); };
+    b.onclick = (ev) => { ev.stopPropagation(); if (vista === r) { vista = null; return; } vista = r; desde = performance.now(); falarJa(r.falaAchado && ganchos.acharamMamulengo() ? r.falaAchado : r.fala); };
     return b;
   });
   $('loja-cena').onclick = () => { vista = null; };
@@ -282,8 +342,9 @@ export function criarLoja(ganchos) {
     pronta: (qual) => { const k = ganchos.carteira(); return !!k && Object.keys(k.precos).some(LOJAS[qual].vende); },
     // soMeus: mostra só o que já comprei (é o botão "Decorar" de dentro de casa)
     abrir(qual, soMeus = false) {
-      loja = LOJAS[qual];
-      const k = ganchos.carteira(); escolhido = vista = null;
+      loja = LOJAS[qual]; prepararVozes(loja.letra);
+      const k = ganchos.carteira(); provando = {}; vista = null; jaJuntou = false; saldoNaTela = k.saldo;
+      $('loja-saldo').textContent = moedas(k.saldo); conjunto.hidden = !loja.conjunto;
       $('loja-titulo').textContent = soMeus ? 'Decorar minha casa' : loja.titulo; $('loja-referencias').replaceChildren(...botoesDasReliquias());
       cartoes = Object.keys(k.precos).filter((id) => loja.vende(id) && (!soMeus || k.itens.has(id))).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {
         const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span'), preco = document.createElement('b');
@@ -295,17 +356,23 @@ export function criarLoja(ganchos) {
         if (!titulo || !deste.length) return deste;
         const h = document.createElement('h3'); h.textContent = titulo; return [h, ...deste];
       });
-      lista.replaceChildren(...grupos); lista.classList.toggle('muitos', cartoes.length > 7);
-      pintarEstado(); janela.showModal(); janela.scrollTop = 0; tocar('porta', { vol: 0.5 });
-      dizer(uma(soMeus ? loja.falas.minhaCasa : cartoes.some((x) => k.itens.has(x.id)) ? loja.falas.volta : loja.falas.ola));
+      lista.replaceChildren(...grupos);
+      pintarEstado(); janela.showModal(); lista.scrollTop = 0; tocar('porta', { vol: 0.4 }); tocar(loja.sons.abre, { vol: 0.8, em: 250 });
+      mexeu = performance.now(); esperou = false;
+      // o balão aparece na hora; a voz espera a porta fechar
+      falar({ ...dizer(soMeus ? loja.falas.minhaCasa : cartoes.some((x) => k.itens.has(x.id)) ? loja.falas.volta : loja.falas.ola), atraso: 550 });
       const c = prepararCanvas($('loja-tela'), L, A), telas = cartoes.map((x) => ({ id: x.id, c: prepararCanvas(x.cv, 64, 72) })), inicio = performance.now();
-      let vez = 0;
+      const esta = ++abertura; let vez = 0;
       const quadro = (agora) => {
-        if (!janela.open) return;
+        if (!janela.open || esta !== abertura) return; // fechou, ou já abriu outra loja
         vez++;
-        const t = calma ? 0 : agora, avatar = ganchos.avatar();
-        loja.cena(c, t, agora < falaAte, { avatar, casa: ganchos.casa(), escolhido, quieta: agora - Math.max(falaAte, inicio) });
+        const t = calma ? 0 : agora, avatar = ganchos.avatar(), saldo = ganchos.carteira()?.saldo ?? 0;
+        loja.cena(c, t, agora < falaAte, { avatar, casa: ganchos.casa(), provando: escolhidos(), quieta: agora - Math.max(falaAte, mexeu, inicio) });
         if (vista) aproximar(c, t, vista, desde);
+        // o saldo desce contando, junto com o barulho das moedas
+        if (saldoNaTela !== saldo && (calma || vez % 3 === 0)) { const d = saldo - saldoNaTela; saldoNaTela = calma ? saldo : saldoNaTela + Math.sign(d) * Math.ceil(Math.abs(d) / 9); $('loja-saldo').textContent = moedas(saldoNaTela); }
+        // faz tempo que ninguém mexe: o vendedor resmunga (ou ronca) uma vez
+        if (!esperou && agora - Math.max(falaAte, mexeu) > 11000) { esperou = true; falar(dizer(loja.falas.espera)); }
         // com muitas miniaturas, cada quadro refaz só um terço: leve em celular
         for (const [i, x] of telas.entries()) { if (telas.length > 7 && vez > 3 && (i + vez) % 3) continue; x.c.clearRect(0, 0, 64, 72); x.c.save(); loja.miniatura(x.c, x.id, avatar, agora, Math.max(0, agora - inicio)); x.c.restore(); }
         requestAnimationFrame(quadro);

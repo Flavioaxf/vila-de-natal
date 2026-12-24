@@ -88,17 +88,17 @@ function valeAlmoco(c) { // encostado num copo de talheres
 
 // ---------- quem guarda o quê ----------
 export const DA_COMODA = [ // na prateleira de baixo
-  { titulo: 'Bola de vôlei', x: 50, y: 186, desenhar: bolaDeVolei, fala: 'Só os craques encostam nesta bola. Eu apenas tiro o pó, e com muito respeito.' },
-  { titulo: 'Refrigerante', x: 116, y: 186, desenhar: refrigerante, fala: 'Tem algo diferente nesse refri. Eu cheirei, tampei de volta e não faço perguntas.' },
-  { titulo: 'Pedra arremessada', x: 418, y: 186, desenhar: pedra, fala: 'Voou uma vez só, e com uma pontaria que ninguém esperava. Nem quem estava na frente.' },
-  { titulo: 'Vale-almoço', x: 502, y: 186, desenhar: valeAlmoco, fala: 'Ajuda a pagar o almoço. A fila continua por sua conta.' },
+  { titulo: 'Bola de vôlei', x: 50, y: 186, desenhar: bolaDeVolei, fala: ['Só os craques encostam nesta bola. Eu apenas tiro o pó, e com muito respeito.', 'C14'] },
+  { titulo: 'Refrigerante', x: 116, y: 186, desenhar: refrigerante, fala: ['Tem algo diferente nesse refri. Eu cheirei, tampei de volta e não faço perguntas.', 'C13'] },
+  { titulo: 'Pedra arremessada', x: 418, y: 186, desenhar: pedra, fala: ['Voou uma vez só, e com uma pontaria que ninguém esperava. Nem quem estava na frente.', 'C11'] },
+  { titulo: 'Vale-almoço', x: 502, y: 186, desenhar: valeAlmoco, fala: ['Ajuda a pagar o almoço. A fila continua por sua conta.', 'C11'] },
 ];
 export const DO_CABIDEIRO = [
-  { titulo: 'Cueca de queijo', x: 52, y: 98, desenhar: cuecaDeQueijo, fala: 'Sim, é queijo. Não, não pergunte. Esta peça já tirou muita gente do sério.' },
-  { titulo: 'Pano de chão', x: 120, y: 98, desenhar: panoDeChao, fala: 'Já esfreguei três vezes. O rosa voltou. A lembrança daquela noite, infelizmente, também.' },
+  { titulo: 'Cueca de queijo', x: 52, y: 98, desenhar: cuecaDeQueijo, fala: ['Oui, é queijo. Non, não pergunte. Esta peça já tirou muita gente do sério.', 'S35'] },
+  { titulo: 'Pano de chão', x: 120, y: 98, desenhar: panoDeChao, fala: ['Já esfreguei três vezes, mon ami. O rosa voltou. A lembrança daquela noite, hélas, também.', 'S36'] },
 ];
 export const DA_POLTRONA = [
-  { titulo: 'Fatia de bolo', x: 88, y: 62, desenhar: fatiaDeBolo, fala: 'Guardei esta fatia para quem faltou no aniversário. Já faz um tempinho, meu bem. Eu não comeria.' },
-  { titulo: 'Panelas', x: 140, y: 62, desenhar: panelas, fala: 'Essas eu não vendo. Tem gente que gosta tanto delas que vem aqui só para olhar.' },
-  { titulo: 'Biscoito de passarinho', x: 191, y: 62, desenhar: biscoitoMordido, fala: 'Acho que não era para estar mordido. Eu só cochilei um minutinho, juro.' },
+  { titulo: 'Fatia de bolo', x: 88, y: 62, desenhar: fatiaDeBolo, fala: ['Guardei esta fatia para quem faltou no aniversário. Já faz um tempinho, meu bem. Eu não comeria.', 'T19'] },
+  { titulo: 'Panelas', x: 140, y: 62, desenhar: panelas, fala: ['Essas eu não vendo. Tem gente que gosta tanto delas que vem aqui só para olhar.', 'T20'] },
+  { titulo: 'Biscoito de passarinho', x: 191, y: 62, desenhar: biscoitoMordido, fala: ['Acho que não era para estar mordido. Eu só cochilei um minutinho, juro.', 'T21'] },
 ];

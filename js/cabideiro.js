@@ -97,7 +97,7 @@ const REFERENCIAS = DO_CABIDEIRO;
 
 function caixaDeChapeu(c, x, y, w, h, cor, fita) { caixa(c, x - w / 2, y - h, w, h, 3, cor); caixa(c, x - w / 2 - 2, y - h, w + 4, 8, 2, cor); c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x - w / 2, y - h + 8, w, 2.4); caixa(c, x - 3, y - h, 6, h, 0, fita); for (const s of [-1, 1]) bola(c, x + s * 6, y - h - 3, 6, fita, 3.6); }
 
-function cena(c, t, falando, { avatar, escolhido }) {
+function cena(c, t, falando, { avatar, provando }) {
   c.fillStyle = '#23405a'; c.fillRect(0, 0, L, A);
   c.fillStyle = 'rgba(246,236,216,.07)'; for (let y = 14, i = 0; y < 216; y += 26, i++) for (let x = (i % 2) * 20 + 8; x < L; x += 40) { c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 5, y); c.lineTo(x, y + 6); c.lineTo(x - 5, y); c.fill(); }
   const luz = c.createRadialGradient(L / 2, 30, 20, L / 2, 100, 330); luz.addColorStop(0, 'rgba(255,215,140,.4)'); luz.addColorStop(1, 'rgba(255,215,140,0)'); c.fillStyle = luz; c.fillRect(0, 0, L, A);
@@ -108,13 +108,14 @@ function cena(c, t, falando, { avatar, escolhido }) {
   for (const r of REFERENCIAS) { c.save(); c.translate(r.x, r.y); r.desenhar(c); c.restore(); }
   // cortinas nos cantos de cima
   for (const s of [0, 1]) { c.save(); if (s) { c.translate(L, 0); c.scale(-1, 1); } poligono(c, [[0, 0], [150, 0], [96, 15], [44, 21], [0, 24]], '#a62b36'); c.fillStyle = OURO; c.fillRect(0, 0, 150, 3); c.restore(); }
-  // o espelho mostra você, já com a peça escolhida
-  const { x, y } = ESPELHO, prova = peca(escolhido);
+  // o espelho mostra você, já com o conjunto escolhido
+  const { x, y } = ESPELHO, vestido = { ...avatar };
+  for (const id of provando) { const p = peca(id); vestido[p.parte] = p.valor; }
   caixa(c, x - 58, y - 196, 116, 200, 56, '#8a5c0a'); caixa(c, x - 55, y - 193, 110, 194, 53, OURO); 
   c.save(); c.beginPath(); c.roundRect(x - 48, y - 186, 96, 180, 46); c.clip();
   const vidro = c.createLinearGradient(x - 48, y - 186, x + 48, y); vidro.addColorStop(0, '#dcebf0'); vidro.addColorStop(1, '#8fb0bd'); c.fillStyle = vidro; c.fillRect(x - 48, y - 186, 96, 180);
   bola(c, x, y - 14, 60, '#7b98a4', 14);
-  desenharAvatar(c, prova ? { ...avatar, [prova.parte]: prova.valor } : avatar, x, y - 16, { escala: 2, t });
+  desenharAvatar(c, vestido, x, y - 16, { escala: 2, t });
   c.fillStyle = 'rgba(255,255,255,.26)'; poligono(c, [[x - 48, y - 90], [x + 10, y - 186], [x + 26, y - 186], [x - 48, y - 62]], 'rgba(255,255,255,.26)');
   c.restore();
   seuCabideiro(c, 288, 240, { escala: 1.42, t, fala: falando });
@@ -127,28 +128,40 @@ export const CABIDEIRO = {
   vende: (id) => !!peca(id), nome: (id) => peca(id).nome,
   // sempre no manequim: quem mostra a pessoa é o espelho
   miniatura(c, id, _, t) { const p = peca(id); c.translate(32, 67); c.scale(0.5, 0.5); desenharAvatar(c, { ...MANEQUIM, [p.parte]: p.valor }, 0, 0, { escala: 1, t }); },
+  // Dá para juntar uma peça de cada lugar do corpo e levar tudo de uma vez.
+  conjunto: { madeira: 'Corpo', gorro: 'Cabeça', roupa: 'Roupa', acessorio: 'Acessório' },
+  sons: { abre: 'sanfona', escolhe: 'cabide', veste: 'ziper', tira: 'pano' },
+  // [o que aparece no balão, código da gravação]: ver vozes.js. Ele é francês.
   falas: {
-    ola: ['Hum. Dá para salvar. Escolha uma peça e olhe no espelho.', 'Entre, entre. Alguém precisa cuidar desse visual.', 'Já vi armário pior. Não muitos.'],
-    volta: ['Voltou! Eu sabia que uma peça só não ia bastar.', 'Olha quem voltou, e quase apresentável.'],
-    oferece: (n, m) => `${n}. Olhe no espelho e me diga se não são ${m} bem gastas.`,
+    ola: [['Oh là là... Dá para salvar, mon ami. Escolha uma peça e olhe no espelho.', 'S01'], ['Entre, mon amour, entre. Alguém precisa cuidar desse visual.', 'S02'], ['Já vi armário pior, chéri. Não muitos.', 'S03']],
+    volta: [['Voltou! Bien sûr. Uma peça só nunca basta.', 'S04'], ['Olha quem voltou, e quase chique. Quase, mon ami.', 'S05']],
+    oferece: [[(n, m) => `${n}, por ${m}. Olhe no espelho, mon amour, e me diga se não são moedas bem gastas.`, 'S06'], [(n, m) => `Oh là là! ${n}, por ${m}.`, 'S21']],
     // comentário próprio de algumas peças (sempre indireto, sem explicar a piada)
     sobre: {
-      'gorro-boina': 'Boina verde, recém-chegada. Dessas eu nunca vendo uma só: elas andam em bando.',
-      'acessorio-coracao': 'Sobre este colar eu só falo bem. Já vi muita guerra começar por menos.',
-      'acessorio-galante': 'Cuidado com este bigode. Já teve gente suspirando só de abrir a caixa.',
-      'acessorio-granada': 'Um mestre das fantasias já vestiu este par. Só não recomendo para quem tem pavio curto.',
-      'acessorio-manopla': 'Seis joias numa luva só. Por favor, não estale os dedos aqui dentro.',
-      'roupa-quimono': 'Quimono de treino. O antigo dono vivia dizendo que ainda não era a forma final.',
-      'roupa-nuvens': 'Manto de nuvens. Quem usa este costuma andar em dupla e falar pouco.',
-      'roupa-colegial': 'Casaco de colegial, com corrente e tudo. Fica melhor em quem sabe parar no lugar certo.',
-      'roupa-heroi': 'Traje de herói. A identidade secreta não vem junto.',
-      'roupa-noel': 'O dono legítimo está de férias até o dia 24. Devolva antes que ele note.',
-      'gorro-roqueiro': 'Isso não é peruca, é rock na veia. Fica ótima em foto no espelho.',
-      'gorro-doutora': 'Cartola de rena estudada. Se elogiar, ela finge que nem ligou.',
+      'gorro-boina': ['Boina verde, recém-chegada. Dessas eu nunca vendo uma só, mon ami: elas andam em bando.', 'S23'],
+      'acessorio-coracao': ['Sobre este colar eu só falo bem, chéri. Já vi muita guerra começar por menos.', 'S24'],
+      'acessorio-galante': ['Cuidado com este bigode, mon amour. Já teve gente suspirando só de abrir a caixa.', 'S25'],
+      'acessorio-granada': ['Um mestre das fantasias já vestiu este par. Só não recomendo, mon ami, para quem tem pavio curto.', 'S26'],
+      'acessorio-manopla': ["Seis joias numa luva só. S'il vous plaît, não estale os dedos aqui dentro.", 'S27'],
+      'roupa-quimono': ['Quimono de treino. O antigo dono vivia dizendo que ainda não era a forma final. Mon Dieu, que demora.', 'S28'],
+      'roupa-nuvens': ['Manto de nuvens. Quem usa este costuma andar em dupla e falar pouco. Que charme, non?', 'S29'],
+      'roupa-colegial': ['Casaco de colegial, com corrente e tudo. Fica très chic em quem sabe parar no lugar certo.', 'S30'],
+      'roupa-heroi': ['Traje de herói. A identidade secreta não vem junto, pardon.', 'S31'],
+      'roupa-noel': ["O dono legítimo está de férias. Devolva antes que ele note, d'accord?", 'S32'],
+      'gorro-roqueiro': ['Peruca? Non! Isso é rock na veia, mon ami. Fica ótima em foto no espelho.', 'S33'],
+      'gorro-doutora': ['Cartola de rena estudada. Se elogiar, chéri, ela finge que nem ligou.', 'S34'],
     },
-    falta: (n, m, f) => `${n}: ${m}. Faltam ${f}, mas olhar no espelho é de graça.`,
-    tem: (n) => `${n}? Já é seu. Use com moderação. Ou não.`,
-    comprou: (n) => `${n}: excelente escolha. Agora é só vestir.`,
-    vestiu: ['Agora sim!', 'Que diferença. Eu me emociono.', 'Caiu como uma luva. E olha que é um armário.'], tirou: 'Já vai tirar? Bom, o gosto é seu.',
+    falta: [[(n, m, f) => `${n}: ${m}. Ainda ${f}, chéri. Mas olhar no espelho é de graça.`, 'S07'], [(n, m, f) => `Non, non, non. ${n} custa ${m}, e ${f}.`, 'S20']],
+    tem: [(n) => `${n}? Mas isso já é seu, mon ami. Use com moderação. Ou não.`, 'S08'],
+    comprou: [(n) => `Magnifique! ${n}: excelente escolha. Agora é só vestir.`, 'S09'],
+    vestiu: [['Voilà! Agora sim!', 'S10'], ['Mon Dieu, que diferença. Eu me emociono.', 'S11'], ['Très chic! Caiu como uma luva. E olha que é um armário.', 'S12']],
+    tirou: ["Já vai tirar? C'est la vie. O gosto é seu.", 'S13'],
+    // o conjunto
+    juntou: ['Um conjunto? Agora estamos conversando, mon ami.', 'S15'],
+    menos: [['Tirou essa? Eu não ia dizer nada, chéri, mas concordo.', 'S16'], ['Ai, ai. Eu já estava me apegando.', 'S22']],
+    apertou: ['Pardon, o conjunto passou do seu bolso. Tire uma peça. Vai doer, eu sei.', 'S17'],
+    levou: ['Levou tudo! Magnifique! Eu sabia que havia bom gosto aí. Em algum lugar.', 'S18'],
+    // sem balão: só tocam se houver gravação
+    tchau: [null, 'S14'], espera: [null, 'S19'],
   },
 };

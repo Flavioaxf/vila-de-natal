@@ -356,7 +356,7 @@ export function criarTabuleiro(ganchos) {
     } else if (q.parada) { w.resta = q.resta; p.caminho = [{ ...raia(id, PARADAS[q.parada]), resta: q.resta }]; w.parada = q.parada; }
     else if (q.pobre) { pausa(500); if (sou) avisar('Faltam biscoitos', LOJAS[w.parada] ? 'O que você tem não paga nada desta loja. Você segue andando.' : `O sino pede ${APOSTA}. Você segue andando.`); }
     else if (q.compra) {
-      k.b -= q.preco; k.i = q.compra; pausa(900); soltar(p, ITENS[q.compra].nome, '#ffd75e'); tocar('moeda', { vol: sou ? 1 : 0.3 });
+      k.b -= q.preco; k.i = q.compra; pausa(900); soltar(p, ITENS[q.compra].nome, '#ffd75e'); tocar(sou ? 'compra' : 'moeda', { vol: sou ? 1 : 0.3, dura: 3 });
       if (sou) { avisar(q.surpresa ? `Veio: ${ITENS[q.compra].nome}` : ITENS[q.compra].nome, ITENS[q.compra].sozinha ? ITENS[q.compra].frase : 'Está no bolso. Dá para usar na próxima jogada.'); pintarBolso(); } else anotar(`${nome} comprou ${ITENS[q.compra].nome.toLowerCase()}`);
     } else if (q.descanso) { k.b += q.descanso; soltar(p, `+${q.descanso}`, '#ffd75e'); campo.mexidos.fogueira = agora; pausa(700); p.caminho = [ocupar(id, q.casa)]; if (sou) { avisar('Um descanso merecido', `Mais ${biscoitos(q.descanso)}. Você fica por aqui nesta rodada.`); tocar('moeda'); } }
     else if (q.sino !== undefined) { const deu = q.sino > 0; k.b += q.sino; pausa(1000); if (deu) { campo.mexidos.sino = agora; tocar('sino', { vol: sou ? 1 : 0.4 }); } else if (sou) tocar('negado'); soltar(p, deu ? `+${q.sino}` : `−${-q.sino}`, deu ? '#ffd75e' : '#ff9c92'); if (sou) avisar(deu ? 'O sino tocou!' : 'Nem balançou', deu ? `Você ficou com mais ${biscoitos(q.sino)}.` : `Lá se foram ${biscoitos(-q.sino)}.`); else if (deu) anotar(`${nome} fez o sino tocar`); }

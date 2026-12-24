@@ -1,5 +1,6 @@
 // SOM — todo barulho da vila é fabricado aqui, na hora, pelo próprio navegador.
-// Não há nenhum arquivo de áudio: nada para baixar e nada com direito autoral.
+// Nada para baixar e nada com direito autoral. A única exceção são as vozes dos
+// lojistas, gravadas por gente do grupo: a lista delas está em vozes.js.
 //
 // Um som é feito de dois ingredientes, que lembram as cordas e a pele de um tambor:
 //   tom     uma onda numa nota (assobio, sino, corneta)
@@ -48,7 +49,7 @@ if (typeof document !== 'undefined') {
   for (const ev of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(ev, acordar, { capture: true, passive: true });
   // aba escondida fica muda, para não atrapalhar a conversa de quem saiu dela
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {}); });
-  document.addEventListener('click', (ev) => { if (ev.isTrusted && ev.target.closest?.('button, summary, .opcao, .botao')) tocar('clique'); });
+  document.addEventListener('click', (ev) => { if (ev.isTrusted && ev.target.closest?.('button, summary, .opcao, .botao') && !ev.target.closest('#loja-itens, #conjunto')) tocar('clique'); }); // as peças das lojas têm som próprio
 }
 function suave(param, valor, s = 0.4) { param.cancelScheduledValues(ctx.currentTime); param.setTargetAtTime(valor, ctx.currentTime, s / 3); }
 function aplicarVolumes() { if (!ctx) return; suave(saida.gain, volumes.mudo ? 0 : 1, 0.1); suave(efeitos.gain, volumes.sons ** 1.5, 0.1); suave(trilha.gain, volumes.musica ** 1.5 * 0.8, 0.1); }
@@ -76,6 +77,11 @@ const sino = (t, f, dura, vol) => [[0.5, 0.5, 1], [1, 1, 0.8], [1.19, 0.5, 0.6],
 const silaba = (t, f, dura = 0.075, vol = 0.13) => { tom(t, f, dura, { tipo: 'triangle', vol, ate: f * (0.88 + random() * 0.3), sobe: 0.012 }); tom(t, f * 2.02, dura * 0.8, { vol: vol * 0.35, sobe: 0.012 }); };
 const metais = (t, f, dura, vol = 0.09) => { tom(t, f, dura, { tipo: 'sawtooth', vol, sobe: 0.03 }); tom(t, f * 1.006, dura, { tipo: 'sawtooth', vol: vol * 0.7, sobe: 0.03 }); };
 const palma = (t, vol = 0.3) => { chiado(t, 0.07, { f: 1300 + random() * 700, q: 1.6, vol, sobe: 0.001 }); chiado(t + 0.012, 0.05, { f: 2400, q: 1, vol: vol * 0.5, sobe: 0.001 }); };
+
+// Uma moedinha de metal: duas notas agudas que não combinam, com um tique no começo.
+const moedinha = (t, f, vol = 0.12) => { tom(t, f, 0.16, { tipo: 'triangle', vol }); tom(t, f * 1.53, 0.24, { vol: vol * 0.55 }); chiado(t, 0.012, { f: 6500, q: 1.5, vol: vol * 0.5, sobe: 0.001 }); };
+// Sanfona: cada nota é um par levemente desafinado, e é isso que dá o tremidinho.
+const sanfona = (t, f, dura, vol = 0.05) => { for (const k of [1, 1.009]) { tom(t, f * k, dura, { tipo: 'square', vol: vol * 0.55, sobe: 0.03 }); tom(t, f * k * 2, dura, { tipo: 'triangle', vol: vol * 0.8, sobe: 0.03 }); } };
 
 // ---------- o catálogo ----------
 // Cada som recebe t, a hora de começar. Para criar outro, acrescente aqui.
@@ -141,7 +147,27 @@ const SONS = {
   papel: (t) => { for (let i = 0; i < 6; i++) chiado(t + i * 0.075 + random() * 0.02, 0.085, { f: 2300 + random() * 2600, q: 0.8, vol: 0.13, sobe: 0.015 }); },
   fita: (t) => { chiado(t, 0.42, { f: 1300, ate: 4600, q: 2, vol: 0.15, sobe: 0.1 }); chiado(t + 0.5, 0.05, { f: 3600, q: 2, vol: 0.2, sobe: 0.002 }); },
   rasgar: (t) => { chiado(t, 0.5, { f: 2100, ate: 5200, q: 0.6, vol: 0.32, sobe: 0.03 }); for (let i = 0; i < 9; i++) chiado(t + i * 0.055, 0.03, { f: 3100 + random() * 2000, vol: 0.18, sobe: 0.001 }); },
-  registradora: (t) => { SONS.baqueta(t); sino(t + 0.08, 1319, 1, 0.13); sino(t + 0.17, 1760, 1.2, 0.11); },
+  // lojas: na compra, as moedas caem uma a uma, a gaveta corre e o sininho fecha
+  // a conta. Aqui "dura" é quantas moedas caem: o que é caro demora mais a cair.
+  compra: (t, dura = 4) => {
+    let q = t; for (let i = 0; i < dura; i++) { moedinha(q, 1850 + (i % 3) * 240 + random() * 160, 0.13); q += 0.085 - min(0.035, i * 0.006); }
+    q += 0.05; chiado(q, 0.12, { f: 420, ate: 900, q: 1, vol: 0.2, sobe: 0.03 }); tom(q + 0.1, 150, 0.12, { vol: 0.32, ate: 80, sobe: 0.002 });
+    sino(q + 0.12, 1319, 0.9, 0.13); sino(q + 0.21, 1976, 1.2, 0.12);
+  },
+  conjunto: (t, dura = 8) => { SONS.compra(t, dura); [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tom(t + 0.95 + i * 0.075, f, 0.55, { tipo: 'triangle', vol: 0.1 })); },
+  semmoeda: (t) => { moedinha(t, 1700, 0.1); moedinha(t + 0.13, 1480, 0.07); tom(t + 0.3, 330, 0.17, { tipo: 'triangle', vol: 0.15, ate: 300, sobe: 0.02 }); tom(t + 0.48, 247, 0.32, { tipo: 'triangle', vol: 0.15, ate: 205, sobe: 0.02 }); }, // bolso quase vazio
+  gaveta: (t) => { chiado(t, 0.15, { f: 420, ate: 850, q: 1.2, vol: 0.17, sobe: 0.04 }); tom(t + 0.13, 235, 0.09, { tipo: 'triangle', vol: 0.28, ate: 150 }); },
+  cabide: (t) => { tom(t, 2350, 0.07, { tipo: 'triangle', vol: 0.09 }); tom(t + 0.03, 3120, 0.13, { vol: 0.06 }); chiado(t + 0.04, 0.2, { f: 2000, ate: 900, q: 0.7, vol: 0.13, sobe: 0.05 }); },
+  almofada: (t) => { chiado(t, 0.2, { f: 620, ate: 260, q: 0.6, vol: 0.26, sobe: 0.02 }); tom(t, 165, 0.15, { vol: 0.25, ate: 92, sobe: 0.01 }); },
+  ziper: (t) => { for (let i = 0; i < 16; i++) chiado(t + i * 0.017, 0.016, { f: 1700 + i * 190, q: 3, vol: 0.15, sobe: 0.001 }); chiado(t + 0.32, 0.03, { f: 3400, q: 2, vol: 0.2, sobe: 0.001 }); tom(t + 0.32, 900, 0.05, { tipo: 'triangle', vol: 0.1 }); },
+  pano: (t) => { chiado(t, 0.17, { f: 2300, ate: 1000, q: 0.7, vol: 0.18, sobe: 0.05 }); chiado(t + 0.14, 0.16, { f: 1500, ate: 650, q: 0.7, vol: 0.13, sobe: 0.04 }); },
+  // a entrada de cada loja: sineta na porta, valsinha de sanfona e relógio cuco
+  sineta: (t) => [[0, 2093, 0.09], [0.11, 2637, 0.075], [0.24, 2093, 0.05], [0.4, 2637, 0.03]].forEach(([d, f, v]) => sino(t + d, f, 0.8, v)),
+  sanfona: (t) => {
+    [[0, 220], [0.63, 165]].forEach(([d, f]) => { sanfona(t + d, f, 0.2, 0.07); for (const k of [0.21, 0.42]) for (const n of f > 200 ? [523, 659] : [494, 587]) sanfona(t + d + k, n, 0.13, 0.022); });
+    [[0, 880, 0.2], [0.21, 988, 0.2], [0.42, 1047, 0.2], [0.63, 988, 0.4], [1.05, 831, 0.2], [1.26, 880, 0.65]].forEach(([d, f, q]) => sanfona(t + d, f, q, 0.05));
+  },
+  cuco: (t) => { for (const d of [0, 0.62]) { tom(t + d, 784, 0.19, { vol: 0.2, sobe: 0.02 }); tom(t + d + 0.23, 622, 0.32, { vol: 0.2, sobe: 0.02 }); chiado(t + d, 0.4, { f: 900, q: 1, vol: 0.02, sobe: 0.05 }); } },
   // palco
   cortina: (t) => chiado(t, 1.15, { f: 480, ate: 1100, q: 0.7, vol: 0.18, sobe: 0.3 }),
   rufo: (t, dura = 2.5) => { for (let i = 0, q = 0; q < dura; i++, q += 0.042) chiado(t + q, 0.05, { f: 340 + (i % 2) * 90, q: 0.9, vol: 0.12 + (q / dura) * 0.26, sobe: 0.002 }); },
@@ -152,7 +178,7 @@ const SONS = {
 export const nomes = Object.keys(SONS);
 
 // ---------- tocar ----------
-const LONGOS = { rufo: 3, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6 }; // segundos até poder desmontar
+const LONGOS = { rufo: 3, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4 }; // segundos até poder desmontar
 const ultimos = new Map(); let soando = 0;
 // Devolve o canal do som, para quem precisar interromper com calar().
 export function tocar(nome, { vol = 1, pan = 0, em = 0, tom: altura = 1, dura } = {}) {
@@ -171,12 +197,31 @@ export function calar(g) { if (g && ctx) { g.gain.cancelScheduledValues(ctx.curr
 
 // Fala de personagem: sílabas sem palavra, uma para cada pedacinho do texto.
 export function conversar(altura, texto, { vol = 1, pan = 0 } = {}) {
-  if (!ligado() || volumes.mudo || vol < 0.02) return;
+  if (!ligado() || volumes.mudo || vol < 0.02) return null;
   const g = ctx.createGain(); g.gain.value = min(1, vol); let sai = g;
   if (ctx.createStereoPanner) { sai = ctx.createStereoPanner(); sai.pan.value = max(-0.8, min(0.8, pan)); g.connect(sai); } sai.connect(efeitos);
   canal = g; const n = min(16, Math.ceil(texto.length / 5)); let t = ctx.currentTime + 0.02;
   for (let i = 0; i < n; i++) { silaba(t, altura * (0.9 + random() * 0.28) * (i === n - 1 && texto.endsWith('?') ? 1.3 : 1)); t += random() < 0.16 ? 0.15 : 0.082; }
   canal = efeitos; setTimeout(() => g.disconnect(), n * 120 + 600);
+  return g; // para calar() quando outra fala começar por cima
+}
+
+// ---------- vozes gravadas ----------
+// Baixa uma vez e guarda já pronta para tocar. Resolve em null se não der certo:
+// quem pediu usa então a fala de sílabas.
+const gravacoes = new Map();
+export function baixarVoz(url) {
+  if (!ctx) return Promise.resolve(null);
+  if (!gravacoes.has(url)) gravacoes.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch((e) => { console.warn('Voz não carregada:', url, e.message); gravacoes.delete(url); return null; }));
+  return gravacoes.get(url);
+}
+let voltaDaTrilha = 0;
+export function tocarVoz(gravacao, { vol = 1 } = {}) {
+  if (!ligado() || volumes.mudo || !gravacao) return null;
+  const o = ctx.createBufferSource(), g = ctx.createGain(); o.buffer = gravacao; g.gain.value = min(1, vol); o.connect(g).connect(efeitos); o.onended = () => g.disconnect(); o.start();
+  // a música abaixa enquanto a pessoa fala
+  suave(trilha.gain, volumes.musica ** 1.5 * 0.25, 0.2); clearTimeout(voltaDaTrilha); voltaDaTrilha = setTimeout(aplicarVolumes, gravacao.duration * 1000 + 150);
+  return g;
 }
 
 // ---------- música ----------

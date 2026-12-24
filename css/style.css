@@ -150,23 +150,59 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 #teste-aviso { position: absolute; top: calc(20px + env(safe-area-inset-top)); left: 50%; translate: -50%; z-index: 2; pointer-events: none; background: var(--dourado); color: #2a1d14; font-weight: 700; font-size: .85rem; padding: 2px 12px; border-radius: 8px; }
 #controle { display: flex; gap: 8px; }
 #controle button:not(.principal), #abrir-palco { background: rgb(18 56 41 / .95); }
-#loja { margin: auto; width: min(94vw, 620px); max-height: 94dvh; overflow-y: auto; border: 0; border-radius: 16px; padding: 16px 18px 18px; background: var(--verde); color: var(--creme); }
+/* De um lado, o que fica sempre à vista: vendedor, espelho, fala, conjunto e botões.
+   Do outro, a lista, que é a única parte que rola. */
+#loja { margin: auto; width: min(96vw, 1020px); max-height: 96dvh; overflow: hidden; border: 0; border-radius: 16px; padding: 16px 18px; background: var(--verde); color: var(--creme); }
+#loja[open] { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(3em, 1fr) auto auto; gap: 10px 18px; }
+#loja > * { grid-column: 1; }
 #loja::backdrop { background: rgb(8 28 20 / .6); }
 #loja-saldo { margin-left: auto; font-size: 1.05rem; }
-#loja-cena { position: relative; margin-top: 10px; cursor: default; }
+#loja-cena { position: relative; cursor: default; }
 #loja-titulo:focus { outline: none; }
 #loja-tela { display: block; width: 100%; aspect-ratio: 560 / 270; border-radius: 10px; }
 #loja-referencias button { position: absolute; min-height: 0; padding: 0; border-color: transparent; }
 #loja-referencias button:hover { background: rgb(255 226 160 / .16); }
-#loja-fala { min-height: 3em; margin: 10px 0; font-weight: 500; }
-#loja-itens { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
-#loja-itens.muitos { grid-template-columns: repeat(6, 1fr); }
-#loja-itens h3 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 1rem; }
-#loja-itens button { display: grid; justify-items: center; align-content: start; gap: 1px; padding: 4px 2px 7px; min-width: 0; font-size: .76rem; line-height: 1.2; background: var(--verde-claro); border-color: transparent; }
+#loja-fala { min-height: 3em; font-weight: 500; }
+/* a altura vem da outra coluna (height 0 + min-height 100%), nunca do tamanho da lista */
+#loja-itens { grid-column: 2; grid-row: 1 / -1; height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 3px 6px 3px 3px; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); align-content: start; grid-auto-rows: max-content; gap: 6px; }
+#loja-itens h3 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 1rem; } #loja-itens h3:first-child { margin-top: 0; }
+:is(#loja-itens, #conjunto) button { display: grid; justify-items: center; align-content: start; gap: 1px; padding: 4px 2px 7px; min-width: 0; font-size: .76rem; line-height: 1.2; background: var(--verde-claro); border-color: transparent; }
 #loja-itens [aria-pressed="true"] { border-color: var(--dourado); }
 #loja-itens canvas { width: 64px; height: 72px; }
-#loja-itens b:not(.preco) { color: var(--rosado); }
-#loja .acoes { justify-content: flex-end; position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 10px 18px 18px; background: var(--verde); }
+:is(#loja-itens, #conjunto) b:not(.preco) { color: var(--rosado); } #conjunto b { white-space: nowrap; }
+#loja .acoes { justify-content: flex-end; margin: 0; }
+#conjunto > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+#conjunto h3 { font-size: 1rem; margin: 0; }
+#conjunto-total.preco { font-size: 1.15rem; } #conjunto-total.demais { color: #ff9c92; }
+#conjunto-total:not(.preco) { font-size: .86rem; font-weight: 500; }
+#conjunto-pecas { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#conjunto-pecas li { display: grid; min-height: 66px; }
+#conjunto-pecas .vago { place-items: center; border: 1.5px dashed rgb(246 236 216 / .35); border-radius: 10px; font-size: .8rem; color: var(--rosado); }
+#conjunto button { position: relative; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: 1fr auto; justify-items: start; align-content: center; column-gap: 4px; padding: 4px 18px 4px 2px; text-align: left; }
+#conjunto canvas { grid-row: span 2; width: 44px; height: 50px; align-self: center; }
+#conjunto span { align-self: end; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#conjunto button::after { content: ""; position: absolute; right: 6px; top: 6px; width: 11px; height: 11px; background: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, currentColor 43% 57%, transparent 57%); } /* o xis */
+@media (max-width: 700px) and (orientation: portrait) {
+  #loja { padding: 12px; } #loja-titulo { font-size: 1.15rem; }
+  #loja[open] { height: 96dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 8px; }
+  #loja-itens { grid-column: 1; grid-row: auto; height: auto; min-height: 0; grid-template-columns: repeat(4, 1fr); padding: 3px; }
+  #conjunto button { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; justify-items: center; text-align: center; padding: 2px 2px 5px; }
+  #conjunto canvas { grid-row: auto; } #conjunto span { -webkit-line-clamp: 1; padding: 0 2px; }
+}
+@media (orientation: landscape) and (max-height: 480px) { /* celular deitado: os botões sobem para a linha do título */
+  #loja { width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 8px); padding: 6px 12px 8px; }
+  #loja[open] { height: calc(100dvh - 8px); grid-template-columns: minmax(0, min(48vw, 100dvh)) minmax(0, 1fr); grid-template-rows: auto auto minmax(2.5em, 1fr) auto; gap: 5px 12px; }
+  #loja-titulo { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #loja-saldo { font-size: .92rem; }
+  #loja .acoes { grid-column: 2; grid-row: 1; } #loja .acoes button { min-height: 40px; padding: 0 14px; white-space: nowrap; }
+  #loja-itens { grid-row: 2 / -1; }
+  #loja-fala { min-height: 2.5em; font-size: .88rem; line-height: 1.25; }
+  #conjunto > div { margin-bottom: 2px; } #conjunto h3, #conjunto-total.preco { font-size: .92rem; }
+  #conjunto-pecas li { min-height: 44px; } #conjunto-pecas .vago { font-size: .74rem; }
+  #conjunto button { grid-template: 1fr / 34px minmax(0, 1fr); align-items: center; padding: 1px 16px 1px 4px; min-height: 0; }
+  #conjunto button span { display: none; } /* aqui bastam a figura e o preço */
+  #conjunto canvas { grid-row: auto; width: 34px; height: 38px; }
+  #conjunto button::after { right: 5px; top: 5px; width: 9px; height: 9px; }
+}
 #controle-erro { background: var(--verde); padding: 4px 12px; border-radius: 10px; }
 .faixa { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; min-height: 44px; border-radius: 10px; background: var(--creme); color: var(--verde); font-weight: 700; font-variant-numeric: tabular-nums; }
 .faixa:has([hidden]) { padding-right: 16px; }
@@ -240,7 +276,6 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
   #bancada-painel { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
   .acoes-vila { bottom: calc(66px + env(safe-area-inset-bottom)); }
   #palco { padding-bottom: calc(122px + env(safe-area-inset-bottom)); } /* espaço para emotes e chat */
-  #loja-itens, #loja-itens.muitos { grid-template-columns: repeat(4, 1fr); }
   /* lugar em cima, botões da casa lado a lado embaixo (podem passar por baixo do saldo) */
   .onde { display: grid; grid-template-columns: auto auto; justify-content: start; }
   .onde button { white-space: nowrap; }
