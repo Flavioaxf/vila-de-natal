@@ -101,6 +101,8 @@ function cena(c, t, falando, { casa, provando, quieta }) {
   caixa(c, 0, 216, L, 11, 0, '#c98a56'); caixa(c, 0, 226, L, 50, 0, MADEIRA); for (let i = 0; i < 28; i++) bola(c, i * 20 + 10, 228, 10, i % 2 ? '#fbf6ec' : '#e9b8c3', 8);
 }
 
+// No balão vão nome e preço; o comentário dela sai na voz e na legenda.
+const precoDe = (n, m) => `${n}: ${m}.`, comenta = (codigo) => [precoDe, codigo];
 export const POLTRONA = {
   titulo: 'Coisas para casa da Tia Poltrona', referencias: REFERENCIAS, cena, onde: 'casa',
   verbos: { por: 'Pôr em casa', tirar: 'Tirar', usando: 'Na sua casa' },
@@ -110,47 +112,22 @@ export const POLTRONA = {
   sons: { abre: 'cuco', escolhe: 'almofada', veste: 'almofada', tira: 'pano' },
   // [o que aparece no balão, código da gravação]: ver vozes.js
   falas: {
-    ola: [['Entra, meu bem, está frio aí fora. Escolha uma peça e veja no quadro como fica na sua casa.', 'T01'], ['Ô de casa! Quer dizer... a casa é minha. Pode olhar tudo.', 'T02']],
-    volta: [['Voltou, meu bem? Eu nem cochilei desta vez. Só um pouquinho.', 'T03'], ['Olha só quem veio! Sente aqui. Em mim não, na outra.', 'T04'], ['Hã? Quem? Ah, é você, meu bem.', 'T17']],
-    minhaCasa: [['Suas coisas estão todas aqui, meu bem. É só escolher e pôr no lugar.', 'T05']],
-    oferece: [[(n, m) => `${n}, que gracinha. Fica por ${m}. Já viu no quadro como...`, 'T06'], [(n, m) => `${n}, por ${m}. Vai ficar uma graça na sua sala.`, 'T18']],
-    // comentário próprio de algumas peças (sempre indireto, sem explicar a piada)
+    ola: [[null, 'T01'], [null, 'T02']], volta: [[null, 'T03'], [null, 'T04'], [null, 'T17']], minhaCasa: [[null, 'T05']], // null: a legenda já diz tudo
+    oferece: [[precoDe, 'T06'], [precoDe, 'T18']],
+    // Peças com comentário próprio (sempre indireto, sem explicar a piada). O que ela diz está nas LEGENDAS, em vozes.js.
     sobre: {
-      'parede-noite': ['Esse eu olho e já me dá um sono... Hã? São oito moedas, meu bem.', 'T22'],
-      'piso-gelo': ['Bonito, não é? Só não atravesse de meia.', 'T26'],
-      'tapete-biscoito': ['É tapete, viu? Já tive de avisar duas pessoas hoje.', 'T30'],
-      'sofa-florido': ['Esse sofá é meu primo. Trate com carinho.', 'T34'],
-      'canto-aquario': ['São três peixinhos. Eu contava para dormir, mas nunca passei do segundo.', 'T38'],
-      'canto-fliperama': ['Isso apita a noite toda. Eu não escuto nada, durmo muito bem.', 'T39'],
-      'quadro-cuco': ['Marca a hora certinha. Foi ele que me acordou agora.', 'T44'],
-      'parede-quadrinho': ['Lê-se da direita para a esquerda, me avisaram. Eu li três vezes e dormi nas três.', 'T23'],
-      'parede-codigo': ['Pisca umas letrinhas verdes. Um moço de óculos escuros olhou e disse que eram biscoitos.', 'T24'],
-      'parede-blocos': ['O sol é quadrado, meu bem. Não é defeito. Eu também perguntei.', 'T25'],
-      'piso-nave': ['Fala baixo: lá fora, no espaço, ninguém escuta. Aqui dentro eu escuto pouco também.', 'T27'],
-      'piso-grama': ['Só não cave reto para baixo. Já perdi um cliente assim.', 'T28'],
-      'piso-tatame': ['Sapato fica na porta. Bota de Natal também.', 'T29'],
-      'tapete-controle': ['Se não funcionar, assopre. Sempre deu certo, ninguém sabe por quê.', 'T31'],
-      'tapete-radar': ['Os pontinhos amarelos mudam de lugar. São sete. Ou eu cochilei no meio.', 'T32'],
-      'tapete-circulo': ['Para levar uma coisa, tem de deixar outra do mesmo valor. No meu caso, moedas.', 'T33'],
-      'sofa-gamer': ['Dizem que faz jogar melhor. O moço que comprou perdeu do mesmo jeito, só que sentado bonito.', 'T35'],
-      'sofa-trono': ['Todo mundo briga por ele e ninguém senta direito. Eu sou bem mais macia.', 'T36'],
-      'sofa-kotatsu': ['Entrou embaixo, não sai mais. O gato veio junto e não aceita devolução.', 'T37'],
-      'canto-setup': ['Tem luz até onde não precisa. Um lado é para trabalhar, me juraram.', 'T40'],
-      'canto-estante': ['Está tudo na caixa? Então vale o dobro. Tirou da caixa? Então é seu mesmo.', 'T41'],
-      'canto-espadao': ['É maior que você, meu bem. Pelo jeito, é assim que se usa.', 'T42'],
-      'canto-portal': ['Abre para algum lugar. Vinte minutinhos, entra e sai, foi o que me disseram.', 'T43'],
-      'quadro-procurado': ['Quanto mais zeros, mais a pessoa sorri na foto. Vai entender.', 'T45'],
-      'quadro-vidas': ['São três. Uma já está pela metade. Cuide-se, meu bem.', 'T46'],
-      'quadro-katanas': ['Vêm três. O antigo dono usava uma em cada mão, e a outra... prefiro não lembrar.', 'T47'],
-      'luz-lanternas': ['Lembra aquele episódio em que todos vão ao festival. Sempre tem um.', 'T48'],
-      'luz-neon': ['Falha um pouquinho. Dizem que assim tem mais charme.', 'T49'],
-      'luz-esferas': ['Com as sete você faz um pedido. Um moço pediu mais cabelo. Loiro, ainda por cima.', 'T50'],
-      'luz-globo': ['Com isso ninguém dorme. Ninguém, tirando...', 'T51'],
+      'parede-noite': comenta('T22'), 'parede-quadrinho': comenta('T23'), 'parede-codigo': comenta('T24'), 'parede-blocos': comenta('T25'),
+      'piso-gelo': comenta('T26'), 'piso-nave': comenta('T27'), 'piso-grama': comenta('T28'), 'piso-tatame': comenta('T29'),
+      'tapete-biscoito': comenta('T30'), 'tapete-controle': comenta('T31'), 'tapete-radar': comenta('T32'), 'tapete-circulo': comenta('T33'),
+      'sofa-florido': comenta('T34'), 'sofa-gamer': comenta('T35'), 'sofa-trono': comenta('T36'), 'sofa-kotatsu': comenta('T37'),
+      'canto-aquario': comenta('T38'), 'canto-fliperama': comenta('T39'), 'canto-setup': comenta('T40'), 'canto-estante': comenta('T41'), 'canto-espadao': comenta('T42'), 'canto-portal': comenta('T43'),
+      'quadro-cuco': comenta('T44'), 'quadro-procurado': comenta('T45'), 'quadro-vidas': comenta('T46'), 'quadro-katanas': comenta('T47'),
+      'luz-lanternas': comenta('T48'), 'luz-neon': comenta('T49'), 'luz-esferas': comenta('T50'), 'luz-globo': comenta('T51'),
     },
-    falta: [(n, m, f) => `${n}: ${m}, meu bem. Ainda ${f}. Eu guardo para você. Se eu lembrar.`, 'T07'],
-    tem: [(n) => `${n}? Já é seu, meu bem. É só pôr no lugar.`, 'T08'],
-    comprou: [(n) => `Pronto, ${n} é seu! Quer que eu já mande pôr em casa?`, 'T09'],
-    vestiu: [['Mandei entregar. Vá lá ver, ficou um aconchego!', 'T10'], ['Prontinho, já está no lugar.', 'T11'], ['Ficou lindo. Me chame para o café.', 'T12']], tirou: ['Guardei para você, meu bem. É só pedir de volta.', 'T13'],
+    falta: [(n, m, f) => `${n}: ${m}. Ainda ${f}.`, 'T07'],
+    tem: [(n) => `Você já tem: ${n}.`, 'T08'],
+    comprou: [(n) => `Compra feita: ${n}.`, 'T09'],
+    vestiu: ['T10', 'T11', 'T12'].map((c) => ['Já está na sua casa.', c]), tirou: ['Guardado aqui na loja.', 'T13'],
     // sem balão: o ronco sintético serve enquanto não houver gravação
     tchau: [null, 'T14'], espera: [[null, 'T15', 'ronco'], [null, 'T16', 'ronco']],
   },

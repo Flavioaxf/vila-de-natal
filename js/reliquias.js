@@ -98,7 +98,7 @@ export const DO_CABIDEIRO = [
   { titulo: 'Pano de chão', x: 120, y: 98, desenhar: panoDeChao, fala: ['Já esfreguei três vezes, mon ami. O rosa voltou. A lembrança daquela noite, hélas, também.', 'S36'] },
 ];
 export const DA_POLTRONA = [
-  { titulo: 'Fatia de bolo', x: 88, y: 62, desenhar: fatiaDeBolo, fala: ['Guardei esta fatia para quem faltou no aniversário. Já faz um tempinho, meu bem. Eu não comeria.', 'T19'] },
-  { titulo: 'Panelas', x: 140, y: 62, desenhar: panelas, fala: ['Essas eu não vendo. Tem gente que gosta tanto delas que vem aqui só para olhar.', 'T20'] },
-  { titulo: 'Biscoito de passarinho', x: 191, y: 62, desenhar: biscoitoMordido, fala: ['Acho que não era para estar mordido. Eu só cochilei um minutinho, juro.', 'T21'] },
+  { titulo: 'Fatia de bolo', x: 88, y: 62, desenhar: fatiaDeBolo, fala: ['Um pedaço de bolo com cereja e uma etiqueta pendurada.', 'T19'] },
+  { titulo: 'Panelas', x: 140, y: 62, desenhar: panelas, fala: ['Um jogo de panelas muito bem cuidado.', 'T20'] },
+  { titulo: 'Biscoito de passarinho', x: 191, y: 62, desenhar: biscoitoMordido, fala: ['Um biscoito em forma de passarinho. Falta um pedaço.', 'T21'] },
 ];

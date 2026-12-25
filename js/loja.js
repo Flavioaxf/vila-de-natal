@@ -230,7 +230,7 @@ Object.assign(COMODA, { quem: 'Dona Cômoda', voz: 330, letra: 'C' }); Object.as
 Object.assign(CABIDEIRO, { onde: 'avatar', peca, verbos: { por: 'Vestir', tirar: 'Tirar', usando: 'Vestindo' } });
 const LOJAS = { comoda: COMODA, cabideiro: CABIDEIRO, poltrona: POLTRONA };
 
-const DICA = 'Toque em um item à venda ou em algo das prateleiras.';
+const DICA = 'Toque em um item à venda ou em algo das prateleiras.', DICA_CASA = 'Toque em uma peça para pôr em casa ou tirar.';
 
 // A relíquia clicada vem para a frente, grande, sem encostar na legenda.
 function aproximar(c, t, vista, desde) {
@@ -247,7 +247,7 @@ export function criarLoja(ganchos) {
   let loja = COMODA, vista = null, desde = 0, falaAte = 0, cartoes = [], ocupado = false;
   // o que está escolhido: { parte do corpo: id }. Fora do conjunto, só cabe um.
   let provando = {}, jaJuntou = false, mexeu = 0, esperou = false, saldoNaTela = 0, abertura = 0;
-  let ficha = ''; // a descrição da peça escolhida, para voltar a ela depois de ver uma relíquia
+  let dica = DICA, ficha = ''; // a descrição da peça escolhida, para voltar a ela depois de ver uma relíquia
   const escolhidos = () => Object.values(provando);
   const novos = () => escolhidos().filter((id) => !ganchos.carteira().itens.has(id));
   const custo = () => novos().reduce((s, id) => s + ganchos.carteira().precos[id], 0);
@@ -262,7 +262,7 @@ export function criarLoja(ganchos) {
   }
   const falarJa = (falas, ...dados) => { mexeu = performance.now(); esperou = false; falar(dizer(falas, ...dados)); ficha = $('loja-fala').textContent; };
   // Guarda a relíquia na prateleira, e a descrição dela sai junto.
-  function guardar() { if (!vista) return; vista = null; $('loja-fala').textContent = (escolhidos().length && ficha) || DICA; }
+  function guardar() { if (!vista) return; vista = null; $('loja-fala').textContent = (escolhidos().length && ficha) || dica; }
 
   // A legenda fica sobre a cena. Com a loja já fechada (a despedida), vai para a vila, com o nome de quem fala.
   const legenda = document.createElement('p'); legenda.id = 'legenda'; legenda.hidden = true; legenda.setAttribute('aria-hidden', 'true');
@@ -312,7 +312,7 @@ export function criarLoja(ganchos) {
     if (meu) falarJa(falas.tem, nome);
     else if (falta && muitos && k.saldo >= preco) falarJa(falas.apertou);
     else if (k.saldo < preco) falarJa(falas.falta, nome, moedas(preco), preco - k.saldo === 1 ? 'falta 1' : `faltam ${preco - k.saldo}`);
-    else if (falas.sobre?.[id]) falarJa(falas.sobre[id]);
+    else if (falas.sobre?.[id]) falarJa(falas.sobre[id], nome, moedas(preco));
     else if (muitos && !jaJuntou) { jaJuntou = true; falarJa(falas.juntou); }
     else falarJa(falas.oferece, nome, moedas(preco));
   }
@@ -355,7 +355,7 @@ export function criarLoja(ganchos) {
     // soMeus: mostra só o que já comprei (é o botão "Decorar" de dentro de casa)
     abrir(qual, soMeus = false) {
       loja = LOJAS[qual]; prepararVozes(loja.letra);
-      const k = ganchos.carteira(); provando = {}; vista = null; ficha = ''; $('loja-fala').textContent = DICA; jaJuntou = false; saldoNaTela = k.saldo;
+      const k = ganchos.carteira(); provando = {}; vista = null; ficha = ''; dica = soMeus ? DICA_CASA : DICA; $('loja-fala').textContent = dica; jaJuntou = false; saldoNaTela = k.saldo;
       $('loja-saldo').textContent = moedas(k.saldo); conjunto.hidden = !loja.conjunto;
       $('loja-titulo').textContent = soMeus ? 'Decorar minha casa' : loja.titulo; $('loja-referencias').replaceChildren(...botoesDasReliquias());
       cartoes = Object.keys(k.precos).filter((id) => loja.vende(id) && (!soMeus || k.itens.has(id))).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {
