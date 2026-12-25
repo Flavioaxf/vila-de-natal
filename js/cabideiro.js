@@ -122,6 +122,8 @@ function cena(c, t, falando, { avatar, provando }) {
   caixa(c, 0, 216, L, 12, 0, '#c98a56'); caixa(c, 0, 227, L, 50, 0, AZUL); c.strokeStyle = 'rgba(232,178,58,.5)'; c.lineWidth = 2; for (let k = 10; k < L; k += 78) c.strokeRect(k, 236, 66, 40);
 }
 
+// No balão vão nome e preço; o comentário dele sai na voz e na legenda.
+const precoDe = (n, m) => `${n}: ${m}.`, comenta = (codigo) => [precoDe, codigo];
 export const CABIDEIRO = {
   titulo: 'Adereços do Seu Cabideiro', referencias: REFERENCIAS, cena,
   grupos: [['Corpo', 'madeira-'], ['Na cabeça', 'gorro-'], ['Roupas', 'roupa-'], ['Acessórios', 'acessorio-']], // [título, começo do id]
@@ -133,34 +135,21 @@ export const CABIDEIRO = {
   sons: { abre: 'sanfona', escolhe: 'cabide', veste: 'ziper', tira: 'pano' },
   // [o que aparece no balão, código da gravação]: ver vozes.js. Ele é francês.
   falas: {
-    ola: [['Oh là là... Dá para salvar, mon ami. Escolha uma peça e olhe no espelho.', 'S01'], ['Entre, mon amour, entre. Alguém precisa cuidar desse visual.', 'S02'], ['Já vi armário pior, chéri. Não muitos.', 'S03']],
-    volta: [['Voltou! Bien sûr. Uma peça só nunca basta.', 'S04'], ['Olha quem voltou, e quase chique. Quase, mon ami.', 'S05']],
-    oferece: [[(n, m) => `${n}, por ${m}. Olhe no espelho, mon amour, e me diga se não são moedas bem gastas.`, 'S06'], [(n, m) => `Oh là là! ${n}, por ${m}.`, 'S21']],
-    // comentário próprio de algumas peças (sempre indireto, sem explicar a piada)
+    ola: [[null, 'S01'], [null, 'S02'], [null, 'S03']], volta: [[null, 'S04'], [null, 'S05']], // null: a legenda já diz tudo
+    oferece: [[precoDe, 'S06'], [precoDe, 'S21'], [precoDe, 'S19']],
+    // Peças com comentário próprio (sempre indireto, sem explicar a piada). O que ele diz está nas LEGENDAS, em vozes.js.
     sobre: {
-      'gorro-boina': ['Boina verde, recém-chegada. Dessas eu nunca vendo uma só, mon ami: elas andam em bando.', 'S23'],
-      'acessorio-coracao': ['Sobre este colar eu só falo bem, chéri. Já vi muita guerra começar por menos.', 'S24'],
-      'acessorio-galante': ['Cuidado com este bigode, mon amour. Já teve gente suspirando só de abrir a caixa.', 'S25'],
-      'acessorio-granada': ['Um mestre das fantasias já vestiu este par. Só não recomendo, mon ami, para quem tem pavio curto.', 'S26'],
-      'acessorio-manopla': ["Seis joias numa luva só. S'il vous plaît, não estale os dedos aqui dentro.", 'S27'],
-      'roupa-quimono': ['Quimono de treino. O antigo dono vivia dizendo que ainda não era a forma final. Mon Dieu, que demora.', 'S28'],
-      'roupa-nuvens': ['Manto de nuvens. Quem usa este costuma andar em dupla e falar pouco. Que charme, non?', 'S29'],
-      'roupa-colegial': ['Casaco de colegial, com corrente e tudo. Fica très chic em quem sabe parar no lugar certo.', 'S30'],
-      'roupa-heroi': ['Traje de herói. A identidade secreta não vem junto, pardon.', 'S31'],
-      'roupa-noel': ["O dono legítimo está de férias. Devolva antes que ele note, d'accord?", 'S32'],
-      'gorro-roqueiro': ['Peruca? Non! Isso é rock na veia, mon ami. Fica ótima em foto no espelho.', 'S33'],
-      'gorro-doutora': ['Cartola de rena estudada. Se elogiar, chéri, ela finge que nem ligou.', 'S34'],
+      'gorro-boina': comenta('S23'), 'gorro-roqueiro': comenta('S33'), 'gorro-doutora': comenta('S34'),
+      'acessorio-coracao': comenta('S24'), 'acessorio-galante': comenta('S25'), 'acessorio-granada': comenta('S26'), 'acessorio-manopla': comenta('S27'),
+      'roupa-quimono': comenta('S28'), 'roupa-nuvens': comenta('S29'), 'roupa-colegial': comenta('S30'), 'roupa-heroi': comenta('S31'), 'roupa-noel': comenta('S32'),
     },
-    falta: [[(n, m, f) => `${n}: ${m}. Ainda ${f}, chéri. Mas olhar no espelho é de graça.`, 'S07'], [(n, m, f) => `Non, non, non. ${n} custa ${m}, e ${f}.`, 'S20']],
-    tem: [(n) => `${n}? Mas isso já é seu, mon ami. Use com moderação. Ou não.`, 'S08'],
-    comprou: [(n) => `Magnifique! ${n}: excelente escolha. Agora é só vestir.`, 'S09'],
-    vestiu: [['Voilà! Agora sim!', 'S10'], ['Mon Dieu, que diferença. Eu me emociono.', 'S11'], ['Très chic! Caiu como uma luva. E olha que é um armário.', 'S12']],
-    tirou: ["Já vai tirar? C'est la vie. O gosto é seu.", 'S13'],
+    falta: ['S07', 'S20'].map((c) => [(n, m, f) => `${n}: ${m}. Ainda ${f}.`, c]),
+    tem: [(n) => `Você já tem: ${n}.`, 'S08'],
+    comprou: [(n) => `Compra feita: ${n}.`, 'S09'],
+    vestiu: ['S10', 'S11', 'S12'].map((c) => ['Você já está usando.', c]), tirou: ['Guardado no seu armário.', 'S13'],
     // o conjunto
-    juntou: ['Um conjunto? Agora estamos conversando, mon ami.', 'S15'],
-    menos: [['Tirou essa? Eu não ia dizer nada, chéri, mas concordo.', 'S16'], ['Ai, ai. Eu já estava me apegando.', 'S22']],
-    apertou: ['Pardon, o conjunto passou do seu bolso. Tire uma peça. Vai doer, eu sei.', 'S17'],
-    levou: ['Levou tudo! Magnifique! Eu sabia que havia bom gosto aí. Em algum lugar.', 'S18'],
+    juntou: [precoDe, 'S15'], menos: [['Peça tirada do conjunto.', 'S16'], ['Peça tirada do conjunto.', 'S22']],
+    apertou: ['Suas moedas não dão para o conjunto todo. Tire uma peça.', 'S17'], levou: ['Compra feita: o conjunto é seu.', 'S18'],
     // sem balão: só tocam se houver gravação
     tchau: [null, 'S14'], espera: [null, 'S19'],
   },

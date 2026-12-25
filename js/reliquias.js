@@ -94,8 +94,8 @@ export const DA_COMODA = [ // na prateleira de baixo
   { titulo: 'Vale-almoço', x: 502, y: 186, desenhar: valeAlmoco, fala: ['Ajuda a pagar o almoço. A fila continua por sua conta.', 'C11'] },
 ];
 export const DO_CABIDEIRO = [
-  { titulo: 'Cueca de queijo', x: 52, y: 98, desenhar: cuecaDeQueijo, fala: ['Oui, é queijo. Non, não pergunte. Esta peça já tirou muita gente do sério.', 'S35'] },
-  { titulo: 'Pano de chão', x: 120, y: 98, desenhar: panoDeChao, fala: ['Já esfreguei três vezes, mon ami. O rosa voltou. A lembrança daquela noite, hélas, também.', 'S36'] },
+  { titulo: 'Cueca de queijo', x: 52, y: 98, desenhar: cuecaDeQueijo, fala: ['Uma cueca amarela, cheia de furinhos, começando a derreter.', 'S35'] },
+  { titulo: 'Pano de chão', x: 120, y: 98, desenhar: panoDeChao, fala: ['Um pano cor-de-rosa com uma mancha que não sai.', 'S36'] },
 ];
 export const DA_POLTRONA = [
   { titulo: 'Fatia de bolo', x: 88, y: 62, desenhar: fatiaDeBolo, fala: ['Um pedaço de bolo com cereja e uma etiqueta pendurada.', 'T19'] },

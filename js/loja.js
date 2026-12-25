@@ -313,7 +313,7 @@ export function criarLoja(ganchos) {
     else if (falta && muitos && k.saldo >= preco) falarJa(falas.apertou);
     else if (k.saldo < preco) falarJa(falas.falta, nome, moedas(preco), preco - k.saldo === 1 ? 'falta 1' : `faltam ${preco - k.saldo}`);
     else if (falas.sobre?.[id]) falarJa(falas.sobre[id], nome, moedas(preco));
-    else if (muitos && !jaJuntou) { jaJuntou = true; falarJa(falas.juntou); }
+    else if (muitos && !jaJuntou) { jaJuntou = true; falarJa(falas.juntou, nome, moedas(preco)); }
     else falarJa(falas.oferece, nome, moedas(preco));
   }
 
