@@ -1,4 +1,4 @@
-// VOZES — as falas dos lojistas gravadas por gente do grupo.
+// VOZES — as falas dos lojistas e do filósofo, gravadas por gente do grupo.
 //
 // Cada fala tem um código (S01, C05, T12...), o mesmo do documento de dublagem.
 // Para uma gravação entrar no jogo:
@@ -11,7 +11,8 @@
 
 import { baixarVoz, tocarVoz, conversar, tocar, calar } from './som.js';
 
-const GRAVADAS = ('C01 C02 C03 C04 C05 C06 C07 C07b C08 C09 C09b C10 C11 C11b C12 C13 C13b C13c C14 C14b C14c C15 C15b C16 C16b C17 C17b C18 C18b C19 C19b C19c C20 C21 C21b C22 C22b '
+const GRAVADAS = ('F01 F02 F03 F04 F05 F06 F07 '
+  + 'C01 C02 C03 C04 C05 C06 C07 C07b C08 C09 C09b C10 C11 C11b C12 C13 C13b C13c C14 C14b C14c C15 C15b C16 C16b C17 C17b C18 C18b C19 C19b C19c C20 C21 C21b C22 C22b '
   + 'S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 '
   + 'T01 T02 T03 T04 T05 T06 T07 T08 T09 T10 T11 T12 T13 T14 T15 T15b T16 T16b T17 T17b T18 T18b T19 T20 T21 T22 T23 T24 T25 T26 T27 T28 T29 T30 T31 T32 T33 T34 T35 T36 T37 T38 T39 T40 T41 T42 T43 T44 T45 T46 T47 T48 T49 T50 T51').split(' ').filter(Boolean);
 
@@ -19,13 +20,20 @@ const endereco = (nome) => new URL(`../assets/vozes/${nome}.mp3`, import.meta.ur
 const versoes = (codigo) => (codigo ? GRAVADAS.filter((x) => x === codigo || x.slice(0, -1) === codigo) : []);
 const ESPERA = 1200; // ms que a primeira fala aguarda o áudio chegar da internet
 
-// Baixa de antemão as falas de um lojista: letra é C, S ou T.
+// Baixa de antemão as falas de um personagem: letra é C, S, T ou F.
 export const prepararVozes = (letra) => { for (const x of GRAVADAS) if (x[0] === letra) baixarVoz(endereco(x)); };
 
 // ---------- legendas ----------
 // O que é dito em cada gravação, palavra por palavra: [segundo em que começa, frase].
 // Para corrigir uma legenda, basta mudar o texto aqui.
 const LEGENDAS = {
+  F01: [[0, 'Veja você:'], [2.3, 'entregaram a coisa mais poderosa do mundo'], [4.9, 'a um sujeitinho descalço,'], [7.6, 'e tudo o que ele queria era voltar para a horta.'], [11.8, 'Isso,'], [13.2, 'meu caro,'], [14.5, 'é liberdade.']],
+  F02: [[0, 'Porque livre não é quem pode tudo.'], [3.2, 'Quem pode tudo vira empregado daquilo que pode.'], [7.1, 'Repare que o senhor da torre'], [8.7, 'nunca tirou um dia de férias.']],
+  F03: [[0, 'Já o jardineiro,'], [2.3, 'que não era dono de nada,'], [4.4, 'carregou o amigo nas costas,'], [6.7, 'montanha acima,'], [8.6, 'sem ninguém mandar.'], [10.8, 'Só é livre quem poderia ter ficado em casa.']],
+  F04: [[0, 'E ele ficaria em casa muito bem,'], [2.5, 'porque lá se faz um segundo café da manhã.'], [6.8, 'Mas... eu me perdi.'], [10.6, 'Você tinha perguntado as horas?']],
+  F05: [[0, 'Sempre me perguntam das águias.'], [3.7, '“Por que não foram voando?”'], [7.8, 'E eu devolvo:'], [9.3, 'e você, por que não foi voando atrás do que queria?']],
+  F06: [[0, 'O caminho curto leva você ao lugar.'], [3.5, 'O caminho comprido leva o lugar até você.'], [7, 'Saíram nove pela porta,'], [9.4, 'e nenhum deles voltou sendo o mesmo.']],
+  F07: [[0, 'Além disso,'], [1.7, 'a águia também é livre,'], [3.6, 'inclusive para dizer que hoje não dá.'], [7, 'Pouca gente para e considera o lado da águia.'], [11.4, 'Muitas poucas pessoas.']],
   C01: [[0, 'Ah, oi! Que bom que você chegou!'], [2.9, 'Vamos, entre!'], [4.2, 'Pode comprar qualquer coisa ou podemos só conversar.']],
   C02: [[0, 'Pode entrar, bem.'], [1.5, 'A loja é pequena, mas a gaveta é funda.']],
   C03: [[0, 'Ah, oi, bem! Pode entrar.'], [2.1, 'Escolhe qualquer coisa aí.']],
@@ -155,14 +163,15 @@ const LEGENDAS = {
   T50: [[0, 'Com as sete você faz um pedido.'], [3.7, 'Um moço pediu mais cabelo.'], [5.9, 'Loiro, ainda por cima.']],
   T51: [[0, 'Com isso ninguém dorme.'], [3.2, 'Ninguém, tirando...'], [8.8, '(ronco)']],
 };
-let mostrar = () => {}, relogios = [];
-// Quem desenha a legenda se apresenta aqui: recebe a frase, ou null para apagar.
+let mostrar = () => {}, naTela = () => {}, relogios = [];
+// Quem desenha a legenda das lojas se apresenta aqui: recebe a frase, ou null para apagar.
+// (O filósofo tem a legenda dele, no próprio balão: veja "legenda", em falar.)
 export const aoLegendar = (fn) => { mostrar = fn; };
-function apagarLegenda() { relogios.forEach(clearTimeout); relogios = []; mostrar(null); }
-function legendar(frases, ms) {
-  apagarLegenda();
-  relogios = frases.map(([s, frase]) => setTimeout(mostrar, s * 1000, frase));
-  relogios.push(setTimeout(mostrar, ms + 250, null));
+function apagarLegenda() { relogios.forEach(clearTimeout); relogios = []; const apaga = naTela; naTela = () => {}; apaga(null); } // avisa uma vez só
+function legendar(frases, ms, onde) {
+  apagarLegenda(); naTela = onde;
+  relogios = frases.map(([s, frase]) => setTimeout(onde, s * 1000, frase));
+  relogios.push(setTimeout(onde, ms + 250, null));
 }
 
 // ---------- não repetir ----------
@@ -186,11 +195,13 @@ export function calarVoz() { vez++; calar(atual); atual = null; terminaEm = 0; a
 // Fala com a gravação ou, sem ela, com o som de reserva ou as sílabas.
 //   texto: null = só a voz gravada interessa (sem ela, silêncio)
 //   aoComecar(ms): avisa quanto dura, para mexer a boca do boneco
-export async function falar({ codigo, texto, som, altura = 300, vol = 1, atraso = 0, aoComecar = () => {} }) {
+//   legenda(frase): onde mostrar o que é dito, se não for na legenda das lojas
+//   repete: true = pode dizer de novo, mesmo que tenha acabado de dizer
+export async function falar({ codigo, texto, som, altura = 300, vol = 1, atraso = 0, aoComecar = () => {}, legenda = mostrar, repete = false }) {
   const espera = Math.max(atraso, performance.now() < terminaEm ? RESPIRO : 0);
   calarVoz();
   const minha = vez, opcoes = versoes(codigo), nome = maisDescansada(opcoes), frases = LEGENDAS[nome];
-  if (nome && performance.now() - ultima(nome) < DESCANSO) { aoComecar(0); return; } // acabou de dizer isso: fica quieta, só a descrição muda
+  if (nome && !repete && performance.now() - ultima(nome) < DESCANSO) { aoComecar(0); return; } // acabou de dizer isso: fica quieta, só a descrição muda
   const [gravacao] = await Promise.all([
     nome ? Promise.race([baixarVoz(endereco(nome)), new Promise((ok) => setTimeout(ok, ESPERA + espera, null))]) : null,
     espera ? new Promise((ok) => setTimeout(ok, espera)) : null,
@@ -205,5 +216,5 @@ export async function falar({ codigo, texto, som, altura = 300, vol = 1, atraso 
   else return;
   if (nome) tocouEm.set(nome, performance.now());
   terminaEm = performance.now() + ms; aoComecar(ms);
-  if (frases) legendar(frases, ms); // vale também com o som desligado
+  if (frases) legendar(frases, ms, legenda); // vale também com o som desligado
 }

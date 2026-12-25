@@ -10,6 +10,7 @@ import { RECANTOS } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
 import { desenharAvatar, desenharBatida } from './avatar.js';
 import { batuque, sons, DURA } from './batuque.js';
+import { falar, calarVoz, prepararVozes } from './vozes.js';
 
 const { sin, cos, PI, abs, floor } = Math;
 const TEXTO = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
@@ -46,14 +47,12 @@ const FALAS_BRUTO = [
   ['Não é fralda. É armadura leve. Bem leve.'],
 ];
 const FALAS_DANCA = [['Várias queixas.']]; // só sabe dizer isso
-const FALAS_FILOSOFO = [
-  ['Veja você: entregaram a coisa mais poderosa do mundo a um sujeitinho descalço, e tudo o que ele queria era voltar para a horta. Isso, meu caro, é liberdade.',
-    'Porque livre não é quem pode tudo. Quem pode tudo vira empregado daquilo que pode. Repare que o senhor da torre nunca tirou um dia de férias.',
-    'Já o jardineiro, que não era dono de nada, carregou o amigo nas costas, montanha acima, sem ninguém mandar. Só é livre quem poderia ter ficado em casa.',
-    'E ele ficaria em casa muito bem, porque lá se faz um segundo café da manhã. Mas eu me perdi. Você tinha perguntado as horas?'],
-  ['Sempre me perguntam das águias. "Por que não foram voando?" E eu devolvo: e você, por que não foi voando atrás do que queria?',
-    'O caminho curto leva você ao lugar. O caminho comprido leva o lugar até você. Saíram nove pela porta, e nenhum deles voltou sendo o mesmo.',
-    'Além disso, a águia também é livre, inclusive para dizer que hoje não dá. Pouca gente para e considera o lado da águia.'],
+// O filósofo tem dois jeitos de falar:
+//   REFLEXOES: com voz gravada (códigos do vozes.js), quando alguém conversa com ele.
+//   RESMUNGOS: ainda sem gravação. Diz sozinho, baixinho, para quem passa perto.
+// Chegou a gravação de um resmungo? Apague o texto daqui e ponha os códigos em cima.
+const REFLEXOES = [['F01', 'F02', 'F03', 'F04'], ['F05', 'F06', 'F07']];
+const RESMUNGOS = [
   ['Eu nasci armário, tenho portas. Passei anos achando que porta servia para fechar. Até que li, na entrada de uma mina, que bastava dizer "amigo".',
     'Pense nisso: séculos de sábios tentando arrombar uma parede, e a senha era a única palavra que ninguém ali andava usando.',
     'A liberdade é igualzinha. A gente empurra, faz força, chama reforço, e ela abre para dentro. Só não abre sem dobradiça, que porta sem dobradiça é tábua no chão.'],
@@ -72,15 +71,55 @@ function criarFalante(lugar, altura, conversas, sozinho) {
   return {
     ...lugar, altura, balao: null,
     puxar() { fila = [...conversas[conversa++ % conversas.length]]; this.balao = null; },
+    calar() { fila = []; this.balao = null; },
     // Longe dele, o balão some: senão ficaria grudado na beira da tela.
-    viver(eu, agora) {
+    // ocupado: está falando de outro jeito, então só adia a próxima conversa.
+    viver(eu, agora, ocupado) {
+      if (ocupado) { proxima = agora + 9000; return; }
       if (eu.local || eu.voo || Math.hypot(eu.x - this.x, (eu.y - this.y) * 1.3) > 290) { this.balao = null; fila = []; proxima = agora + 900; return; }
       if (this.balao && agora < this.balao.ate) { proxima = agora + 6500; return; }
-      if (!fila.length && sozinho && agora > proxima) this.puxar();
+      if (!fila.length && sozinho && conversas.length && agora > proxima) this.puxar();
       if (!fila.length) return;
       const texto = fila.shift(); this.balao = { linhas: null, texto, ate: agora + 2600 + texto.length * 62 };
     },
   };
+}
+
+// O filósofo é um falante com voz. O balão dele É a legenda: mostra cada frase na hora
+// em que é dita (quem marca o tempo é o vozes.js). Os trechos de uma reflexão tocam em
+// fila, e ele se cala se a pessoa for embora.
+const LONGE = 290, PERTO_DE_OUVIR = 700, FOLGA = 450; // ms entre um trecho e outro
+function criarFilosofo(lugar, altura) {
+  const sozinho = criarFalante(lugar, altura, RESMUNGOS, true);
+  let vez = floor(Math.random() * REFLEXOES.length), fila = [], falando = false, livreEm = 0, baixou = false;
+  const parar = () => { fila = []; if (falando) { falando = false; calarVoz(); } };
+  const f = {
+    ...lugar, altura, balao: null,
+    puxar() { parar(); sozinho.calar(); f.balao = null; livreEm = 0; fila = [...REFLEXOES[vez++ % REFLEXOES.length]]; },
+    calar() { parar(); sozinho.calar(); f.balao = null; },
+    viver(eu, agora) {
+      const d = Math.hypot(eu.x - f.x, (eu.y - f.y) * 1.3);
+      if (!baixou && d < PERTO_DE_OUVIR) { baixou = true; prepararVozes('F'); }
+      if (eu.local || eu.voo || d > LONGE) f.calar();
+      if (falando && agora > livreEm) falando = false; // o trecho acabou
+      if (!falando && fila.length) dizer(fila.shift(), agora);
+      if (falando) { sozinho.viver(eu, agora, true); return; }
+      sozinho.viver(eu, agora); f.balao = sozinho.balao;
+    },
+  };
+  function dizer(codigo, agora) {
+    livreEm = 0; f.balao = null;
+    falar({
+      codigo, altura: 185, repete: true,
+      aoComecar: (ms) => { livreEm = performance.now() + ms + FOLGA; },
+      legenda: (frase) => {
+        f.balao = frase && { linhas: null, texto: frase, ate: Infinity, comVoz: true };
+        if (!frase && performance.now() < livreEm - FOLGA) { falando = false; fila = []; } // outra voz o interrompeu
+      },
+    });
+    falando = true; livreEm = agora + 4000; // prazo para o áudio chegar da internet
+  }
+  return f;
 }
 
 // ---------- desenhos parados ----------
@@ -159,7 +198,7 @@ export function criarRecantos(E, mexidos) {
     arvore: carimbo(170, 200, 85, 186, E, arvoreEntalhada), tambor: carimbo(70, 64, 35, 54, E, corpoDoTambor), magrelo: carimbo(70, 140, 35, 130, E, magrelo),
     porrete: carimbo(76, 140, 38, 122, E, porrete), moto: carimbo(250, 80, 156, 62, E, motoCaida), toco: carimbo(40, 34, 20, 28, E, pedestal),
   };
-  const falantes = { bruto: criarFalante(bruto, 132, FALAS_BRUTO, false), danca: criarFalante(danca, 124, FALAS_DANCA, false), filosofo: criarFalante(filosofo, 124, FALAS_FILOSOFO, true) };
+  const falantes = { bruto: criarFalante(bruto, 132, FALAS_BRUTO, false), danca: criarFalante(danca, 124, FALAS_DANCA, false), filosofo: criarFilosofo(filosofo, 124) };
   const novo = (nome, [esq, dir, cima, baixo], desenhar) => { const { x, y } = RECANTOS[nome]; return { y, x0: x - esq, x1: x + dir, y0: y - cima, y1: y + baixo, desenhar(c, t) { c.save(); c.translate(x, y); desenhar(c, t, t && mexidos[nome] ? performance.now() - mexidos[nome] : 1e9); c.restore(); } }; };
 
   const objetos = [

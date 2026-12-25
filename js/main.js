@@ -444,7 +444,7 @@ async function abrirVila() {
   const cenario = await criarCenario(mapa);
   const mundo = new Mundo(); mundo.temNeve = (x, y) => temNeve(mapa, x, y);
   const eu = mundo.por(sessao.eu.id, { ...sessao.eu, ...lugarDeChegada(mapa.grade) });
-  const tela = new Tela($('tela'));
+  const tela = new Tela($('tela')); tela.coberto = () => (noToque() && emPe.matches ? 268 : 0);
   const rede = modoDemo ? new RedeDemo(sessao.canal) : new RedeSupabase(sessao.canal);
 
   vila = { mapa, cenario, lugar: cenario, aoChegar: null, mundo, eu, tela, rede, movimentoPendente: false, respostaMarcada: null, vistoEm: new Map(), decoracao: {} };
@@ -506,6 +506,7 @@ async function abrirVila() {
     if (vila.contarMamulengo && vila.orcamento.gastar()) { vila.contarMamulengo = false; rede.enviar('mexer', { id: sessao.eu.id, o: 'mamulengo' }); }
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
     colherMoedas();
+    if (vila.lugar !== cenario || !$('palco').hidden || jogando()) cenario.falantes.filosofo.calar(); // ele não fala por cima da festa
     vila.sonoplastia.quadro(agora);
     if (!$('palco').hidden) { if (loja.aberta()) loja.fechar(); mural.fechar(); } // a premiação começou
     if (vila.jogos.aberto()) vila.jogos.quadro(agora); // o mapa descansa enquanto o jogo está na frente

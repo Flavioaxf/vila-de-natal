@@ -219,6 +219,7 @@ export class Tela {
     this.marca = null; // aneizinhos onde a pessoa clicou
     this.foco = null; // { x, y, perto }: a câmera larga a pessoa e se aproxima deste ponto
     this.perto = 1;
+    this.coberto = () => 0; // no celular em pé: altura do canto direito tapada pelos botões
     this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.nevasca = criarNevasca(innerWidth < 700 ? 45 : 90);
     this.qualidade = 1; this.ritmo = 16; this.quadros = 0;
@@ -379,7 +380,9 @@ export class Tela {
     const w = Math.max(...b.linhas.map((l) => c.measureText(l).width)) + 24, h = b.linhas.length * lh + 14;
     // o balão não sai pelas laterais nem pelo topo da tela
     const cx = Math.min(vis.x1 - w / 2 - 6, Math.max(vis.x0 + w / 2 + 6, p.x));
-    const topo = Math.max(vis.y0 + 62 / this.zoom, p.y - altura - h - 8);
+    let topo = p.y - altura - h - 8; const tapa = cx + w / 2 > vis.x1 - 120 / this.zoom && this.coberto();
+    if (tapa) topo = Math.min(topo, vis.y1 - tapa / this.zoom - h - 12); // sobe, para os botões não taparem o texto
+    topo = Math.max(vis.y0 + 62 / this.zoom, topo);
     const ponta = Math.min(cx + w / 2 - 14, Math.max(cx - w / 2 + 14, p.x));
     c.globalAlpha = Math.min(1, (b.ate - agora) / 300);
     c.fillStyle = '#f6ecd8'; c.strokeStyle = 'rgba(18,56,41,.35)'; c.lineWidth = 1.5;

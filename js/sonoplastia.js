@@ -88,10 +88,10 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogan
     if (passo !== v.passo) { v.passo = passo; if (andando && passo && aqui && !p.voo) soa(p, p.local ? 'tabua' : emNeve(p.x, p.y) ? 'neve' : 'pedra', { vol: p === eu ? 0.55 : 0.3, tom: 0.94 + (passo % 2) * 0.1 }); }
     if (p.patina > 0.5 && andando && agora > v.risco) { v.risco = agora + 380; soa(p, 'gelo', { vol: p === eu ? 1 : 0.6 }); }
   }
-  // Quem não é jogador fala em sílabas inventadas.
+  // Quem não é jogador fala em sílabas inventadas (menos quem tem voz gravada: vozes.js).
   function personagem(nome, f, voz) {
     if (!f || f.balao === baloes.get(nome)) return;
-    baloes.set(nome, f.balao); const o = f.balao && !primeira && ouvir(f, 420); if (o) conversar(voz, f.balao.texto, o);
+    baloes.set(nome, f.balao); const o = f.balao && !f.balao.comVoz && !primeira && ouvir(f, 420); if (o) conversar(voz, f.balao.texto, o);
   }
 
   return {
