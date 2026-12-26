@@ -8,12 +8,14 @@
 //   este arquivo         mostra tudo e avisa o banco quando uma etapa acaba
 //   jogos.js             toca o minijogo de cada rodada, como sempre
 //
-// A RODADA NA TELA. Cada um joga e o próprio boneco já sai andando: a caminhada não
-// depende dos outros. Num tapete (loja, fogueira, sino, lago) ele para, a pessoa
-// escolhe e ele segue com os passos que sobraram. Quando todos jogaram, o banco diz
-// "andar": quem ainda está a caminho termina, e aí acontece o efeito das casas, igual
-// para todos, porque sai de rodar(). No fim, o primeiro da fila entrega a conta ao
-// banco; os outros esperam um pouco e só entregam se ele tiver sumido.
+// A RODADA NA TELA. Joga uma pessoa por vez. A jogada dela é resolvida inteira (dado,
+// caminhada, compras, efeito da casa, Armando mudando de lugar) antes de a próxima
+// começar: a câmera acompanha e todos veem a mesma cena, porque ela sai de rodar().
+//   roteiro()  a rodada calculada até onde já se sabe
+//   feitos     quantas dessas vezes já passaram na minha tela
+//   ato        a vez que está passando agora
+// Quando o último joga, o banco diz "andar". Cada navegador termina de mostrar, e o
+// primeiro da fila entrega a conta ao banco; os outros só entregam se ele tiver sumido.
 
 import { api } from './api.js';
 import { desenharAvatar, normalizarAvatar } from './avatar.js';
@@ -22,19 +24,19 @@ import { desenharMamulengo } from './mamulengo.js';
 import { ARMANDO } from './mapa.js';
 import { criarCampo, noGeloDaqui, GELO, OBRA, quandoCasa } from './campo.js';
 import { figura } from './itens.js';
+import { criarBruto, PANCADA } from './recantos.js';
 import { Mundo, Tela } from './mundo.js';
 import { noToque, deitarTela } from './controles.js';
 import { CORES, TITULO, escrever, desenharPodio, confete, el, rosto } from './podio.js';
-import { tocar } from './som.js';
-import { CASAS, PARADAS, LARGADA, TERRENO, ESPERA, EVENTOS, premioDe, PRECO, FACES, RETA_FINAL, APOSTA, PREMIO_SINO, PATINS, ROTULOS, LOJAS, ITENS, PORTAS, distancia, completar, caminhar, rodar, pagar, jogoDaRodada, encerrar, classificar } from './trilha.js';
+import { tocar, frenesi } from './som.js';
+import { CASAS, PARADAS, LARGADA, TERRENO, ESPERA, REVOLUCAO, premioDe, PRECO, FACES, RETA_FINAL, APOSTA, PREMIO_SINO, PATINS, ROTULOS, LOJAS, ITENS, PORTAS, distancia, pousos, completar, caminhar, rodar, pagar, jogoDaRodada, encerrar, classificar } from './trilha.js';
 import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
-const PRAZO = 45000, PASSO = 340;            // ms para jogar, andar e comprar; velocidade dos peões
-const PRAZO_VEZ = 35000;                     // o mesmo, quando é uma pessoa por vez
-const EVENTO = 5600;                         // o anúncio do evento e o que ele faz
-const LIMITE = 14000;                        // rodada fechada: quem não chegou até aqui aparece no destino
-const MUDANCA = 3400;                        // o Armando se mudando
+const PASSO = 340;                           // velocidade dos peões
+const TEMPO = 45000, FOLGA = 25000;          // ms para pensar na sua vez, e o mínimo que resta depois de cada escolha
+const TETO = 80000;                          // ninguém espera mais que isto por uma pessoa
+const PARTILHA = 2450;                       // na revolução: quando os biscoitos saem do monte e voltam para as pessoas
 const PLACAR = 9000;                         // quanto tempo o resultado do minijogo fica na tela
 const ABRE = 2600, PREMIO = 5200;            // cerimônia do fim
 const COR = { verde: '#2f9e5b', vermelha: '#c8323a', presente: '#e0a21f', treno: '#2f7fd6', mamulengo: '#33264a', evento: '#d8622a', partida: '#f6ecd8' };
@@ -49,9 +51,10 @@ export function criarTabuleiro(ganchos) {
   let e = null, vivo = true, semBanco = false, diferenca = 0, emCurso = null, repetir = false, perguntou = 0, mandando = false, ocupado = false;
   let aberto = false, dispensei = 0, tela = null, medida = { L: 0, A: 0, esq: 0, dir: 0 }, ultimo = 0;
   let mundo = null, campo = null;     // os peões, e o mapa onde eles andam
-  let cena = null, cenaFim = 0, guardado = null, jogada = null, conta = null, carteira = {}, voando = [], notas = [], placarEm = 0, cartao = '', fim = null, treno = null;
+  let ato = null, feitos = 0, filme = null, vezEm = 0, parcial = null; // a rodada na tela (veja lá em cima); desde quando a vez está livre; o que já se sabe da jogada de outra pessoa
+  let mapa = null, voltei = '';        // a câmera do tabuleiro inteiro; a rodada em que avisei que estou de volta
+  let cenaFim = 0, guardado = null, guardadoEm = 0, jogada = null, carteira = {}, voando = [], notas = [], placarEm = 0, cartao = '', fim = null, treno = null;
   let obra = null, obraVista = 0, premiando = false, avisei = 0; // a construção do tabuleiro; as moedas do fim; a última vez que avisei "sua vez"
-  const andando = new Map();          // id -> a caminhada que está na tela
   const casaDe = new Map();           // id -> { casa, vaga } de quem está parado
 
   // ===================== falar com o banco =====================
@@ -74,12 +77,24 @@ export function criarTabuleiro(ganchos) {
   const participo = () => !!e?.jogam.some((p) => p.id === meuId());
   const emJogo = () => !!e && !['nada', 'convite', 'final'].includes(e.fase);
   const desde = () => performance.now() + (e.desde - Date.now() - diferenca); // o começo da etapa, no relógio daqui
-  // Uma pessoa por vez? "turnos" diz até que rodada. A vez é da primeira da fila que
-  // ainda não jogou; o banco faz esta mesma conta (_tabuleiro_vez, no 09_final.sql).
-  const emFila = () => e.fase === 'dado' && e.rodada <= (e.turnos ?? 0);
+  const rodando = () => !!e && ['dado', 'andar'].includes(e.fase);
+  const partida = () => completar(e.estado, ids(), e.semente); // como a rodada começou
+  // Conta de novo só quando chega jogada nova.
+  function roteiro() {
+    const pulados = e.pulados ?? [], chave = [e.n, e.passo, Object.keys(e.jogaram).length, pulados.length].join();
+    if (filme?.chave !== chave) filme = { chave, ...rodar({ estado: e.estado, semente: e.semente, ordem: ids(), jogaram: e.jogaram, pulados, ausentes: e.ausentes, rodada: e.rodada, rodadas: e.rodadas, acabou: e.fase === 'andar' }) };
+    return filme;
+  }
+  const mesa = () => (rodando() && feitos ? roteiro().turnos[feitos - 1].estado : partida()); // como está na minha tela
+  // A vez é da primeira pessoa da fila que ainda não jogou; o banco faz esta mesma conta (_tabuleiro_vez, no 09_final.sql).
+  const vezDe = () => (e.fase === 'dado' ? roteiro().proximo : null);
   const esperados = () => ids().filter((id) => !e.ausentes.includes(id) && !(e.pulados ?? []).includes(id) && e.jogaram[id] === undefined);
-  const vezDe = () => (emFila() ? esperados()[0] ?? null : null);
-  const prazo = () => (vezDe() === null ? desde() + PRAZO : performance.now() + (e.vez_desde - Date.now() - diferenca) + PRAZO_VEZ);
+  const livre = () => !ato && !obra && feitos >= roteiro().turnos.length; // a cena da pessoa anterior já acabou
+  // O relógio de quem joga só começa quando a cena anterior termina nesta tela. Com o
+  // tabuleiro fechado não há cena para esperar: vale o relógio do banco, com folga.
+  const teto = () => performance.now() + (e.vez_desde - Date.now() - diferenca) + TETO;
+  const prazo = () => min(vezEm ? vezEm + TEMPO : Infinity, teto());
+  const darFolga = () => { if (vezEm) vezEm = max(vezEm, performance.now() - TEMPO + FOLGA); };
   const nomeDe = (id) => e.jogam.find((p) => p.id === Number(id))?.nome ?? 'alguém';
   const corDe = (id) => CORES[e.jogam.findIndex((p) => p.id === id) % CORES.length];
 
@@ -87,18 +102,18 @@ export function criarTabuleiro(ganchos) {
     if (e && (novo.n < e.n || (novo.n === e.n && novo.passo < e.passo))) return; // resposta antiga que chegou depois
     const antes = e, mudou = !antes || antes.n !== novo.n || antes.passo !== novo.passo;
     // no meio da cena, a novidade espera os peões pararem
-    if (cena && mudou && antes.n === novo.n && novo.fase !== 'nada') { guardado = novo; return; }
-    guardado = null; if (mudou) { cena = null; cenaFim = 0; }
+    const mesmaRodada = !!antes && antes.n === novo.n && antes.rodada === novo.rodada && rodando() && ['dado', 'andar'].includes(novo.fase);
+    if (mudou && aberto && rodando() && !mesmaRodada && antes.n === novo.n && novo.fase !== 'nada' && !livre()) { if (!guardado) guardadoEm = performance.now(); guardado = novo; return; }
+    guardado = null;
     if (novo.pago && antes && !(antes.n === novo.n && antes.pago)) ganchos.aoGanhar(); // as moedas do tabuleiro caíram
+    if (mesmaRodada) { novo.jogaram = { ...antes.jogaram, ...novo.jogaram }; novo.vez_desde = max(antes.vez_desde, novo.vez_desde); } // a resposta pode ter saído do banco antes da última jogada que já chegou aqui
     e = novo; diferenca = e.agora - Date.now();
-    if (mudou) { conta = null; placarEm = 0; if (!antes || antes.n !== e.n || antes.rodada !== e.rodada) jogada = null; }
+    if (mudou) { cenaFim = 0; placarEm = 0; }
+    if (!mesmaRodada && mudou) { ato = null; feitos = 0; vezEm = 0; jogada = null; parcial = null; mapear(false); }
     if (e.fase !== 'nada' && dispensei !== e.n && !aberto && ganchos.podeAbrir() && (e.fase === 'convite' || participo())) abrir();
     if (aberto && e.fase === 'nada') fechar();
-    if (aberto) {
-      if (mudou && e.fase === 'andar') comecarCena();
-      else if (!cena) arrumar(mudou);
-    }
-    if (mudou && e.fase === 'jogo' && !cena) ganchos.jogos().atualizar();
+    if (aberto) arrumar(mudou && !mesmaRodada);
+    if (mudou && e.fase === 'jogo') ganchos.jogos().atualizar();
     ganchos.jogos().pintarFaixa(); pintarFaixa(); pintarPainel();
   }
 
@@ -113,15 +128,6 @@ export function criarTabuleiro(ganchos) {
     finally { ocupado = false; }
   }
   const dizer = (texto) => { $('jogos-erro').textContent = texto; $('tab-erro').textContent = texto; };
-
-  // A rodada inteira, calculada uma vez só.
-  function fazerConta() {
-    if (conta) return conta;
-    const res = rodar({ estado: e.estado, semente: e.semente, ordem: ids(), jogaram: e.jogaram, ausentes: e.ausentes, rodada: e.rodada, rodadas: e.rodadas }), lista = Object.values(res.gente);
-    const anda = max(0, ...lista.map((m) => m.passos.reduce((t, q) => t + (q.casa !== undefined ? 330 : 900), 0))), mostra = lista.some((m) => m.usou === 'pote' || m.usou === 'cartola') ? 4200 : 3000, mudou = res.armando.de !== res.armando.para, extra = res.evento ? EVENTO : 0;
-    conta = { res, mostra, extra, fim: min(LIMITE, anda) + 500 + mostra + extra + (mudou ? MUDANCA : 0) }; // fim: só uma estimativa, para quem está com o tabuleiro fechado
-    return conta;
-  }
 
   // ===================== o andamento da partida =====================
   // Em que lugar da fila estou para avisar o banco. O primeiro avisa na hora.
@@ -142,19 +148,21 @@ export function criarTabuleiro(ganchos) {
     if (!e || semBanco || !vivo) return;
     const agora = performance.now(), passou = agora - desde(), vez = minhaVez();
     if (participo() && !mandando) {
-      if (e.fase === 'dado' && jogada?.j && !jogada.enviada && agora > prazo() - 1500) { jogada.acabou = true; seguirJogada(); } // parei para pensar demais: vai o que já escolhi
-      if (e.fase === 'dado' && agora > prazo() + 300 + vez * 400) { conferir(); return; }
+      if (e.fase === 'dado' && vezDe() === meuId() && jogada?.j && !jogada.enviada && agora > prazo() - 1500) { jogada.acabou = true; seguirJogada(); } // parei para pensar demais: vai o que já escolhi
+      if (e.fase === 'dado' && agora > (vezDe() === null ? desde() + 46000 : prazo() + 1500) + vez * 500) { conferir(); return; }
+      if (e.fase === 'dado' && aberto && e.ausentes.includes(meuId()) && e.jogaram[meuId()] === undefined && voltei !== `${e.n}/${e.rodada}`) { voltei = `${e.n}/${e.rodada}`; api.tabJogar(ganchos.token(), e.n, e.rodada, '').then(atualizar, () => { voltei = ''; }); } // sumi e voltei: na próxima rodada conto de novo
       if (e.fase === 'final' && e.pago === false && !premiando && passou > vez * 700) premiar();
-      if (e.fase === 'andar' && (cenaFim ? agora > cenaFim + vez * 700 : passou > fazerConta().fim + (aberto ? 9000 : 2000) + vez * 700)) {
+      if (e.fase === 'andar' && (cenaFim ? agora > cenaFim + 1300 + vez * 700 : passou > (aberto ? 45000 : 25000) + vez * 700)) {
         const jogo = ganchos.JOGOS[jogoDaRodada(e.n, e.rodada, Object.keys(ganchos.JOGOS))], aqui = new Set(ganchos.online().map((p) => p.id));
-        passar(conta.res.estado, { jogo: jogo.id, dura: jogo.dura, apura: !!jogo.apurar, ids: ids().filter((id) => aqui.has(id) && !(e.ausentes.includes(id) && e.jogaram[id] === undefined)) }); return;
+        passar(roteiro().estado, { jogo: jogo.id, dura: jogo.dura, apura: !!jogo.apurar, ids: ids().filter((id) => aqui.has(id) && !(e.ausentes.includes(id) && e.jogaram[id] === undefined)) }); return;
       }
       if (e.fase === 'jogo' && ['placar', 'nada'].includes(e.jogo_fase)) {
         placarEm ||= agora;
         if (agora - placarEm > (e.jogo_fase === 'placar' ? PLACAR : 1200) + vez * 700) { passar(pagar(e.estado, e.ganhos, ids())); return; }
       } else if (e.fase === 'jogo' && e.jogo_fase === 'regras' && passou > 40300 + vez * 500 && agora - perguntou > 3000) { conferir(); return; }
     }
-    const cada = { nada: 15000, convite: 4000, dado: 5000, andar: conta && passou > conta.fim ? 2500 : 9000, jogo: 6000, final: 15000 }[e.fase];
+    const cada = { nada: 15000, convite: 4000, dado: 4000, andar: cenaFim ? 2500 : 6000, jogo: 6000, final: 15000 }[e.fase];
+    if (guardado && agora - guardadoEm > 20000) { ato = null; feitos = roteiro().turnos.length; aplicar(guardado); } // a aba dormiu no meio da cena
     if (agora - perguntou > cada) atualizar();
   }, 400);
 
@@ -173,13 +181,13 @@ export function criarTabuleiro(ganchos) {
     campo = Object.assign(criarCampo(), { noChao: desenharTrilha, porCima: desenharPorCima }); armandoEm = null;
     ganchos.aoMudar(true); medida = deitarTela('tabuleiro');
     tela = new Tela($('tab-tela'), () => ({ width: medida.L, height: medida.A }));
-    cena = null; cartao = ''; notas = []; andando.clear(); casaDe.clear(); pintarNotas(); pintarFaixa();
-    if (e.fase === 'convite' && !calma && obraVista !== e.n) construir();
-    if (e.fase === 'andar') comecarCena(); else arrumar(true);
+    ato = null; feitos = rodando() ? roteiro().turnos.length : 0; vezEm = 0; mapear(false); cartao = ''; notas = []; casaDe.clear(); pintarNotas(); pintarFaixa(); // cheguei no meio: o que já passou, passou
+    if (e.fase === 'convite' && !calma && obraVista !== e.n) construir(); else frenesi(false);
+    arrumar(true);
   }
   function fechar() {
     if (!aberto) return;
-    aberto = false; cena = null; obra = null; tela = null; mundo = null; campo = null; andando.clear(); casaDe.clear(); if (jogada && !jogada.enviada && jogada.j) { jogada.acabou = true; enviarJogada(); } $('tabuleiro').hidden = true; $('tabuleiro').classList.remove('girado');
+    aberto = false; ato = null; obra = null; tela = null; mundo = null; campo = null; casaDe.clear(); mapear(false); frenesi(false); if (jogada && !jogada.enviada && jogada.j) { jogada.acabou = true; enviarJogada(); } $('tabuleiro').hidden = true; $('tabuleiro').classList.remove('girado');
     ganchos.aoMudar(false); pintarFaixa();
   }
   function sair() { dispensei = e.n; fechar(); }
@@ -209,10 +217,9 @@ export function criarTabuleiro(ganchos) {
     const quantos = {}; for (const { casa } of casaDe.values()) quantos[casa] = (quantos[casa] ?? 0) + 1;
     for (const { id, nome } of e.jogam) { const p = mundo.pessoas.get(id); if (p) p.nome = id === meuId() || casaDe.get(id)?.casa === LARGADA || quantos[casaDe.get(id)?.casa] === 1 ? nome : ''; }
   }
-  const estadoDaqui = () => completar(e.estado, ids(), e.semente);
-  // Põe tudo onde o banco diz que está, e solta quem já jogou nesta rodada.
+  // Põe todo mundo onde a mesa diz que está.
   function posicionar() {
-    const estado = estadoDaqui(), novos = !mundo.pessoas.size; andando.clear();
+    const estado = mesa();
     for (const p of e.jogam) {
       const q = estado.gente[p.id], av = normalizarAvatar(p.avatar), peao = mundo.pessoas.get(p.id), lugar = ocupar(p.id, q.c);
       if (!peao) mundo.por(p.id, { nome: '', avatar: av, ...lugar });
@@ -224,31 +231,22 @@ export function criarTabuleiro(ganchos) {
     if (campo.morar(e.jogam.map((p) => ({ porta: estado.gente[p.id].l, nome: p.nome })).filter((d) => d.porta < PORTAS.length))) armandoEm = null;
     porArmando(estado.armando); tela.foco = null; porNomes();
     if (!participo()) mundo.pessoas.get('plateia') ?? Object.assign(mundo.por('plateia', { nome: '', avatar: normalizarAvatar(null), x: TERRENO.x, y: TERRENO.y }), { oculto: true });
-    if (e.fase === 'dado') soltarQuemJogou(novos);
-  }
-  // Os outros: assim que chega a jogada de alguém, o boneco dessa pessoa sai andando.
-  function soltarQuemJogou(jaChegaram = false) {
-    const estado = estadoDaqui();
-    for (const id of ids()) {
-      const j = e.jogaram[id]; if (j === undefined || andando.has(id)) continue;
-      andando.set(id, { j, m: caminhar(estado, e.semente, id, j), i: 0, espera: 0 }); if (jaChegaram) pularPara(id);
-    }
   }
   // Mostra o que esta etapa pede.
   function arrumar(mudou) {
     if (!aberto) return;
     if (obra && e.fase !== 'convite') acabarObra();
-    if (mudou || e.fase === 'convite' || !mundo.pessoas.size) posicionar(); else if (e.fase === 'dado') soltarQuemJogou();
+    if (mudou || e.fase === 'convite' || !mundo.pessoas.size) posicionar();
     if (obra) { $('tab-cartao').hidden = true; pintarAcoes(); return; } // as regras vêm depois da construção
     if (e.fase === 'convite') { mostrarConvite(mudou); return; }
     if (e.fase === 'final') { if (mudou || !fim) fim = { ...encerrar(e.estado, e.semente, ids()), t0: desde(), vi: -1 }; cartao = ''; $('tab-cartao').hidden = true; avisar('', ''); notas = []; pintarNotas(); pintarAcoes(); return; }
     $('tab-cartao').hidden = true; cartao = '';
     if (e.fase === 'dado' && mudou) {
       const resta = e.rodadas - e.rodada, final = e.rodada > e.rodadas - RETA_FINAL;
-      avisar(`Rodada ${e.rodada} de ${e.rodadas}`, resta === 0 ? 'A última! Casas verdes e vermelhas valem o dobro.' : final ? 'Reta final: casas verdes e vermelhas valem o dobro.' : e.rodada === 1 ? (emFila() ? 'Uma pessoa por vez sai da largada.' : 'Chegue até o Armando com biscoitos para ganhar estrelas.') : '');
+      avisar(`Rodada ${e.rodada} de ${e.rodadas}`, resta === 0 ? 'A última! Casas verdes e vermelhas valem o dobro.' : final ? 'Reta final: casas verdes e vermelhas valem o dobro.' : e.rodada === 1 ? 'Uma pessoa por vez. Quem não está jogando assiste.' : '');
       tocar('anuncio', { vol: 0.8 });
     }
-    if (e.fase === 'jogo') avisar(e.jogo_fase === 'placar' ? 'Contando os biscoitos...' : 'Minijogo em andamento', e.estado.dobra ? 'Fornada dupla: os biscoitos dele valem o dobro aqui.' : '');
+    if (e.fase === 'jogo') avisar(e.jogo_fase === 'placar' ? 'Contando os biscoitos...' : 'Minijogo em andamento', '');
     pintarAcoes();
   }
   const eu = () => mundo.pessoas.get(meuId()) ?? mundo.pessoas.get('plateia') ?? mundo.pessoas.values().next().value;
@@ -270,17 +268,16 @@ export function criarTabuleiro(ganchos) {
   // jogada.j guarda as minhas escolhas, um algarismo por pergunta. A cada resposta,
   // caminhar() refaz a conta e devolve o roteiro até a pergunta seguinte: o boneco anda
   // esse pedaço, para e a pergunta aparece. Sem mais perguntas, a jogada vai para o banco.
-  const possoJogar = () => e.fase === 'dado' && participo() && e.jogaram[meuId()] === undefined && !jogada?.enviada && (vezDe() === null || vezDe() === meuId() || (e.pulados ?? []).includes(meuId()));
-  // Na fila, espera o boneco da frente parar antes de liberar o meu dado.
-  const caminhoLivre = () => !emFila() || [...andando].every(([id, w]) => id === meuId() || w.fim);
+  const minhaVezDeJogar = () => e.fase === 'dado' && participo() && vezDe() === meuId();
+  const possoJogar = () => minhaVezDeJogar() && !jogada?.enviada && (jogada ? !!ato?.perguntando : livre());
   function responder(algarismo) {
     if (!possoJogar()) return;
-    if (!jogada) { jogada = { j: '' }; avisar('', ''); } jogada.j += algarismo; seguirJogada();
+    vezEm ||= performance.now(); if (!jogada) { jogada = { j: '' }; avisar('', ''); } jogada.j += algarismo; darFolga(); mapear(false); seguirJogada();
   }
   function seguirJogada() {
-    const m = caminhar(estadoDaqui(), e.semente, meuId(), jogada.j, !jogada.acabou), w = andando.get(meuId()) ?? { i: 0, espera: 0 };
-    jogada.pergunta = m.pergunta; Object.assign(w, { j: jogada.j, m, perguntando: false, fim: false }); if (aberto) { andando.set(meuId(), w); tela.foco = null; }
-    if (!m.pergunta) enviarJogada();
+    const m = caminhar(roteiro().estado, e.semente, meuId(), jogada.j, !jogada.acabou); jogada.pergunta = m.pergunta;
+    if (aberto) { if (ato?.id === meuId()) Object.assign(ato, { m, perguntando: false, foco: null }); else comecarVez(meuId(), m); }
+    if (m.pergunta) ganchos.enviar('tab', { id: meuId(), meio: [e.n, e.rodada, jogada.j] }); else enviarJogada(); // quem assiste já vê o boneco andar até aqui
     pintarAcoes();
   }
   async function enviarJogada() {
@@ -289,13 +286,72 @@ export function criarTabuleiro(ganchos) {
       try {
         const r = await api.tabJogar(ganchos.token(), n, rodada, minha.j);
         if (r.ok && !r.mudou) { if (e.n === n && e.rodada === rodada) marcarJogada(meuId(), minha.j); ganchos.enviar('tab', { id: meuId(), fez: [n, rodada, minha.j] }); pintarAcoes(); return; }
-        if (r.ok) avisarTodos(); else if (r.erro === 'vez') { jogada = null; if (aberto) posicionar(); }
+        if (r.ok) avisarTodos(); else if (r.erro === 'vez') { jogada = ato = null; if (aberto) posicionar(); }
         atualizar(); return;
       } catch (erro) { console.warn('Dado não entregue:', erro.message); await new Promise((ok) => setTimeout(ok, 900)); }
     }
   }
-  // A jogada de alguém chegou; na fila, a vez já passa daqui mesmo.
-  function marcarJogada(id, j) { const era = vezDe(); e.jogaram[id] = j; if (era === id) e.vez_desde = Date.now() + diferenca; }
+  // A jogada de alguém chegou: a vez já passa daqui mesmo.
+  function marcarJogada(id, j) { e.jogaram[id] = j; e.vez_desde = Date.now() + diferenca; }
+
+  // ===================== o tabuleiro inteiro =====================
+  // Para decidir com calma: a câmera se afasta até caber tudo. Um toque aproxima ali, outro
+  // afasta de novo, e arrastar passeia. mapa = { x, y, perto }, no formato do foco da Tela.
+  function inteiro() { // cabe a trilha entre os botões de cima e os de baixo; a largada só entra se eu ainda estiver nela
+    const naLargada = participo() && casaDe.get(meuId())?.casa === LARGADA, y0 = 190, y1 = naLargada ? 1640 : 1250, emCima = 46, embaixo = medida.A < 480 ? 58 : 76;
+    const z = min(medida.L / 2200, (medida.A - emCima - embaixo) / (y1 - y0));
+    return { x: campo.largura / 2, y: (y0 + y1) / 2 + (embaixo - emCima) / 2 / z, perto: z / tela.zoomVila };
+  }
+  function mapear(sim) {
+    mapa = sim && aberto && rodando() && !obra ? inteiro() : null;
+    $('tabuleiro').classList.toggle('mapa', !!mapa); if (tela && !mapa) tela.foco = null; pintarMapa();
+  }
+  function pintarMapa() {
+    $('tab-mapa').hidden = !aberto || !rodando() || !!obra; $('tab-mapa').textContent = mapa ? 'Voltar ao jogo' : 'Ver tabuleiro';
+    $('tab-mapa').classList.toggle('principal', !mapa && !$('tab-mapa').hidden && possoJogar());
+  }
+  $('tab-mapa').onclick = () => { tocar('clique'); mapear(!mapa); };
+  let dedo = null;
+  const ondeToquei = (ev) => (medida.girar ? [ev.clientY, document.documentElement.clientWidth - ev.clientX] : [ev.clientX, ev.clientY]);
+  $('tab-tela').onpointerdown = (ev) => { if (!mapa) return; const [x, y] = ondeToquei(ev); dedo = { id: ev.pointerId, x, y, andou: 0 }; $('tab-tela').setPointerCapture(ev.pointerId); };
+  $('tab-tela').onpointermove = (ev) => {
+    if (!mapa || dedo?.id !== ev.pointerId) return;
+    const [x, y] = ondeToquei(ev), dx = x - dedo.x, dy = y - dedo.y; dedo.andou += hypot(dx, dy); dedo.x = x; dedo.y = y;
+    if (dedo.andou > 8) { mapa.x = min(campo.largura, max(0, mapa.x - dx / tela.zoom)); mapa.y = min(campo.altura, max(0, mapa.y - dy / tela.zoom)); }
+  };
+  $('tab-tela').onpointerup = $('tab-tela').onpointercancel = (ev) => {
+    const era = dedo; dedo = null; if (!mapa || !era || era.andou > 8 || ev.type === 'pointercancel') return;
+    const todo = inteiro(), perto = max(0.85, todo.perto * 1.9); mapa = mapa.perto > todo.perto * 1.05 ? todo : { ...tela.paraMundo(era.x, era.y), perto };
+  };
+  // Onde vou cair: [{ casa, texto, cor }]. Antes do dado, no tabuleiro inteiro, as casas de
+  // cada número. Numa pergunta, onde a caminhada termina com cada resposta.
+  function alvos() {
+    if (e.fase !== 'dado' || !possoJogar()) return [];
+    const q = jogada?.pergunta, aqui = jogada ? ato.m.casa : roteiro().estado.gente[meuId()].c, para = (casa, n, texto, cor) => pousos(casa, n).map((c) => ({ casa: c, texto, cor }));
+    if (!jogada || q.tipo === 'numero') return mapa || jogada ? Array.from({ length: FACES }, (_, i) => para(aqui, i + 1, String(i + 1), '#123829')).flat() : [];
+    if (q.tipo === 'rumo') return CASAS[aqui].vai.flatMap((k, i) => para(k, q.resta - 1, ROTULOS[CASAS[k].trecho][0], VERMELHO_AZUL[i]));
+    if (!q.resta) return [];
+    const segue = para(aqui, q.resta, 'Você para aqui', VERMELHO_AZUL[0]);
+    if (q.tipo === 'fogueira') return [{ casa: CASAS[aqui].vai[0], texto: 'Descansar', cor: VERMELHO_AZUL[1] }, ...segue.map((a) => ({ ...a, texto: 'Seguir' }))];
+    if (q.tipo === 'lago') { let c = aqui; for (let i = 0; i < PATINS; i++) c = CASAS[c].vai[0]; return [...para(c, q.resta, 'Pelo gelo', VERMELHO_AZUL[1]), ...segue.map((a) => ({ ...a, texto: 'Pela beira' }))]; }
+    return segue;
+  }
+  const VERMELHO_AZUL = ['#c8323a', '#2468b4'];
+  function desenharAlvos(c, agora) {
+    const lista = alvos(), z = tela.zoom, pulsa = calma ? 0 : sin(agora / 200) * 3;
+    for (const { casa, cor } of lista) { const { x, y } = CASAS[casa]; c.strokeStyle = '#ffd24a'; c.lineWidth = max(4, 2 / z); c.beginPath(); c.ellipse(x, y, 46 + pulsa, 29 + pulsa, 0, 0, 7); c.stroke(); c.strokeStyle = cor; c.lineWidth = max(2, 1 / z); c.beginPath(); c.ellipse(x, y, 50 + pulsa, 33 + pulsa, 0, 0, 7); c.stroke(); }
+    for (const { casa, texto, cor } of lista) {
+      const numero = texto.length < 3, x = CASAS[casa].x + (numero ? 40 : 0), y = CASAS[casa].y, letra = numero ? min(40, max(24, 11 / z)) : max(17, 13 / z), larg = letra * (numero ? 1.4 : texto.length * 0.56 + 1), alt = letra * 1.4, cy = numero ? y - 27 : y - 30 - alt / 2; // o número fica no canto, para a casa continuar à vista
+      c.fillStyle = cor; c.strokeStyle = '#fff6dc'; c.lineWidth = letra * 0.12; c.beginPath(); c.roundRect(x - larg / 2, cy - alt / 2, larg, alt, alt / 2); c.fill(); c.stroke();
+      if (!numero) { c.beginPath(); c.moveTo(x - letra * 0.35, cy + alt / 2); c.lineTo(x, cy + alt / 2 + letra * 0.45); c.lineTo(x + letra * 0.35, cy + alt / 2); c.fill(); }
+      escrever(c, texto, x, cy + letra * 0.05, letra, '#fff', { borda: null });
+    }
+    if (!mapa) return;
+    // de longe, o Armando e eu somos pequenos: ganham um marcador
+    if (armandoEm) { const k = CASAS[armandoEm.casa]; estrela(c, k.x + 60, k.y - 118 - max(0, 10 / z - 10), max(20, 11 / z)); }
+    const p = participo() && mundo.pessoas.get(meuId()); if (p && !p.oculto && !lista.some((a) => a.texto.length > 2 && hypot(CASAS[a.casa].x - p.x, CASAS[a.casa].y - p.y) < 170)) { const l = max(18, 13 / z), cy = p.y - 96 - l; c.fillStyle = corDe(meuId()); c.strokeStyle = '#fff'; c.lineWidth = l * 0.14; c.beginPath(); c.roundRect(p.x - l * 1.7, cy - l * 0.75, l * 3.4, l * 1.5, l * 0.75); c.fill(); c.stroke(); escrever(c, 'Você', p.x, cy + l * 0.05, l, '#fff', { borda: 'rgba(0,0,0,.45)' }); }
+  }
+
   // Os botões do rodapé, conforme a etapa.
   function pintarAcoes() {
     if (!aberto) return;
@@ -303,19 +359,20 @@ export function criarTabuleiro(ganchos) {
     const escolher = (d, som = 'clique') => () => { tocar(som); responder(String(d)); };
     let frase = '', tipo = '';
     if (obra) { if (agoraNaObra() < OBRA.fim - 1500) botao('Pular', () => { obra.t0 = -1e9; }, 'pular'); }
-    else if (!cena && e.fase === 'dado') {
-      const quem = esperados().filter((id) => id !== meuId()).map(nomeDe), q = jogada?.pergunta, daVez = vezDe();
+    else if (e.fase === 'dado') {
+      const q = jogada?.pergunta;
       if (!participo()) { if (e.chegando) frase = 'Você entra na próxima rodada.'; else botao('Entrar no tabuleiro', entrar); }
-      else if (possoJogar() && !jogada && !caminhoLivre()) frase = vezDe() === meuId() ? 'Prepare-se: você é o próximo!' : 'Sua vez passou, mas ainda dá tempo. Espere só um instante...';
+      else if (e.ausentes.includes(meuId())) frase = 'Você volta a jogar na próxima rodada.';
       else if (possoJogar() && !jogada) {
-        const item = ITENS[estadoDaqui().gente[meuId()].i]; tipo = 'inicio';
+        const item = ITENS[roteiro().estado.gente[meuId()].i]; tipo = 'inicio';
         botao('Jogar o dado', escolher(0, 'madeira'));
         if (item && !item.sozinha) botao(`Usar: ${item.nome}`, escolher(1, 'brilho'), '', item.frase);
-      } else if (possoJogar() && andando.get(meuId())?.perguntando) {
+      } else if (possoJogar()) {
         tipo = q.tipo;
+        if (q.tipo === 'estrela') { frase = `Olha o Armando! Ele troca uma estrela por ${PRECO} biscoitos.`; botao('Comprar a estrela', escolher(0, 'moeda'), 'principal', `Você fica com ${biscoitos(q.biscoitos - PRECO)}`); botao('Agora não', escolher(1), '', q.resta ? faltam(q.resta) : ''); }
         if (q.tipo === 'numero') { frase = 'Que número vai sair?'; for (let n = 1; n <= FACES; n++) botao(String(n), escolher(n % 10, 'madeira'), 'numero'); }
         if (q.tipo === 'rumo') {
-          frase = `${faltam(q.resta)}. Por onde vai?`; const { armando } = estadoDaqui();
+          frase = `${faltam(q.resta)}. Por onde vai?`; const { armando } = roteiro().estado;
           CASAS[q.casa].vai.forEach((k, i) => { const [nome, dica] = ROTULOS[CASAS[k].trecho], d = 1 + distancia(k, armando); botao(nome, escolher(i), 'principal', d <= 20 ? `Armando a ${plural(d, 'casa', 'casas')}` : dica); });
         }
         if (q.tipo === 'loja') {
@@ -326,12 +383,15 @@ export function criarTabuleiro(ganchos) {
         if (q.tipo === 'fogueira') { frase = 'A fogueira está acesa.'; botao('Parar para descansar', escolher(1), 'principal', `Ganha ${biscoitos(q.ganha)} e para por aqui`); botao('Seguir andando', escolher(0), 'principal', faltam(q.resta)); }
         if (q.tipo === 'sino') { frase = 'Bata com força: se o sino tocar, o prêmio é seu.'; botao(`Apostar ${biscoitos(APOSTA)}`, escolher(1), 'principal', `Metade das vezes toca, e paga ${PREMIO_SINO}`); botao('Seguir andando', escolher(0), 'principal', faltam(q.resta)); }
         if (q.tipo === 'lago') { frase = 'O gelo está firme.'; botao('Cortar pelo lago', escolher(1), 'principal', `Anda ${PATINS} casas de graça`); botao('Ir pela beira', escolher(0), 'principal', faltam(q.resta)); }
-      } else if (possoJogar()) frase = '';
-      else if (daVez !== null) { const fila = esperados().indexOf(meuId()); frase = `Vez de ${nomeDe(daVez)}.${fila === 1 ? ' Você é o próximo!' : fila > 1 ? ` Faltam ${fila} para a sua vez.` : ''}`; }
-      else frase = quem.length ? `Esperando ${quem.slice(0, 3).join(', ')}${quem.length > 3 ? ` e mais ${quem.length - 3}` : ''}` : 'Todos jogaram!';
-    } else if (!cena && !participo() && emJogo()) { if (e.chegando) frase = 'Você entra na próxima rodada.'; else botao('Entrar no tabuleiro', entrar); }
+      } else {
+        const fila = esperados().indexOf(meuId());
+        if (fila === 0) frase = jogada ? '' : 'Prepare-se: você é o próximo!';
+        else if (fila > 0) frase = fila === 1 ? 'Falta 1 pessoa para a sua vez.' : `Faltam ${fila} pessoas para a sua vez.`;
+      }
+    } else if (!participo() && emJogo()) { if (e.chegando) frase = 'Você entra na próxima rodada.'; else botao('Entrar no tabuleiro', entrar); }
+    pintarMapa();
     pintarBolso();
-    const retrato = JSON.stringify([frase, tipo, !!obra, jogada?.j, lista.map((b) => [b.textContent, b.disabled]), cena && 1]);
+    const retrato = JSON.stringify([frase, tipo, !!obra, jogada?.j, lista.map((b) => [b.textContent, b.disabled])]);
     if (retrato === $('tab-acoes').dataset.retrato) return; // não troca um botão embaixo do dedo
     $('tab-acoes').dataset.retrato = retrato; $('tab-acoes').dataset.tipo = tipo;
     $('tab-acoes').replaceChildren(...(frase ? [el('p', { textContent: frase })] : []), ...lista);
@@ -343,6 +403,8 @@ export function criarTabuleiro(ganchos) {
   }
   const aoTeclar = (ev) => {
     if (!aberto || ganchos.jogos().aberto() || ev.repeat || ev.target.closest?.('button, input, select, dialog') || document.querySelector('dialog[open]')) return;
+    if (ev.key.toLowerCase() === 'm' && !$('tab-mapa').hidden) { $('tab-mapa').click(); return; }
+    if (ev.key === 'Escape' && mapa) { mapear(false); return; }
     const botoes = $('tab-acoes').querySelectorAll('button'), qual = ev.key === ' ' || ev.key === 'Enter' ? 0 : ev.key === 'ArrowLeft' ? 0 : ev.key === 'ArrowRight' ? 1 : Number(ev.key) - 1;
     if (ev.key === ' ') ev.preventDefault();
     if (botoes.length === 1 || ($('tab-acoes').dataset.tipo === 'inicio' && /^( |Enter)$/.test(ev.key)) ? ev.key === ' ' || ev.key === 'Enter' : botoes[qual] && ev.key !== ' ' && ev.key !== 'Enter') botoes[qual].click();
@@ -354,41 +416,76 @@ export function criarTabuleiro(ganchos) {
     cartao = ''; $('tab-acoes').dataset.retrato = ''; atualizar();
   }
 
-  // ===================== a caminhada na tela =====================
-  const uma = (nome) => !cena.feito.has(nome) && cena.feito.add(nome);
+  // ===================== a vez de uma pessoa, na tela =====================
   const soltar = (p, texto, cor, em = 0) => voando.push({ p, texto, cor, t0: performance.now() + em });
   // Cada um anda na sua raia, para ninguém sumir atrás do outro.
   function raia(id, { x, y }) { const vez = ids().indexOf(id); return { x: x + ((vez % 3) - 1) * 17, y: y + ((floor(vez / 3) % 4) - 1.5) * 9 }; }
 
-  // Um passo do roteiro por vez: só passa ao seguinte quando o boneco parou.
-  function passear(agora) {
-    for (const [id, w] of andando) {
-      const p = mundo.pessoas.get(id); if (!p) { andando.delete(id); continue; }
-      if (w.voo) {
-        const q = min(1, (agora - w.voo.t0) / 1500), s = q * q * (3 - 2 * q); p.x = w.voo.de.x + (w.voo.ate.x - w.voo.de.x) * s; p.y = w.voo.de.y + (w.voo.ate.y - w.voo.de.y) * s; w.voo.alto = sin(q * Math.PI) * 190;
-        if (q < 1) continue; w.voo = null; p.oculto = false;
-      }
-      if (p.caminho.length || agora < w.espera || w.fim || w.perguntando) continue;
-      if (w.i < w.m.passos.length) { darPasso(id, p, w, agora); continue; }
-      if (w.m.pergunta) { w.perguntando = true; if (id === meuId()) { tela.foco = { x: p.x, y: p.y + (medida.A < 480 ? 34 : 20), perto: 1.12 }; tocar('balao', { vol: 0.6 }); pintarAcoes(); } } else chegar(id, w);
+  // ato: m = a caminhada; i = o próximo passo do roteiro; espera = até quando fica parado;
+  //   perguntando = parou num tapete; fim = chegou; turno = a vez completa, com os efeitos;
+  //   agenda = [quando, o que mostrar] depois que chega.
+  function comecarVez(id, m, turno = null) { ato = { id, m, turno, i: 0, espera: 0, perguntando: false, fim: false, agenda: null, voo: null, foco: null }; parcial = null; avisar('', ''); }
+
+  // Roda a cada quadro: decide quem está em cena e faz essa cena avançar.
+  function encenar(agora) {
+    if (!rodando() || obra) return;
+    const r = roteiro();
+    if (!ato && r.turnos.length - feitos > 2) { feitos = r.turnos.length - 1; posicionar(); } // fiquei para trás (a aba dormiu): pula para a última
+    const t = r.turnos[feitos];
+    if (!ato && t) comecarVez(t.id, t.m, t);
+    else if (!ato && parcial && parcial.id === r.proximo) comecarVez(parcial.id, caminhar(r.estado, e.semente, parcial.id, parcial.j, true));
+    if (!ato) { ninguemEmCena(agora, r); return; }
+    if (t && !ato.turno) { // a jogada ficou completa
+      const igual = t.id === ato.id && JSON.stringify(t.m.passos.slice(0, ato.i)) === JSON.stringify(ato.m.passos.slice(0, ato.i));
+      if (igual) Object.assign(ato, { m: t.m, turno: t, perguntando: false, foco: null });
+      else { if (ato.id === meuId()) { jogada = null; mapear(false); } ato = null; posicionar(); comecarVez(t.id, t.m, t); if (t.id === meuId()) avisar('O tempo acabou', 'Seu boneco andou só com o dado.'); } // perdeu a vez no meio da escolha: volta e anda sem parar em nada
+      pintarAcoes();
     }
+    const p = mundo.pessoas.get(ato.id); if (!p) { acabarVez(); return; }
+    if (ato.voo) {
+      const q = min(1, (agora - ato.voo.t0) / 1500), s = q * q * (3 - 2 * q); p.x = ato.voo.de.x + (ato.voo.ate.x - ato.voo.de.x) * s; p.y = ato.voo.de.y + (ato.voo.ate.y - ato.voo.de.y) * s; ato.voo.alto = sin(q * Math.PI) * 190;
+      if (q < 1) return; ato.voo = null; p.oculto = false;
+    }
+    if (ato.agenda) { while (ato?.agenda.length && agora >= ato.agenda[0][0]) ato.agenda.shift()[1](); return; }
+    if (p.caminho.length || agora < ato.espera || ato.perguntando) return; // só passa ao passo seguinte quando o boneco parou
+    if (ato.i < ato.m.passos.length) { darPasso(ato.id, p, ato, agora); return; }
+    if (ato.m.pergunta) { ato.perguntando = true; perguntar(p, ato.m.pergunta); }
+    else if (ato.turno) chegar(p, agora);
   }
-  // Na fila, a câmera acompanha quem está na vez; fora dela, cada um vê o próprio boneco.
-  function olharAVez() {
-    if (!emFila() || cena || obra) return;
-    const anda = [...andando].find(([, w]) => !w.fim)?.[0], quem = anda ?? vezDe(), p = quem !== null && mundo.pessoas.get(quem), minha = quem === meuId();
-    if (minha && !jogada && avisei !== e.rodada + e.n * 100 && caminhoLivre() && possoJogar()) { avisei = e.rodada + e.n * 100; avisar('Sua vez!', 'Jogue o dado e saia andando.'); tocar('sineta'); pintarAcoes(); }
-    if (!andando.get(meuId())?.perguntando) tela.foco = p && !minha ? { x: p.x, y: p.y - 40, perto: 1 } : null;
-    if (!anda && quem !== mostrada && !minha && quem !== null && performance.now() - desde() > 2600) { mostrada = quem; avisar(`Vez de ${nomeDe(quem)}`, ''); }
-    if (livre !== caminhoLivre()) { livre = !livre; pintarAcoes(); }
+  // Entre uma vez e outra.
+  function ninguemEmCena(agora, r) {
+    if (r.proximo === null) {
+      if (e.fase !== 'andar' || cenaFim) return;
+      cenaFim = agora; if (guardado) { aplicar(guardado); return; }
+      avisar(ganchos.JOGOS[jogoDaRodada(e.n, e.rodada, Object.keys(ganchos.JOGOS))].nome, 'O minijogo desta rodada já vai abrir.'); pintarAcoes(); return;
+    }
+    if (vezEm || agora - desde() < 1900) return; // deixa ler "Rodada 2 de 6"
+    vezEm = agora;
+    if (r.proximo === meuId()) { avisar('Sua vez!', 'Jogue o dado. Em "Ver tabuleiro" dá para planejar antes.'); tocar('sineta'); } else avisar(`Vez de ${nomeDe(r.proximo)}`, '');
+    pintarAcoes();
   }
-  let livre = true, mostrada = null;
-  const temMais = (w) => !!w.m.pergunta || w.m.passos.slice(w.i).some((q) => q.casa !== undefined || q.parada || q.gelo !== undefined || q.voo !== undefined);
+  const PENSANDO = { inicio: 'jogar', numero: 'escolher o número', rumo: 'escolher o caminho', loja: 'olhar a vitrine', estrela: 'decidir se compra a estrela', fogueira: 'decidir se descansa', sino: 'decidir se aposta', lago: 'decidir se corta pelo gelo' };
+  function perguntar(p, q) {
+    if (ato.id !== meuId()) { avisar(`Vez de ${nomeDe(ato.id)}`, `Parou para ${PENSANDO[q.tipo]}.`); return; }
+    ato.foco = { x: p.x, y: p.y + (medida.A < 480 ? 34 : 20), perto: 1.12 }; tocar('balao', { vol: 0.6 }); pintarAcoes();
+  }
+  // A câmera acompanha quem está jogando, a não ser que eu esteja olhando o tabuleiro inteiro.
+  function olhar() {
+    if (obra) return;
+    if (mapa) { tela.foco = mapa; return; }
+    const quem = rodando() ? ato?.id ?? vezDe() : null, p = quem !== null && mundo.pessoas.get(quem);
+    tela.foco = ato?.foco ?? (p ? { x: p.x, y: p.y - 40, perto: 1 } : null);
+  }
+
+  const temMais = (w) => !!w.m.pergunta || !w.turno || w.m.passos.slice(w.i).some((q) => q.casa !== undefined || q.parada || q.gelo !== undefined || q.voo !== undefined);
+  // O aviso do alto fala com quem joga e conta a mesma coisa para quem assiste.
+  const contar = (id, titulo, texto = '') => avisar(id === meuId() ? titulo : `${nomeDe(id)}: ${titulo[0].toLowerCase()}${titulo.slice(1)}`, texto);
   function darPasso(id, p, w, agora) {
-    const q = w.m.passos[w.i++], sou = id === meuId(), k = carteira[id], nome = nomeDe(id), pausa = (ms) => { w.espera = agora + ms; };
-    casaDe.delete(id); p.nome = sou ? nome : '';
+    const q = w.m.passos[w.i++], sou = id === meuId(), k = carteira[id], nome = nomeDe(id), vol = sou ? 1 : 0.5, pausa = (ms) => { w.espera = agora + ms; };
+    casaDe.delete(id); p.nome = nome;
     if (q.dado) {
-      w.dado = q.dado; w.resta = q.resta; pausa(sou ? 1000 : 800); tocar('madeira', { vol: sou ? 1 : 0.3 });
+      w.dado = q.dado; w.resta = q.resta; pausa(1100); tocar('madeira', { vol });
+      avisar(`${sou ? 'Você' : nome} tirou ${q.dado.join(' + ')}`, ['botas', 'dobro'].includes(q.usou) ? `Com ${ITENS[q.usou].nome.toLowerCase()}, anda ${plural(q.resta, 'casa', 'casas')}.` : q.usou ? `Usou: ${ITENS[q.usou].nome.toLowerCase()}.` : sou && (e.pulados ?? []).includes(id) ? 'O tempo acabou, e o dado rolou sozinho.' : '');
       if (q.usou) { k.i = null; soltar(p, ITENS[q.usou].nome, '#ffd75e'); if (sou) pintarBolso(); else anotar(`${nome} usou ${ITENS[q.usou].nome.toLowerCase()}`); }
     } else if (q.casa !== undefined && !q.descanso) {
       // emenda as casas seguidas num caminho só, senão o boneco tropeça em cada uma
@@ -396,135 +493,75 @@ export function criarTabuleiro(ganchos) {
       p.caminho = lista.map((l) => ({ ...raia(id, CASAS[l.casa]), casa: l.casa, resta: l.resta }));
       if (!temMais(w)) Object.assign(p.caminho.at(-1), ocupar(id, w.m.casa));
     } else if (q.parada) { w.resta = q.resta; p.caminho = [{ ...raia(id, PARADAS[q.parada]), resta: q.resta }]; w.parada = q.parada; }
-    else if (q.pobre) { pausa(500); if (sou) avisar('Faltam biscoitos', LOJAS[w.parada] ? 'O que você tem não paga nada desta loja. Você segue andando.' : `O sino pede ${APOSTA}. Você segue andando.`); }
+    else if (q.pobre) { pausa(sou ? 900 : 500); if (sou) avisar('Faltam biscoitos', LOJAS[w.parada] ? 'O que você tem não paga nada desta loja. Você segue andando.' : `O sino pede ${APOSTA}. Você segue andando.`); }
     else if (q.compra) {
-      k.b -= q.preco; k.i = q.compra; pausa(900); soltar(p, ITENS[q.compra].nome, '#ffd75e'); tocar(sou ? 'compra' : 'moeda', { vol: sou ? 1 : 0.3, dura: 3 });
-      if (sou) { avisar(q.surpresa ? `Veio: ${ITENS[q.compra].nome}` : ITENS[q.compra].nome, ITENS[q.compra].sozinha ? ITENS[q.compra].frase : 'Está no bolso. Dá para usar na próxima jogada.'); pintarBolso(); } else anotar(`${nome} comprou ${ITENS[q.compra].nome.toLowerCase()}`);
-    } else if (q.descanso) { k.b += q.descanso; soltar(p, `+${q.descanso}`, '#ffd75e'); campo.mexidos.fogueira = agora; pausa(700); p.caminho = [ocupar(id, q.casa)]; if (sou) { avisar('Um descanso merecido', `Mais ${biscoitos(q.descanso)}. Você fica por aqui nesta rodada.`); tocar('moeda'); } }
-    else if (q.sino !== undefined) { const deu = q.sino > 0; k.b += q.sino; pausa(1000); if (deu) { campo.mexidos.sino = agora; tocar('sino', { vol: sou ? 1 : 0.4 }); } else if (sou) tocar('negado'); soltar(p, deu ? `+${q.sino}` : `−${-q.sino}`, deu ? '#ffd75e' : '#ff9c92'); if (sou) avisar(deu ? 'O sino tocou!' : 'Nem balançou', deu ? `Você ficou com mais ${biscoitos(q.sino)}.` : `Lá se foram ${biscoitos(-q.sino)}.`); else if (deu) anotar(`${nome} fez o sino tocar`); }
+      k.b -= q.preco; k.i = q.compra; pausa(1300); soltar(p, ITENS[q.compra].nome, '#ffd75e'); tocar(sou ? 'compra' : 'moeda', { vol, dura: 3 });
+      contar(id, `Comprou ${ITENS[q.compra].nome.toLowerCase()}`, q.surpresa ? 'Saiu da caixa surpresa.' : ITENS[q.compra].frase); if (sou) pintarBolso(); else anotar(`${nome} comprou ${ITENS[q.compra].nome.toLowerCase()}`);
+    } else if (q.descanso) { k.b += q.descanso; soltar(p, `+${q.descanso}`, '#ffd75e'); campo.mexidos.fogueira = agora; pausa(900); p.caminho = [ocupar(id, q.casa)]; contar(id, `Mais ${biscoitos(q.descanso)}`, 'Parou para descansar na fogueira.'); tocar('moeda', { vol }); }
+    else if (q.sino !== undefined) { const deu = q.sino > 0; k.b += q.sino; pausa(1400); if (deu) { campo.mexidos.sino = agora; tocar('sino', { vol }); } else tocar('negado', { vol }); soltar(p, deu ? `+${q.sino}` : `−${-q.sino}`, deu ? '#ffd75e' : '#ff9c92'); contar(id, deu ? 'O sino tocou!' : 'O sino nem balançou', deu ? `Mais ${biscoitos(q.sino)}.` : `Menos ${biscoitos(-q.sino)}.`); }
     else if (q.gelo !== undefined) { p.caminho = [[GELO.x + 118, GELO.y + 26], [GELO.x, GELO.y - 22], [GELO.x - 122, GELO.y + 24]].map(([x, y]) => ({ ...raia(id, { x, y }), resta: q.resta })).concat({ ...(temMais(w) ? raia(id, CASAS[q.gelo]) : ocupar(id, q.gelo)), resta: q.resta }); }
-    else if (q.voo !== undefined) { w.voo = { quem: p, t0: agora, de: { x: p.x, y: p.y }, ate: raia(id, CASAS[q.voo]), alto: 0 }; p.oculto = true; tocar('guizo', { vol: sou ? 1 : 0.4 }); }
-    else if (q.volta) { k.b += q.volta; soltar(p, `+${q.volta}`, '#ffd75e'); pausa(250); if (sou) tocar('moeda'); }
+    else if (q.voo !== undefined) voar(id, p, raia(id, CASAS[q.voo]));
+    else if (q.volta) { k.b += q.volta; soltar(p, `+${q.volta}`, '#ffd75e'); pausa(450); contar(id, `Mais ${biscoitos(q.volta)}`, 'Passou pela árvore.'); tocar('moeda', { vol }); }
+    else if (q.semEstrela) { if (sou) avisar('O Armando acenou', `A estrela custa ${PRECO} biscoitos, e você tem ${k.b}.`); }
     else if (q.estrela) {
-      k.b -= PRECO * q.estrela; k.e += q.estrela; pausa(sou ? 1300 : 700); soltar(p, '★'.repeat(q.estrela), '#ffd75e', 150); ganchos.cenario().mexidos.armando = agora; tocar('estrela', { vol: sou ? 1 : 0.4 });
-      anotar(`${nome} ganhou ${q.estrela > 1 ? 'duas estrelas' : 'uma estrela'}`); if (sou) avisar(q.estrela > 1 ? 'Duas estrelas!' : 'Uma estrela!', `Você trocou ${biscoitos(PRECO * q.estrela)} com o Armando.`);
+      k.b -= PRECO; k.e++; pausa(1700); soltar(p, '★', '#ffd75e', 150); ganchos.cenario().mexidos.armando = agora; tocar('estrela', { vol: sou ? 1 : 0.7 });
+      anotar(`${nome} comprou uma estrela`); contar(id, 'Comprou uma estrela!', `Foram ${biscoitos(PRECO)} para o Armando.`);
     }
   }
-  function chegar(id, w) {
-    const p = mundo.pessoas.get(id); w.fim = true; p.oculto = false; w.voo = null;
-    const lugar = ocupar(id, w.m.casa); if (hypot(p.x - lugar.x, p.y - lugar.y) > 1) p.caminho = [lugar];
-    carteira[id] = { b: w.m.pessoa.b, e: w.m.pessoa.e, i: w.m.pessoa.i }; porNomes(); if (id === meuId()) pintarBolso();
-  }
-  // Abri a página no meio, ou o tempo acabou: aparece direto onde a caminhada termina.
-  function pularPara(id) { const p = mundo.pessoas.get(id), w = andando.get(id); w.i = w.m.passos.length; w.perguntando = false; p.caminho = []; chegar(id, w); Object.assign(p, ocupar(id, w.m.casa), { caminho: [] }); }
+  function voar(id, p, ate) { ato.voo = { quem: p, t0: performance.now(), de: { x: p.x, y: p.y }, ate, alto: 0 }; p.oculto = true; tocar('guizo', { vol: id === meuId() ? 1 : 0.6 }); }
 
-  // ===================== a rodada fechou =====================
-  function comecarCena() {
-    if (!aberto) return;
-    if (!mundo.pessoas.size) posicionar(); // abri a página no meio da rodada
-    const k = fazerConta(), tarde = performance.now() - desde() > 9000, estado = estadoDaqui();
-    for (const [chave, m] of Object.entries(k.res.gente)) {
-      const id = Number(chave), j = e.jogaram[id] ?? '', w = andando.get(id);
-      if (w && w.j === j) { w.m = m; w.perguntando = false; } // já saiu andando: termina de onde está
-      else { if (w) { const { b, e: est, i } = estado.gente[id]; carteira[id] = { b, e: est, i }; Object.assign(mundo.pessoas.get(id), ocupar(id, estado.gente[id].c), { caminho: [], oculto: false }); } andando.set(id, { j, m, i: 0, espera: 0 }); }
-      if (tarde) pularPara(id);
+  // Chegou à casa. Daqui em diante é uma lista de cenas, uma depois da outra, até acabar a vez.
+  function chegar(p, agora) {
+    const { id, m, evento, armando } = ato.turno, f = m.efeito, agenda = []; let t = agora + 200;
+    const cena = (dura, faz) => { agenda.push([t, faz]); t += dura; };
+    ato.fim = true; p.oculto = false;
+    const lugar = ocupar(id, m.casa); if (hypot(p.x - lugar.x, p.y - lugar.y) > 1) p.caminho = [lugar];
+    carteira[id] = { b: m.pessoa.b, e: m.pessoa.e, i: m.pessoa.i }; porNomes(); if (id === meuId()) pintarBolso();
+    cena(evento || ['descanso', 'partida'].includes(f.tipo) ? 300 : f.tipo === 'mamulengo' ? 2300 : f.para !== undefined ? 1200 : f.item || f.manta ? 2200 : 1700, () => efeito(id, f));
+    if (f.para !== undefined) cena(1900, () => { casaDe.delete(id); voar(id, p, ocupar(id, f.para)); });
+    if (f.troca !== undefined) cena(2000, () => trocarDois(id, f.troca, true));
+    if (m.pote !== undefined) cena(2200, () => { soltar(p, `+${m.pote}`, '#ffd75e'); for (const x of ids()) if (x === id) carteira[x].b += m.pote; else if (carteira[x].b > 0) carteira[x].b--; contar(id, `Mais ${biscoitos(m.pote)}`, 'O pote passou de mão em mão, e cada pessoa pôs 1.'); tocar('moeda'); });
+    if (m.cartola === null) cena(2200, () => contar(id, 'A cartola não achou ninguém', 'Já era quem estava mais perto do Armando. Os biscoitos voltaram.'));
+    else if (m.cartola !== undefined) { cena(1400, () => avisar('Cartola!', `${quemE(id)} troca de lugar com ${quemE(m.cartola).toLowerCase() === 'você' ? 'você' : nomeDe(m.cartola)}.`)); cena(1700, () => trocarDois(id, m.cartola, false)); }
+    if (evento) {
+      cena(PARTILHA, () => { ato.revolta = performance.now(); avisar(REVOLUCAO.nome, `Juntou tudo e dividiu: agora cada um tem ${evento.cada}.`); anotar(`${nomeDe(id)} chamou a revolução`); tocar('grunhido', { vol: 0.8 }); tocar('baque', { em: PANCADA }); tocar('impacto', { em: PANCADA + 40, vol: 0.7 }); });
+      cena(2800, () => { for (const [x, n] of Object.entries(evento.ganhos)) { carteira[x].b += n; if (n) soltar(mundo.pessoas.get(Number(x)), n < 0 ? `−${-n}` : `+${n}`, n < 0 ? '#ff9c92' : '#ffd75e'); } const meu = evento.ganhos[meuId()]; if (meu) tocar(meu < 0 ? 'negado' : 'moeda'); });
     }
-    cena = { ...k, t0: performance.now(), feito: new Set(), ef: null }; jogada = null;
-    tela.foco = null; $('tab-cartao').hidden = true; avisar('', ''); pintarAcoes();
+    if (armando.de !== armando.para) {
+      const mostrar = (casa) => { ato.foco = { x: CASAS[casa].x + 30, y: CASAS[casa].y - 40, perto: 1.15 }; };
+      cena(1500, () => { mostrar(armando.de); avisar('Lá vai o Armando!', 'Ele juntou as coisas e mudou de casa.'); tocar('porta'); });
+      cena(2300, () => { porArmando(armando.para); mostrar(armando.para); tocar('guizo'); tocar('balao', { em: 500 }); if (participo()) avisar('Lá vai o Armando!', `Agora ele está a ${plural(distancia(ato.turno.estado.gente[meuId()].c, armando.para), 'casa', 'casas')} de você.`); });
+    }
+    cena(0, acabarVez); ato.agenda = agenda;
   }
-
-  function encenar(agora) {
-    const { res } = cena, nums = Object.keys(res.gente).map(Number);
-    if (cena.ef === null) {
-      if (agora - cena.t0 > LIMITE) for (const id of nums) if (!andando.get(id).fim) pularPara(id);
-      if (nums.every((id) => andando.get(id)?.fim)) cena.ef = agora + 450;
-      return;
-    }
-    const s = agora - cena.ef; if (s < 0) return;
-    if (uma('efeitos')) for (const id of nums) efeito(id, res.gente[id].efeito);
-    viajar(agora, s);
-    if (res.evento && s >= cena.mostra) acontecer(agora, s - cena.mostra);
-    const fim = cena.mostra + cena.extra; // o evento, quando há, fica entre os efeitos e a mudança do Armando
-    if (s >= 1900 && uma('itens')) for (const id of nums) {
-      const { pote, cartola, usou } = res.gente[id], sou = id === meuId(), p = mundo.pessoas.get(id);
-      if (pote) { soltar(p, `+${pote}`, '#ffd75e'); carteira[id].b += pote; for (const x of ids()) if (x !== id && carteira[x]?.b > 0) carteira[x].b--; anotar(`${nomeDe(id)} encheu o pote com ${biscoitos(pote)}`); if (sou) avisar(`Mais ${biscoitos(pote)}`, 'O pote passou de mão em mão.'); }
-      if (usou === 'cartola') { if (cartola === null) { if (sou) avisar('A cartola não achou ninguém', 'Você já era quem estava mais perto. Os biscoitos voltaram.'); } else { anotar(`${nomeDe(id)} trocou de lugar com ${nomeDe(cartola)}`); if (sou || cartola === meuId()) avisar('Cartola!', `Você trocou de lugar com ${nomeDe(sou ? cartola : id)}.`); } }
-    }
-    if (s >= fim && uma('fim')) {
-      for (const id of ids()) { const { b, e: est, i } = res.estado.gente[id]; carteira[id] = { b, e: est, i }; } pintarBolso(); porNomes();
-      if (res.armando.de !== res.armando.para) { tela.foco = { x: CASAS[res.armando.de].x + 30, y: CASAS[res.armando.de].y - 40, perto: 1.15 }; avisar('Lá vai o Armando!', 'Ele juntou as coisas e mudou de casa.'); tocar('porta'); }
-    }
-    const muda = res.armando.de !== res.armando.para;
-    if (muda && s >= fim + 1100 && uma('mudou')) {
-      porArmando(res.armando.para); const k = CASAS[res.armando.para]; tela.foco = { x: k.x + 30, y: k.y - 40, perto: 1.15 }; tocar('guizo'); tocar('balao', { em: 500 });
-      if (participo()) avisar('Lá vai o Armando!', `Agora ele está a ${plural(distancia(res.estado.gente[meuId()].c, res.armando.para), 'casa', 'casas')} de você.`);
-    }
-    if (s >= fim + (muda ? MUDANCA : 0)) {
-      cena = null; cenaFim = agora; tela.foco = null; avisar('', '');
-      if (guardado) aplicar(guardado);
-      else { avisar(ganchos.JOGOS[jogoDaRodada(e.n, e.rodada, Object.keys(ganchos.JOGOS))].nome, res.estado.dobra ? 'O minijogo desta rodada já vai abrir, e paga em dobro!' : 'O minijogo desta rodada já vai abrir.'); pintarAcoes(); }
-    }
+  // A vez acabou: a tela fica igual à conta, e a próxima pessoa pode jogar.
+  function acabarVez() {
+    if (ato.id === meuId()) jogada = null;
+    ato = null; feitos++; vezEm = 0; const { gente, armando } = mesa();
+    for (const id of ids()) { const { b, e: est, i, c } = gente[id], p = mundo.pessoas.get(id); carteira[id] = { b, e: est, i }; if (p && casaDe.get(id)?.casa !== c) { casaDe.delete(id); Object.assign(p, ocupar(id, c), { caminho: [], oculto: false }); } }
+    porArmando(armando); porNomes(); avisar('', ''); pintarAcoes();
   }
-  // O evento: a roleta corre os nomes, para num deles e a coisa acontece com todo mundo.
-  function acontecer(agora, s) {
-    const ev = cena.res.evento, nomes = Object.values(EVENTOS).map((x) => x.nome), quem = ev.quem === meuId() ? 'Você' : nomeDe(ev.quem), k = calma ? 9 : floor(9 * (1 - (1 - min(1, s / 1700)) ** 2));
-    if (s < 1700 && uma(`roleta${k}`)) { avisar(calma ? 'Evento!' : nomes[(k + ev.quem) % nomes.length], `${quem} parou numa casa de evento. O que será?`); tocar('madeira', { vol: 0.5, tom: 1 + k * 0.05 }); if (k === 0) tela.foco = null; }
-    if (s >= 1700 && uma('evento')) {
-      const { nome, frase } = EVENTOS[ev.nome], meu = ev.ganhos[meuId()] ?? 0, item = ev.itens[meuId()]; ev.t0 = agora;
-      avisar(nome, item ? `${frase} O seu: ${ITENS[item].nome.toLowerCase()}.` : frase); anotar(`${quem} chamou: ${nome.toLowerCase()}`);
-      tocar(ev.nome === 'ventania' ? 'sopro' : ev.nome === 'ciranda' ? 'sanfona' : 'fanfarra', { vol: 0.8 }); if (ev.nome === 'ventania') for (const em of [300, 700, 1100]) tocar('brisa', { em });
-      if (ev.nome === 'chuva') for (let i = 0; i < 7; i++) tocar('moeda', { em: 200 + i * 170, vol: 0.5 });
-      if (ev.nome === 'ventania') for (const id of ids()) { const para = cena.res.estado.gente[id].c; let c = ev.antes[id]; if (c === para) continue; casaDe.delete(id); const rota = []; while (c !== para && rota.length < 4) { c = CASAS[c].vai[0]; rota.push(raia(id, CASAS[c])); } rota[rota.length - 1] = ocupar(id, para); mundo.pessoas.get(id).caminho = rota; }
-    }
-    if (s >= 2500 && uma('evento-conta')) {
-      for (const [id, n] of Object.entries(ev.ganhos)) { carteira[id].b += n; soltar(mundo.pessoas.get(Number(id)), n < 0 ? `−${-n}` : `+${n}`, n < 0 ? '#ff9c92' : '#ffd75e'); }
-      for (const [id, i] of Object.entries(ev.itens)) { carteira[id].i = i; soltar(mundo.pessoas.get(Number(id)), ITENS[i].nome, '#ffd75e'); }
-      pintarBolso(); if (ev.ganhos[meuId()]) tocar(ev.ganhos[meuId()] < 0 ? 'negado' : 'moeda');
-      if (ev.nome === 'ciranda') for (const id of ids()) if (casaDe.get(id)?.casa !== cena.res.estado.gente[id].c) trocar(id, cena.res.estado.gente[id].c, agora);
-    }
+  const quemE = (id) => (id === meuId() ? 'Você' : nomeDe(id));
+  // Os dois somem numa nuvem e reaparecem um no lugar do outro.
+  function trocarDois(a, b, mamulengo) {
+    const agora = performance.now(), casas = [casaDe.get(a).casa, casaDe.get(b).casa], nuvem = (p) => voando.push({ fumaca: true, mamulengo, x: p.x, y: p.y, t0: agora });
+    for (const id of [a, b]) { nuvem(mundo.pessoas.get(id)); casaDe.delete(id); }
+    [b, a].forEach((id, i) => Object.assign(mundo.pessoas.get(id), ocupar(id, casas[i]), { caminho: [] })); porNomes(); tocar('sopro');
+    anotar(`${nomeDe(a)} e ${nomeDe(b)} trocaram de lugar`);
   }
-  // Some numa nuvem e aparece em outra casa.
-  function trocar(id, casa, agora) { const p = mundo.pessoas.get(id), nuvem = () => voando.push({ fumaca: true, x: p.x, y: p.y, t0: agora }); nuvem(); casaDe.delete(id); Object.assign(p, ocupar(id, casa), { caminho: [] }); nuvem(); }
+  // O que a casa fez com quem parou nela.
   function efeito(id, f) {
-    const p = mundo.pessoas.get(id), sou = id === meuId(), k = carteira[id], nome = nomeDe(id);
-    const mexe = (n) => { k.b = max(0, k.b + n); soltar(p, n < 0 ? `−${-n}` : `+${n}`, n < 0 ? '#ff9c92' : '#ffd75e'); if (sou) tocar(n < 0 ? 'negado' : 'moeda'); };
-    if (f.manta) { k.i = null; soltar(p, 'Protegido!', '#ffd75e'); if (sou) { avisar('A manta protegeu você', f.tipo === 'vermelha' ? 'Nenhum biscoito perdido.' : 'O Mamulengo olhou, olhou e foi embora.'); tocar('brilho'); pintarBolso(); } return; }
-    if (f.tipo === 'verde') { mexe(f.n); if (sou) avisar(`Mais ${biscoitos(f.n)}`, 'Casa verde'); }
-    if (f.tipo === 'vermelha') { mexe(f.n); if (sou) avisar(f.n ? `Menos ${biscoitos(-f.n)}` : 'Sorte no azar', f.n ? 'Casa vermelha' : 'Casa vermelha, mas você não tinha o que perder.'); }
-    if (f.tipo === 'treno') { if (sou) { avisar('Carona de trenó!', 'Ele deixa você no próximo ponto.'); tocar('guizo'); tocar('guizo', { em: 400 }); } }
-    if (f.tipo === 'presente') {
-      if (f.n) { mexe(f.n); if (sou) avisar(`Mais ${biscoitos(f.n)}`, 'Estavam dentro do presente.'); }
-      if (f.item) { k.i = f.item; soltar(p, ITENS[f.item].nome, '#ffd75e'); if (sou) { avisar(`Um presente: ${ITENS[f.item].nome}`, ITENS[f.item].frase); tocar('brilho'); pintarBolso(); } else anotar(`${nome} abriu: ${ITENS[f.item].nome.toLowerCase()}`); }
-      if (f.para !== undefined) { if (sou) { avisar('Um vale-carona!', 'O trenó leva você até perto do Armando.'); tocar('guizo'); } anotar(`${nome} pegou carona até perto do Armando`); }
-    }
-    if (f.tipo === 'evento' && f.n) { mexe(f.n); if (sou) avisar(`Mais ${biscoitos(f.n)}`, 'Já havia um evento nesta rodada, então a casa pagou em biscoitos.'); }
-    if (f.tipo === 'mamulengo') {
-      if (sou || f.quem === meuId() || f.troca === meuId()) tocar('ameaca');
-      if (f.troca !== undefined) {
-        anotar(`O Mamulengo trocou ${nome} e ${nomeDe(f.troca)} de lugar`);
-        if (sou || f.troca === meuId()) avisar('Tudo trocado!', `O Mamulengo pôs você no lugar de ${nomeDe(sou ? f.troca : id)}.`);
-      } else if (f.quem !== undefined) {
-        mexe(f.n); carteira[f.quem].b -= f.n; soltar(mundo.pessoas.get(f.quem), `+${-f.n}`, '#ffd75e', 500); anotar(`O Mamulengo passou ${biscoitos(-f.n)} de ${nome} para ${nomeDe(f.quem)}`);
-        if (sou) avisar(`Menos ${biscoitos(-f.n)}`, `O Mamulengo escondeu no bolso de ${nomeDe(f.quem)}.`);
-        if (f.quem === meuId()) avisar(`Mais ${biscoitos(-f.n)}`, 'Apareceram no seu bolso. Coisa do Mamulengo.');
-      } else { mexe(f.n); if (sou) avisar(`Mais ${biscoitos(f.n)}`, 'O Mamulengo estava de bom humor.'); }
-    }
-  }
-  // Quem muda de casa sem andar: de trenó pelo ar, ou trocado de lugar numa nuvem de fumaça.
-  function viajar(agora, s) {
-    const { res } = cena, k = (s - 700) / 1700, vaiPara = (id) => (res.evento?.antes ?? {})[id] ?? res.estado.gente[id].c; // com evento, ele ainda vai mexer nisto
-    if (k < 0) return;
-    if (uma('viagem')) {
-      cena.voos = [];
-      for (const id of Object.keys(res.gente).map(Number)) if (res.gente[id].efeito.para !== undefined) {
-        const p = mundo.pessoas.get(id); casaDe.delete(id); cena.voos.push({ p, de: { x: p.x, y: p.y }, ate: ocupar(id, vaiPara(id)) }); p.oculto = true;
-      }
-    }
-    for (const v of cena.voos) { // o peão acompanha por baixo, para a câmera ir junto
-      const q = min(1, max(0, k)), f = q * q * (3 - 2 * q); v.p.x = v.de.x + (v.ate.x - v.de.x) * f; v.p.y = v.de.y + (v.ate.y - v.de.y) * f; v.alto = sin(q * Math.PI) * 190; v.fim = q >= 1;
-      if (v.fim) v.p.oculto = false;
-    }
-    if (s > (cena.mostra > 3500 ? 2500 : 1300) && uma('troca')) for (const id of ids()) if (casaDe.get(id)?.casa !== vaiPara(id)) trocar(id, vaiPara(id), agora);
+    const p = mundo.pessoas.get(id), sou = id === meuId(), vol = sou ? 1 : 0.5, k = carteira[id];
+    const mexe = (n) => { k.b = max(0, k.b + n); if (n) soltar(p, n < 0 ? `−${-n}` : `+${n}`, n < 0 ? '#ff9c92' : '#ffd75e'); tocar(n < 0 ? 'negado' : 'moeda', { vol }); contar(id, n ? `${n < 0 ? 'Menos' : 'Mais'} ${biscoitos(Math.abs(n))}` : 'Nada a perder', TEXTO[f.tipo]); };
+    const TEXTO = { verde: 'Casa verde', vermelha: 'Casa vermelha', presente: 'Estavam dentro do presente.', mamulengo: 'O Mamulengo estava de bom humor.', evento: 'Desta vez não houve revolução, e a casa pagou em biscoitos.' };
+    if (f.manta) { k.i = null; soltar(p, 'Protegido!', '#ffd75e'); contar(id, 'A manta protegeu', f.tipo === 'vermelha' ? 'Nenhum biscoito perdido.' : 'O Mamulengo olhou, olhou e foi embora.'); tocar('brilho', { vol }); if (sou) pintarBolso(); return; }
+    if (f.tipo === 'treno') { contar(id, 'Carona de trenó!', 'Ele vai até o próximo ponto.'); return; }
+    if (f.tipo === 'mamulengo') tocar('ameaca', { vol: sou || f.troca === meuId() || f.quem === meuId() ? 1 : 0.6 });
+    if (f.troca !== undefined) contar(id, 'Caiu na casa do Mamulengo', `Ele vai trocar ${sou ? 'você' : nomeDe(id)} de lugar com ${f.troca === meuId() ? 'você' : nomeDe(f.troca)}.`);
+    else if (f.quem !== undefined) { mexe(f.n); carteira[f.quem].b -= f.n; soltar(mundo.pessoas.get(f.quem), `+${-f.n}`, '#ffd75e', 500); contar(id, `Menos ${biscoitos(-f.n)}`, `O Mamulengo escondeu no bolso de ${f.quem === meuId() ? 'você. Que sorte!' : `${nomeDe(f.quem)}.`}`); }
+    else if (f.item) { k.i = f.item; soltar(p, ITENS[f.item].nome, '#ffd75e'); contar(id, `Ganhou ${ITENS[f.item].nome.toLowerCase()}`, ITENS[f.item].frase); tocar('brilho', { vol }); if (sou) pintarBolso(); }
+    else if (f.para !== undefined) contar(id, 'Um vale-carona!', 'O trenó vai até perto do Armando.');
+    else if (f.n !== undefined) mexe(f.n);
   }
 
   // ===================== avisos =====================
@@ -541,18 +578,18 @@ export function criarTabuleiro(ganchos) {
     let som = 0;
     obra = { t0: performance.now(), n: 0, ...campo.construir((o, q) => { const agora = performance.now(); if (q.grande) { tocar('baque', { vol: 0.5 }); for (let i = 0; i < 5; i++) voando.push({ neve: true, x: q.x + (i - 2) * 30, y: o.y, t0: agora }); } else if (agora - som > 110) { som = agora; tocar('floco', { vol: 0.18 }); } }) };
     for (const p of mundo.pessoas.values()) p.oculto = true;
-    avisar('O tabuleiro está chegando!', 'Abram espaço...'); tocar('subida', { vol: 0.7 });
+    avisar('O tabuleiro está chegando!', 'Abram espaço...'); tocar('subida', { vol: 0.7 }); frenesi(true);
   }
   function acabarObra() {
-    obra.acabar(); obra = null; armandoEm = null; tela.foco = null; avisar('', ''); cartao = '';
+    frenesi(false); obra.acabar(); obra = null; armandoEm = null; tela.foco = null; avisar('', ''); cartao = '';
     for (const [id, p] of mundo.pessoas) p.oculto = id === 'plateia';
-    porArmando(estadoDaqui().armando);
+    porArmando(partida().armando);
   }
   function trabalhar(agora) {
-    const t = agora - obra.t0, inteiro = max(medida.L / campo.largura, medida.A / campo.altura) / tela.zoomVila; // a câmera abre até o mapa encher a tela
+    const t = agora - obra.t0, cheio = max(medida.L / campo.largura, medida.A / campo.altura) / tela.zoomVila; // a câmera abre até o mapa encher a tela
     obra.fazer(t);
     const passeio = t < 900 ? 1 : t < 7200 ? 0.5 + 0.5 * Math.cos(((t - 900) / 6300) * Math.PI * 2) : 1; // da largada até o topo, e de volta
-    tela.foco = t < 7000 ? { x: campo.largura / 2, y: TERRENO.y - 1150 * (1 - passeio), perto: inteiro } : { x: TERRENO.x, y: TERRENO.y - 30, perto: 1 };
+    tela.foco = t < 7000 ? { x: campo.largura / 2, y: TERRENO.y - 1150 * (1 - passeio), perto: cheio } : { x: TERRENO.x, y: TERRENO.y - 30, perto: 1 };
     const casas = CASAS.filter((_, i) => quandoCasa(i) <= t).length; if (casas !== obra.n) { obra.n = casas; if (casas % 2) tocar('madeira', { vol: 0.22, tom: 0.8 + casas * 0.012 }); }
     if (t > 7300 && !obra.gente) { obra.gente = true; avisar('Todos na largada!', 'Depois de sair, ninguém volta.'); tocar('fanfarra', { vol: 0.8 }); pintarAcoes(); }
     if (obra.gente) ids().forEach((id, i) => { const p = mundo.pessoas.get(id); if (p?.oculto && t > 7300 + i * 90) { p.oculto = false; voando.push({ neve: true, x: p.x, y: p.y, t0: agora }); tocar('balao', { vol: 0.3, tom: 0.9 + i * 0.05 }); } });
@@ -569,12 +606,12 @@ export function criarTabuleiro(ganchos) {
     $('tab-cartao').replaceChildren(
       el('h2', { textContent: 'Tabuleiro da Vila' }),
       el('ul', { className: 'jogo-regras' }, ...[
-        `São ${e.rodadas} rodadas, cada uma com dado e minijogo. Vence quem tiver mais estrelas.`,
-        `Casas e minijogos dão biscoitos. Passe pelo Armando para trocar ${PRECO} deles por uma estrela.`,
+        `São ${e.rodadas} rodadas: joga uma pessoa por vez, e depois vem um minijogo. Vence quem tiver mais estrelas.`,
+        `Casas e minijogos dão biscoitos. Ao passar pelo Armando com ${PRECO} deles, dá para comprar uma estrela.`,
         'Nos tapetes você para sem gastar passo: compre um item, ou siga com o que faltava andar.',
-        ...(e.turnos === undefined ? [] : [`No fim, moedas para as lojas da vila: ${premioDe(1)}, ${premioDe(2)} e ${premioDe(3)} para o pódio, ${premioDe(4)} para os outros.`]),
+        `No fim, moedas para as lojas da vila: ${premioDe(1)}, ${premioDe(2)} e ${premioDe(3)} para o pódio, ${premioDe(4)} para os outros.`,
       ].map((t) => el('li', { textContent: t }))),
-      el('ul', { className: 'tab-legenda' }, ...[['verde', 'Ganha biscoitos'], ['vermelha', 'Perde biscoitos'], ['presente', 'Surpresa'], ['treno', 'Carona'], ['mamulengo', 'Cuidado'], ['evento', 'Evento'], ['parada', 'Parada']].map(([tipo, t]) => { const i = el('i'); i.style.background = COR[tipo] ?? '#7a4fa0'; if (tipo === 'parada') i.className = 'tapete'; return el('li', {}, i, t); })),
+      el('ul', { className: 'tab-legenda' }, ...[['verde', 'Ganha biscoitos'], ['vermelha', 'Perde biscoitos'], ['presente', 'Surpresa'], ['treno', 'Carona'], ['mamulengo', 'Cuidado'], ['evento', 'Revolução'], ['parada', 'Parada']].map(([tipo, t]) => { const i = el('i'); i.style.background = COR[tipo] ?? '#7a4fa0'; if (tipo === 'parada') i.className = 'tapete'; return el('li', {}, i, t); })),
       el('ul', { className: 'jogo-prontos' }, ...e.jogam.map((p) => el('li', { className: p.pronto ? 'pronto' : '' }, rosto(p.avatar, 34), p.nome))),
       el('div', { className: 'acoes' },
         el('button', { type: 'button', className: 'principal', textContent: estou ? 'Esperando os outros...' : 'Estou pronto', disabled: !!estou, onclick: entrar }),
@@ -584,8 +621,8 @@ export function criarTabuleiro(ganchos) {
     const quem = new Map(e.jogam.map((p) => [p.id, p]));
     $('tab-cartao').className = 'placar'; $('tab-cartao').hidden = false; avisar('', '');
     $('tab-cartao').replaceChildren(el('h2', { textContent: 'Resultado do tabuleiro' }),
-      el('ol', { className: 'jogo-lugares' }, ...fim.lugares.map((l) => el('li', { className: l.id === meuId() ? 'eu' : '' }, el('b', { textContent: `${l.lugar}º` }), rosto(quem.get(l.id).avatar, 30), el('span', { textContent: quem.get(l.id).nome }), el('strong', { className: 'estrela', textContent: l.e }), el('strong', { className: 'biscoito', textContent: l.b }), ...(e.turnos === undefined ? [] : [el('strong', { className: 'moedas', textContent: `+${premioDe(l.lugar)}` })])))),
-      ...(e.turnos === undefined ? [] : [el('p', { className: 'dica', textContent: 'As moedas já são suas: gaste nas lojas da vila.' })]),
+      el('ol', { className: 'jogo-lugares' }, ...fim.lugares.map((l) => el('li', { className: l.id === meuId() ? 'eu' : '' }, el('b', { textContent: `${l.lugar}º` }), rosto(quem.get(l.id).avatar, 30), el('span', { textContent: quem.get(l.id).nome }), el('strong', { className: 'estrela', textContent: l.e }), el('strong', { className: 'biscoito', textContent: l.b }), el('strong', { className: 'moedas', textContent: `+${premioDe(l.lugar)}` })))),
+      el('p', { className: 'dica', textContent: 'As moedas já são suas: gaste nas lojas da vila.' }),
       el('div', { className: 'acoes' }, el('button', { type: 'button', className: e.organizador ? '' : 'principal', textContent: 'Voltar para a vila', onclick: sair }), ...(e.organizador ? [el('button', { type: 'button', className: 'principal', textContent: 'Encerrar para todos', onclick: () => agir('encerrar') })] : [])));
   }
   function desenharFinal(agora) {
@@ -626,7 +663,7 @@ export function criarTabuleiro(ganchos) {
     // pedrinhas entre as casas: o caminho a seguir
     const t = obra ? agoraNaObra() : Infinity, pronta = (k) => !obra || quandoCasa(CASAS.indexOf(k)) <= t;
     for (const [a, b] of LINHAS) { if (a === CASAS[LARGADA] || (!naTela(a) && !naTela(b)) || (obra && !(CASAS.includes(b) ? pronta(b) : pronta(a)))) continue; const d = hypot(b.x - a.x, b.y - a.y), n = max(2, floor((d - 62) / 17)); for (let i = 1; i <= n; i++) { const k = (36 + ((d - 72) * i) / (n + 1)) / d, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; c.fillStyle = 'rgba(70,50,28,.4)'; c.beginPath(); c.ellipse(x, y + 2, 5.5, 3.6, 0, 0, 7); c.fill(); c.fillStyle = '#fff6dc'; c.beginPath(); c.ellipse(x, y, 5.5, 3.6, 0, 0, 7); c.fill(); } }
-    const pede = jogada?.pergunta?.tipo === 'rumo' && andando.get(meuId())?.perguntando ? jogada.pergunta.casa : -1; // a bifurcação em que estou parado
+    const pede = jogada?.pergunta?.tipo === 'rumo' && ato?.perguntando ? jogada.pergunta.casa : -1; // a bifurcação em que estou parado
     for (const [l, q] of Object.entries(PARADAS)) if (naTela(q) && pronta(CASAS.find((k) => k.parada === l))) tapete(c, l, q, agora);
     CASAS.forEach((k, i) => {
       if (i === LARGADA || !naTela(k) || !pronta(k)) return;
@@ -676,32 +713,45 @@ export function criarTabuleiro(ganchos) {
   function desenharPorCima(c, tempo, m, escala) {
     const agora = performance.now();
     const voador = (v) => { const p = v.p ?? v.quem, para = v.ate.x < v.de.x ? -1 : 1; c.fillStyle = 'rgba(28,37,80,.2)'; c.beginPath(); c.ellipse(p.x, p.y, 80, 14, 0, 0, 7); c.fill(); treno(c, agora, p.x, p.y - v.alto - 10, para, [p], escala); };
-    // o dado de quem ainda vai jogar, o que saiu, e quantas casas faltam: tudo em cima da cabeça
-    if (e.fase === 'dado' || (cena && cena.ef === null)) for (const { id } of e.jogam) {
-      const p = m.pessoas.get(id), w = andando.get(id); if (!p || p.oculto || w?.fim) continue;
-      const sou = id === meuId(), lado = sou ? 44 : 26, topo = p.y - (sou ? 122 : 110);
-      if (!w) { if (e.ausentes.includes(id)) escrever(c, 'zzz', p.x, topo + 10, 18, '#fff'); else if (e.fase === 'dado' && (!emFila() || vezDe() === id)) dado(c, p.x, topo, lado, null, agora + id * 140); continue; }
-      if (w.i === 1 && agora < w.espera) { w.dado.forEach((n, i) => dado(c, p.x + (i - (w.dado.length - 1) / 2) * (lado + 6), topo, lado, n, agora)); continue; }
-      const n = p.caminho.length ? 1 + p.caminho[0].resta - (p.caminho[0].casa === undefined ? 1 : 0) : w.perguntando ? jogada?.pergunta?.resta ?? 0 : 0;
-      if (n > 0) escrever(c, String(n), p.x, topo + 8, sou ? 38 : 20, '#fff', { fonte: TITULO, peso: 600 });
+    // o dado de quem está na vez, o que saiu, e quantas casas faltam: tudo em cima da cabeça
+    const daVez = ato?.id ?? (livre() ? vezDe() : null);
+    if (rodando()) for (const { id } of e.jogam) {
+      const p = m.pessoas.get(id); if (!p || p.oculto) continue;
+      const sou = id === meuId(), lado = sou ? 44 : 34, topo = p.y - (sou ? 122 : 114);
+      if (id !== daVez) { if (e.ausentes.includes(id)) escrever(c, 'zzz', p.x, topo + 10, 18, '#fff'); continue; }
+      if (!ato) { dado(c, p.x, topo, lado, null, agora); continue; }
+      if (ato.fim) continue;
+      if (ato.i === 1 && agora < ato.espera) { ato.dado.forEach((n, i) => dado(c, p.x + (i - (ato.dado.length - 1) / 2) * (lado + 6), topo, lado, n, agora)); continue; }
+      const n = p.caminho.length ? 1 + p.caminho[0].resta - (p.caminho[0].casa === undefined ? 1 : 0) : ato.perguntando ? ato.m.pergunta?.resta ?? 0 : 0;
+      if (n > 0) escrever(c, String(n), p.x, topo + 8, sou ? 38 : 30, '#fff', { fonte: TITULO, peso: 600 });
     }
-    for (const w of andando.values()) if (w.voo) voador(w.voo);
-    if (cena?.res.evento?.t0 && !calma) tempero(c, cena.res.evento.nome, agora - cena.res.evento.t0);
-    for (const v of cena?.voos ?? []) if (!v.fim) voador(v);
+    if (ato?.voo) voador(ato.voo);
+    if (rodando() && aberto) desenharAlvos(c, agora);
+    if (ato?.revolta && !calma) revolta(c, agora - ato.revolta);
     voando = voando.filter((v) => agora < v.t0 + 1900);
     for (const v of voando) {
       const k = (agora - v.t0) / 1900; if (k < 0) continue;
       if (v.neve) { c.fillStyle = `rgba(255,255,255,${max(0, 0.9 - k * 2.4)})`; for (const s of [-1, 0, 1]) { c.beginPath(); c.arc(v.x + s * (8 + k * 70), v.y - sin(min(1, k * 2.4) * Math.PI) * 22, 9 * (1 - k * 0.5), 0, 7); c.fill(); } continue; }
-      if (v.fumaca) { for (let i = 0; i < 12; i++) { const a = i * 2.4; c.globalAlpha = max(0, 0.75 * (1 - k * 1.5)); c.fillStyle = i % 3 ? '#2a2140' : '#4b3d6b'; c.beginPath(); c.arc(v.x + Math.cos(a) * (12 + k * 46), v.y - 46 + sin(a) * 34 - k * 26, 17 * (1 - k * 0.5), 0, 7); c.fill(); } if (k < 0.35) { c.globalAlpha = 1 - k / 0.35; desenharMamulengo(c, v.x, v.y - 20, { t: agora }); } c.globalAlpha = 1; continue; }
+      if (v.fumaca) { for (let i = 0; i < 12; i++) { const a = i * 2.4; c.globalAlpha = max(0, 0.75 * (1 - k * 1.5)); c.fillStyle = v.mamulengo ? (i % 3 ? '#2a2140' : '#4b3d6b') : i % 3 ? '#fff6dc' : '#e8b23a'; c.beginPath(); c.arc(v.x + Math.cos(a) * (12 + k * 46), v.y - 46 + sin(a) * 34 - k * 26, 17 * (1 - k * 0.5), 0, 7); c.fill(); } if (v.mamulengo && k < 0.35) { c.globalAlpha = 1 - k / 0.35; desenharMamulengo(c, v.x, v.y - 20, { t: agora }); } c.globalAlpha = 1; continue; }
       c.globalAlpha = min(1, (1 - k) * 2.4); escrever(c, v.texto, v.p.x, v.p.y - 128 - (calma ? 20 : k * 46), v.p.id === meuId() ? 32 : 23, v.cor, { fonte: v.texto.length > 5 ? undefined : TITULO, peso: 700 }); c.globalAlpha = 1;
     }
   }
 
-  // O clima do evento: biscoitos caindo ou riscos de vento, em volta da câmera.
-  function tempero(c, nome, t) {
-    const { x, y } = tela.camera, w = tela.larg / tela.zoom, h = tela.alt / tela.zoom; if (t > 3000) return;
-    if (nome === 'chuva') for (let i = 0; i < 44; i++) { const k = t / 1500 - (i % 11) * 0.09; if (k < 0 || k > 1) continue; const px = x + ((i * 0.618) % 1) * w, py = y - 20 + k * (h + 40); c.save(); c.translate(px, py); c.rotate(k * 5 + i); c.fillStyle = '#d9964e'; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.fillStyle = '#5b3318'; for (const [a, b] of [[-4, -4], [5, -1], [-2, 6]]) { c.beginPath(); c.arc(a, b, 2.3, 0, 7); c.fill(); } c.restore(); }
-    if (nome === 'ventania') { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineCap = 'round'; for (let i = 0; i < 22; i++) { const k = (t / 700 + i * 0.137) % 1, px = x + k * (w + 300) - 200, py = y + ((i * 0.618) % 1) * h; c.globalAlpha = min(1, (3000 - t) / 600) * sin(k * Math.PI); c.lineWidth = 3 + (i % 3); c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + 70, py - 16, px + 150, py); c.stroke(); } c.globalAlpha = 1; }
+  // A revolução: ele bate no chão, os biscoitos vêm todos para o monte e depois se espalham.
+  let bruto = null;
+  function revolta(c, t) {
+    if (t > 3600) return;
+    const { x, y } = tela.camera, w = tela.larg / tela.zoom, h = tela.alt / tela.zoom;
+    const some = min(1, t / 250, (3600 - t) / 350), k = h * 0.56 / 235, cx = x + w / 2, cy = y + h * 0.86, monte = [cx - 62 * k, cy];
+    c.save(); c.globalAlpha = some * 0.42; c.fillStyle = '#123829'; c.fillRect(x - 20, y - 20, w + 40, h + 40); c.globalAlpha = some;
+    bruto ??= criarBruto(3); c.save(); c.translate(cx + 14 * k, cy); c.scale(k, k); bruto(c, t, t); c.restore(); c.globalAlpha = some;
+    for (let i = 0; i < 40; i++) {
+      const a = i * 2.4, longe = [cx + Math.cos(a) * w * 0.62, cy - h * 0.4 + sin(a) * h * 0.62], pilha = [monte[0] + ((i % 8) - 3.5) * 6.5 * k * (1 - floor(i / 8) * 0.17), monte[1] - floor(i / 8) * 8 * k];
+      const vem = min(1, max(0, (t - PANCADA - (i % 8) * 25) / 550)), vai = min(1, max(0, (t - PARTILHA - (i % 8) * 25) / 500)); if (!vem || vai === 1) continue;
+      const q = vai ? 1 - vai : 1 - (1 - vem) ** 2, px = longe[0] + (pilha[0] - longe[0]) * q, py = longe[1] + (pilha[1] - longe[1]) * q - sin(q * Math.PI) * 40 * k;
+      c.save(); c.translate(px, py); c.rotate((1 - q) * 6 + i); c.scale(k * 0.62, k * 0.62); c.fillStyle = '#b87436'; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.fillStyle = '#d9964e'; c.beginPath(); c.arc(0, 0, 11, 0, 7); c.fill(); c.fillStyle = '#5b3318'; for (const [m, n] of [[-4, -4], [5, -1], [-2, 6]]) { c.beginPath(); c.arc(m, n, 2.3, 0, 7); c.fill(); } c.restore();
+    }
+    c.restore();
   }
 
   // ---------- o que fica preso à tela: rodada, placar e mapinha ----------
@@ -709,9 +759,11 @@ export function criarTabuleiro(ganchos) {
     const { c } = tela, { L, A } = medida, curto = A < 480;
     const texto = (...a) => escrever(c, ...a), pilula = (x, y, w, h, cor) => { c.fillStyle = cor; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill(); };
     // rodada e relógio do dado
-    const resta = e.fase === 'dado' && !cena ? max(0, ceil((prazo() - agora) / 1000)) : null, rotulo = `Rodada ${e.rodada} de ${e.rodadas}`, larg = resta === null ? 150 : 196;
-    pilula(L / 2 - larg / 2, 8, larg, 32, 'rgba(18,56,41,.92)'); texto(rotulo, L / 2 - (resta === null ? 0 : 22), 25, 15, '#f6ecd8', { borda: null });
-    if (resta !== null) { pilula(L / 2 + larg / 2 - 48, 11, 45, 26, resta <= 8 ? '#c8323a' : '#1d4c39'); texto(String(resta), L / 2 + larg / 2 - 25.5, 25, 15, '#fff', { borda: null }); if (resta <= 5 && resta > 0 && possoJogar() && contou !== resta) { contou = resta; tocar('tique'); } }
+    const resta = e.fase === 'dado' && vezEm && !ato?.turno ? max(0, ceil((prazo() - agora) / 1000)) : null, rotulo = `Rodada ${e.rodada} de ${e.rodadas}`, larg = resta === null ? 150 : 196;
+    const ate = [$('tab-mapa'), $('tab-moderar')].reduce((x, b) => max(x, b.offsetLeft + b.offsetWidth), 0), meio = max(L / 2, medida.esq + 26 + ate + larg / 2); // em tela estreita, sai de baixo dos botões
+    pilula(meio - larg / 2, 8, larg, 32, 'rgba(18,56,41,.92)'); texto(rotulo, meio - (resta === null ? 0 : 22), 25, 15, '#f6ecd8', { borda: null });
+    if (resta !== null) { pilula(meio + larg / 2 - 48, 11, 45, 26, resta <= 8 ? '#c8323a' : '#1d4c39'); texto(String(resta), meio + larg / 2 - 25.5, 25, 15, '#fff', { borda: null }); if (resta <= 5 && resta > 0 && possoJogar() && contou !== resta) { contou = resta; tocar('tique'); } }
+    if (mapa) return; // o tabuleiro inteiro precisa da tela toda
     // placar: todos no computador; no celular, os primeiros e eu
     const lista = classificar(carteira, ids()), cabem = curto ? 5 : max(4, floor((A - 170) / 25)), mostra = lista.slice(0, cabem), meu = lista.findIndex((l) => l.id === meuId());
     if (meu >= cabem) mostra[cabem - 1] = lista[meu];
@@ -742,23 +794,22 @@ export function criarTabuleiro(ganchos) {
   function quadro(agora) {
     if (!aberto || !tela || !e) return;
     const passou = agora - ultimo, dt = ultimo ? min(0.1, passou / 1000) : 0; if (ultimo && !obra) tela.medir(passou); ultimo = agora;
-    if (e.fase === 'final' && !cena && fim) { desenharFinal(agora); return; }
+    if (e.fase === 'final' && fim) { desenharFinal(agora); return; }
     if (obra) trabalhar(agora);
-    if (cena) encenar(agora);
-    if (!aberto || !tela) return;
-    passear(agora); if (!tela) return; olharAVez(); mundo.avancar(agora);
+    encenar(agora); if (!aberto || !tela) return; // a cena acabou e trouxe outra etapa
+    olhar(agora); mundo.avancar(agora);
     tela.desenhar(mundo, campo, eu(), agora, dt);
     if (e.fase !== 'convite') desenharInfo(agora);
     if (notas.length && agora - notas[0].em > 9000) { notas.shift(); pintarNotas(); }
   }
 
   // ===================== moderador e faixa =====================
-  const comecar = () => agir('abrir', { rodadas: Number($('tab-rodadas').value), turnos: Number($('tab-turnos').value), ids: ganchos.online().map((p) => p.id) });
+  const comecar = () => agir('abrir', { rodadas: Number($('tab-rodadas').value), turnos: 12, ids: ganchos.online().map((p) => p.id) });
   $('tab-abrir').onclick = async () => { if (await comecar()) $('painel').close(); };
   $('tab-pular').onclick = () => { $('tab-moderar').open = false; agir('pular'); };
   $('tab-encerrar').onclick = $('tab-parar').onclick = () => { $('tab-moderar').open = false; if (e?.fase === 'final' || confirm('Encerrar o tabuleiro para todos? A partida se perde.')) agir('encerrar'); };
   function pintarPainel() {
-    const andando = !!e && e.fase !== 'nada'; $('tab-abrir').hidden = $('tab-rodadas').parentElement.hidden = $('tab-turnos').parentElement.hidden = andando; $('tab-parar').hidden = !andando;
+    const andando = !!e && e.fase !== 'nada'; $('tab-abrir').hidden = $('tab-rodadas').parentElement.hidden = andando; $('tab-parar').hidden = !andando;
     $('jogos-lista').classList.toggle('parado', emJogo() || e?.fase === 'convite'); $('jogos-sortear').hidden = emJogo() || e?.fase === 'convite';
     $('tab-moderar').hidden = !e?.organizador || !emJogo();
   }
@@ -773,11 +824,15 @@ export function criarTabuleiro(ganchos) {
     aberto: () => aberto,
     ativo: () => !!e && !['nada', 'final'].includes(e.fase),
     // o minijogo só entra em cena depois que os peões param, e nunca para quem saiu
-    deixaJogar: () => !e || ['nada', 'final'].includes(e.fase) || (aberto && !cena && e.fase === 'jogo'),
+    deixaJogar: () => !e || ['nada', 'final'].includes(e.fase) || (aberto && !guardado && e.fase === 'jogo'),
     receber(id, d) {
-      if (Array.isArray(d.fez) && e?.fase === 'dado' && d.fez[0] === e.n && d.fez[1] === e.rodada && e.jogam.some((p) => p.id === id)) { // só mais um dado: não precisa perguntar ao banco
-        if (e.jogaram[id] === undefined) { marcarJogada(id, /^\d{1,24}$/.exec(d.fez[2])?.[0] ?? ''); if (aberto) { soltarQuemJogou(); pintarAcoes(); } }
-        return;
+      // só mais uma jogada: não precisa perguntar ao banco. "meio" = ainda escolhendo; "fez" = completa
+      const [n, rodada, texto] = d.meio ?? d.fez ?? [], j = /^\d{1,24}$/.exec(texto)?.[0];
+      if (j !== undefined && e?.fase === 'dado' && n === e.n && rodada === e.rodada && vezDe() === id && id !== meuId()) {
+        darFolga();
+        if (d.fez) marcarJogada(id, j);
+        else { parcial = { id, j }; if (ato?.id === id && !ato.turno) Object.assign(ato, { m: caminhar(roteiro().estado, e.semente, id, j, true), perguntando: false }); }
+        pintarAcoes(); return;
       }
       atualizar();
     },

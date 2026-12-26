@@ -469,9 +469,15 @@ body:has(#menu[open]) #acao { visibility: hidden; } /* o menu aberto passa na fr
 
 /* ---------- tabuleiro (js/tabuleiro.js) ---------- */
 /* o minijogo vem depois no HTML, então abre por cima com o mesmo z-index */
-.tab-canto { position: absolute; left: calc(10px + var(--recorte-e, 0px)); top: 8px; display: grid; gap: 8px; justify-items: start; max-width: min(34%, 300px); }
+.tab-canto { position: absolute; left: calc(10px + var(--recorte-e, 0px)); top: 8px; display: grid; gap: 8px; justify-items: start; max-width: min(34%, 330px); }
 .tab-botoes { display: flex; gap: 8px; align-items: flex-start; }
-#tab-sair, #tab-moderar summary { min-height: 36px; padding: 0 14px; background: rgb(18 56 41 / .9); }
+#tab-sair, #tab-mapa, #tab-moderar summary { min-height: 36px; padding: 0 14px; background: rgb(18 56 41 / .9); }
+#tab-mapa { white-space: nowrap; } #tab-mapa.principal { background: var(--vermelho); border-color: var(--dourado); }
+/* vendo o tabuleiro inteiro, sai da frente tudo o que não é decisão */
+#tabuleiro.mapa :is(#tab-aviso, #tab-notas, #tab-bolso, #tab-acoes[data-tipo="loja"]) { display: none; }
+#tabuleiro.mapa #tab-tela { cursor: grab; }
+#tabuleiro.mapa #tab-acoes button { min-height: 44px; font-size: 1rem; }
+#tabuleiro.mapa #tab-acoes p:not(:only-child) { display: none; } /* os marcadores já dizem o mesmo */
 #tab-moderar { position: relative; z-index: 1; }
 #tab-moderar summary { display: flex; align-items: center; list-style: none; border: 1.5px solid rgb(246 236 216 / .45); border-radius: 10px; font-weight: 700; cursor: pointer; }
 #tab-moderar summary::-webkit-details-marker { display: none; }
@@ -488,7 +494,7 @@ body:has(#menu[open]) #acao { visibility: hidden; } /* o menu aberto passa na fr
 #tab-acoes small { display: block; font-size: .78rem; font-weight: 500; }
 /* o item que está no bolso, no canto de baixo à direita */
 #tab-bolso { position: absolute; right: calc(10px + var(--recorte-d, 0px)); bottom: calc(12px + var(--recorte-b, 0px)); display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 8px; border-radius: 14px; background: rgb(18 56 41 / .9); font-size: .9rem; font-weight: 700; }
-#tab-acoes[data-tipo="inicio"] button:not(.principal) { background: var(--verde); }
+#tab-acoes:is([data-tipo="inicio"], [data-tipo="estrela"]) button:not(.principal) { background: var(--verde); }
 #tab-acoes[data-tipo="numero"] { gap: 6px; max-width: min(96%, 660px); }
 #tab-acoes .numero { min-width: 52px; padding: 4px 0; font: 600 1.5rem/1 var(--titulo); background: var(--creme); color: var(--verde); }
 /* a vitrine: três itens lado a lado e o botão de seguir */

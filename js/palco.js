@@ -11,7 +11,7 @@ import { desenharAvatar, AVATAR_PADRAO } from './avatar.js';
 import { desenharPresente, EMBRULHO } from './presente.js';
 import { prepararCanvas } from './opcoes.js';
 import { desenharTrofeu } from './trofeu.js';
-import { tocar, calar } from './som.js';
+import { tocar, calar, frenesi } from './som.js';
 import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,14 +22,16 @@ const suave = (k) => k * k * (3 - 2 * k);
 const quique = (k) => (k >= 1 ? 1 : 1 + 2 ** (-9 * k) * Math.sin((k * 9 - 0.75) * 2.1));
 export const VENCEU = 2600; // em que momento da cena o envelope revela o nome
 export const EMPATE = 1900; // no empate, quanto tempo o suspense dura a mais
-// Depois que os créditos somem: tela preta, a promessa, preto de novo, e a surpresa. Em ms.
-export const FINAL = { promessa: 1300, some: 5000, agora: 6300, fim: 9600 };
+// Depois que os créditos somem, em ms: tela preta, a promessa pedaço por pedaço, um
+// preto mais comprido e a surpresa, com a música que só para quando o tabuleiro está pronto.
+export const FINAL = { some: 8400, agora: 12000, fim: 15400 };
+const PROMESSA = [[1500, 'Armário'], [2500, ' Awards'], [3500, ' retornará'], [4900, '.'], [5600, '.'], [6300, '.']];
 const CORES = ['#c8323a', '#e8b23a', '#f6ecd8', '#3b8a5a', '#5ab4dc'];
 
 // Os sons de cada cena, já no tempo da animação: [ms, som, opções].
 function trilhaDaCena({ tipo, vencedores = [], indicados = [], aberto, tirou, fecharCortina, chave, rola }, calma) {
   const empate = vencedores.length > 1, fim = calma ? 0 : VENCEU + (empate ? EMPATE : 0);
-  if (tipo === 'creditos') return rola > 1e6 ? [] : [[0, 'fanfarra', { vol: 0.7 }], [rola + FINAL.promessa, 'suspense', { vol: 0.8 }], [rola + FINAL.agora, 'impacto'], [rola + FINAL.agora, 'explosao', { vol: 0.8 }], [rola + FINAL.agora + 500, 'fanfarra'], [rola + FINAL.agora + 1100, 'aplausos']];
+  if (tipo === 'creditos') return rola > 1e6 ? [] : [[0, 'fanfarra', { vol: 0.7 }], ...PROMESSA.map(([em, texto]) => (texto === '.' ? [rola + em, 'tique', { vol: 0.9, tom: 0.6 }] : [rola + em, 'baque', { vol: 0.8 }])), [rola + FINAL.agora, 'baque'], [rola + FINAL.agora, 'impacto'], [rola + FINAL.agora, 'explosao', { vol: 0.8 }]];
   if (tipo === 'mestre') return [[0, 'cortina'], [900, 'fanfarra', { vol: 0.8 }], [2600, 'aplausos', { vol: 0.7 }]];
   if (tipo === 'vazio') return fecharCortina ? [[0, 'cortina'], [700, 'cortina', { vol: 0.8 }], ...indicados.map((_, i) => [calma ? 0 : 1300 + i * (indicados.length > 5 ? 500 : 900), 'balao', { vol: 1, tom: 1 + i * 0.06 }])] : [];
   if (tipo === 'vencedor') return [...(calma ? [] : [[0, 'rufo', { dura: VENCEU / 1000 - 0.1 }]]), ...(empate && !calma ? [[VENCEU, 'suspense']] : []), [fim, 'fanfarra'], [fim + 900, 'aplausos']];
@@ -61,6 +63,8 @@ export class Palco {
       this.#fechando = !!cena.fecharCortina && animar && !this.calma;
       // "depois" troca o texto na hora certa da animação, para não dar spoiler
       this.#espera = [cena.depois ?? []].flat().map((d) => setTimeout(() => this.#textos({ ...cena, ...d }), Math.max(0, d.ms - this.tempo)));
+      // a música frenética entra logo depois do estrondo, e o tabuleiro a desliga quando fica pronto
+      if (animar && cena.tipo === 'creditos' && cena.rola < 1e6) this.#espera.push(setTimeout(() => frenesi(true), cena.rola + FINAL.agora + 260));
     }
     if ($('palco').hidden) { $('palco').hidden = false; this.#medir(); }
     if (!this.#quadro) this.#quadro = requestAnimationFrame(this.#pintar);
@@ -97,6 +101,10 @@ export class Palco {
   #pintar = (agora) => {
     this.#quadro = requestAnimationFrame(this.#pintar);
     if (!this.c || !this.cena || $('vila').hidden) return;
+    // se uma cena der erro no meio do desenho, limpa a tela para ela não estragar a seguinte
+    try { this.#desenhar(agora); } catch (erro) { if (this.erro !== this.cena.chave) { this.erro = this.cena.chave; console.error(erro); } this.#medir(); }
+  };
+  #desenhar(agora) {
     const { c, larg, alt } = this, t = agora - this.#t0;
     if (this.cena.tipo === 'creditos') { rolarCreditos(c, larg, alt, t, this.cena, this.calma); return; }
     // a área livre entre os textos é medida no HTML; a cena se encaixa nela
@@ -114,7 +122,7 @@ export class Palco {
       cortina(c, larg, alt, chao, suave(this.#cortina), agora);
     } else portas(c, larg, alt, this.calma ? 1 : suave(trecho(agora, this.#abriu, 900)));
     this.#antes = agora;
-  };
+  }
 }
 
 // ---------- cenário ----------
@@ -171,9 +179,15 @@ function rolarCreditos(c, larg, alt, t, { linhas, rola }, calma) {
     return;
   }
   const q = t - rola, letra = Math.min(76, larg * 0.07, alt * 0.14);
-  if (q > FINAL.promessa && q < FINAL.some + 700) {
-    c.globalAlpha = Math.min(suave(trecho(q, FINAL.promessa, 900)), 1 - trecho(q, FINAL.some, 700));
-    c.fillStyle = '#f6ecd8'; c.font = `600 ${letra}px ${TITULO}`; c.fillText('Armário Awards retornará...', x, alt / 2, cabe); c.globalAlpha = 1;
+  if (q < FINAL.some + 700) {
+    // cada pedaço já nasce no lugar que terá na frase inteira
+    c.fillStyle = '#f6ecd8'; c.font = `600 ${letra}px ${TITULO}`; c.textAlign = 'left';
+    let px = x - c.measureText(PROMESSA.map(([, texto]) => texto).join('')).width / 2, antes = '';
+    for (const [em, texto] of PROMESSA) {
+      c.globalAlpha = Math.min(suave(trecho(q, em, 260)), 1 - trecho(q, FINAL.some, 700));
+      c.fillText(texto, px + c.measureText(antes).width, alt / 2); antes += texto;
+    }
+    c.globalAlpha = 1; c.textAlign = 'center';
   }
   if (q < FINAL.agora) return;
   const d = q - FINAL.agora, bate = calma ? 1 : suave(trecho(d, 0, 170)), treme = calma || d > 700 ? 0 : (1 - d / 700) * 9;

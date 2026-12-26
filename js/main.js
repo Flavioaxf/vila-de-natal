@@ -762,14 +762,14 @@ function atualizarUsar() {
 }
 $('usar-item').onclick = () => usarItem();
 addEventListener('keydown', (ev) => {
-  if (ev.key !== ' ' || !vila?.eu.item || ev.target.closest?.('input, textarea, select, button, summary, dialog') || document.querySelector('dialog[open]')) return;
+  if (ev.key !== ' ' || !vila?.eu.item || jogando() || ev.target.closest?.('input, textarea, select, button, summary, dialog') || document.querySelector('dialog[open]')) return;
   ev.preventDefault();
   if (!ev.repeat) usarItem();
 });
 
 // alvo: em quem jogar a neve. Sem alvo, vai em quem estiver mais perto.
 function usarItem(alvo = null) {
-  if (!vila?.eu.item || $('vila').hidden || vila.tela.foco) return;
+  if (!vila?.eu.item || $('vila').hidden || vila.tela.foco || jogando()) return; // no tabuleiro e nos minijogos, o que está na mão descansa
   const { eu, mundo } = vila, item = eu.item, noPalco = !$('palco').hidden;
   if (eu.uso && performance.now() - eu.uso.t0 < UTENSILIOS[item].dura) return; // termina um antes do outro
   if (!$('estado').hidden) { avisar('Sem conexão. Espere voltar.'); return; }

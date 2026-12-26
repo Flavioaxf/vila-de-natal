@@ -24,7 +24,7 @@ Para acrescentar alguém, rode `cadastrar` de novo com o nome novo (quem já exi
 Quem está marcado como organizador vê um botão vermelho com o próximo passo e o botão **Moderador**, com todas as fases. A ordem: sorteio na árvore, hora de embrulhar (15 minutos, com "+5 min"), abertura dos presentes, premiação, créditos, tabuleiro e festa livre.
 
 - **Antes da festa:** no Moderador, em Premiação, cadastre cada categoria com os indicados, as imagens e quem venceu (no empate, marque todos: cada um sobe com o seu troféu), ou importe todas de um `.json`. As imagens ficam no banco, nunca no repositório.
-- **Créditos:** depois da última categoria, "Passar os créditos" mostra os vencedores, o elenco e a equipe. Quando acabam, o tabuleiro abre sozinho para todos, com as opções marcadas no Moderador. Para não esperar, aperte "Abrir o tabuleiro". Os vencedores só entram se todas as categorias já foram reveladas. A lista da equipe é `EQUIPE`, em `js/noite.js`.
+- **Créditos:** depois da última categoria, "Passar os créditos" mostra os vencedores, o elenco e a equipe. Quando acabam, a promessa aparece uma palavra por vez, e o tabuleiro abre sozinho para todos, com as rodadas marcadas no Moderador. Os tempos e as palavras ficam em `FINAL` e `PROMESSA`, em `js/palco.js`; a música rápida que toca até o tabuleiro ficar pronto é `frenesi`, em `js/som.js`. Para não esperar, aperte "Abrir o tabuleiro". Os vencedores só entram se todas as categorias já foram reveladas. A lista da equipe é `EQUIPE`, em `js/noite.js`.
 - **Discurso:** depois de revelar, a tela fica parada até o apresentador apertar "Próxima categoria".
 - **Hora de embrulhar:** quando o último presente chega à árvore, a abertura começa sozinha. Se o tempo acabar antes, o apresentador decide.
 - **Sorteio:** participa quem está na vila na hora. Dá para desmarcar, tirar e incluir pessoas no Moderador.
@@ -61,35 +61,37 @@ No **Moderador**, "Jogar" chama todos que estão na vila e "Treinar" abre só pa
 
 ## Tabuleiro
 
-Um jogo de trilha com 53 casas e uma largada, num mapa só dele, separado da vila. No **Moderador**, escolha as rodadas e aperte "Abrir o tabuleiro". Cada rodada leva uns 3 minutos.
+Um jogo de trilha com 53 casas e uma largada, num mapa só dele, separado da vila. No **Moderador**, escolha as rodadas e aperte "Abrir o tabuleiro". Com 12 pessoas, cada rodada leva uns 4 minutos.
 
 Antes das regras, todos assistem à construção do tabuleiro, por uns 9 segundos (o desenho está em `campo.construir`, em `js/campo.js`).
 
-1. **Largada:** todos começam juntos num terreno cercado, abaixo da trilha. Quem sai não volta: nenhuma casa leva para lá, e as trocas de lugar não usam esse terreno. Na primeira rodada sai uma pessoa por vez, numa fila sorteada, com 35 segundos para cada uma. Quem demora perde a vez, mas ainda pode jogar até a rodada fechar. Em **Vez**, no Moderador, dá para deixar a fila no jogo inteiro ou desligá-la.
-2. **Dado:** fora da fila, cada um joga e já sai andando, sem esperar os outros. São 45 segundos para jogar, escolher caminho e comprar. Se o tempo acaba, o boneco segue sozinho; depois de duas rodadas sem jogar, os outros param de esperar por essa pessoa.
-3. **Trilha:** verde dá 3 biscoitos, vermelha tira 3 (o dobro nas duas últimas rodadas), presente é surpresa, trenó leva ao ponto seguinte, o Mamulengo apronta e a casa laranja chama um evento. Passar pela partida dá 5.
-   - **Eventos:** mexem com todo mundo, um por rodada: chuva de biscoitos, fornada dupla, ventania, ciranda, vaquinha, o Armando fugindo e feira grátis. Para criar outro, acrescente em `EVENTOS`, em `js/trilha.js`.
+1. **Largada:** todos começam juntos num terreno cercado, abaixo da trilha. Quem sai não volta: nenhuma casa leva para lá, e as trocas de lugar não usam esse terreno.
+2. **Vez:** joga uma pessoa por vez, numa fila sorteada. A jogada se resolve inteira (dado, caminhada, compras, efeito da casa) antes da próxima, e todos assistem. São 45 segundos para começar, e cada escolha garante pelo menos mais 25. Se o tempo acaba, o boneco anda só com o dado; depois de duas rodadas sem jogar, a fila deixa de esperar por essa pessoa, até ela voltar.
+   - **Ver tabuleiro:** o botão (ou a tecla M) mostra o mapa inteiro. Na sua vez, ele marca onde cada número do dado cai e, numa bifurcação, onde cada caminho termina. Um toque aproxima, e arrastar passeia.
+3. **Trilha:** verde dá 3 biscoitos, vermelha tira 3 (o dobro nas duas últimas rodadas), presente é surpresa, trenó leva ao ponto seguinte, o Mamulengo apronta (é ele, ou a cartola, que troca as pessoas de lugar) e a casa laranja chama a revolução. Passar pela partida dá 5.
+   - **Revolução do porrete:** junta os biscoitos de todos e reparte por igual. Acontece no máximo uma vez por partida, e só se a diferença entre o mais rico e o mais pobre for de 8 ou mais; fora disso, a casa paga 4 biscoitos.
 4. **Paradas:** são os tapetes entre as casas. Não gastam passo: ao passar por um, o boneco para, a pessoa escolhe e ele anda o que faltava.
    - **Três lojas:** um item no máximo por parada, ou seguir sem comprar. No bolso cabe um item só.
    - **Fogueira:** descansar rende biscoitos, mas a caminhada termina ali.
    - **Sino:** apostar 4 biscoitos; metade das vezes ele toca e paga 10.
    - **Lago:** cortar pelo gelo adianta 3 casas.
-5. **Estrela:** passar pelo Armando com 10 biscoitos compra uma estrela, e com 20, duas. Depois ele muda de casa.
+5. **Estrela:** quem passa pelo Armando com 20 biscoitos escolhe se compra uma estrela. Com menos, segue andando. Depois da venda, ele muda de casa.
 6. **Minijogo:** um por rodada. Os biscoitos da colocação entram no tabuleiro e também no placar da noite. Começa em até 40 segundos com quem estiver pronto.
 
 No fim saem três prêmios surpresa, cada um valendo uma estrela, e o pódio. Quem jogou ganha moedas para as lojas da vila: 150 para o 1º, 100 para o 2º, 75 para o 3º e 50 para os outros. No empate, os dois recebem o mesmo. Os valores ficam em `tabuleiro_premiar`, no `09_final.sql`, e em `premioDe`, em `js/trilha.js`. Cada partida terminada paga de novo, então zere as moedas depois dos testes. Quem chega atrasado entra na rodada seguinte pela faixa do topo. Se algo travar, use **Moderador → Não esperar mais** dentro do tabuleiro.
 
-- **Regras:** estão todas em `js/trilha.js`, sem nada de tela. Mude ali `PRECO`, `MAXIMO`, `COMECO`, `VOLTA`, `FACES` e `RETA_FINAL`. As casas e os tapetes ficam em `TRECHOS`, e os itens e preços em `ITENS`.
-- **A jogada:** é um texto de algarismos, um para cada escolha (usar o item, por onde ir, o que comprar). `caminhar()` lê esse texto e devolve o passo a passo que a tela mostra.
-- **Como todos veem o mesmo:** o banco guarda a etapa, o estado e uma semente por rodada. Cada navegador calcula a rodada com `rodar()`, que dá sempre a mesma resposta para a mesma entrada, e só depois encena. O primeiro da fila entrega a conta ao banco; se ele sumir, o seguinte entrega.
+- **Regras:** estão todas em `js/trilha.js`, sem nada de tela. Mude ali `PRECO`, `COMECO`, `VOLTA`, `FACES` e `RETA_FINAL`. As casas e os tapetes ficam em `TRECHOS`, os itens e preços em `ITENS`, e a revolução em `REVOLUCAO`.
+- **A jogada:** é um texto de algarismos, um para cada escolha (usar o item, por onde ir, o que comprar, levar ou não a estrela). `caminhar()` lê esse texto e devolve o passo a passo que a tela mostra.
+- **Como todos veem o mesmo:** o banco guarda a etapa, o estado e uma semente por rodada. Cada navegador calcula a rodada com `rodar()`, que resolve uma pessoa por vez e dá sempre a mesma resposta para a mesma entrada, e só depois encena. Enquanto alguém escolhe, as escolhas já feitas vão pela rede, para os outros verem o boneco andar. O primeiro da fila entrega a conta ao banco; se ele sumir, o seguinte entrega.
 
 ## Som
 
-`js/som.js` monta cada som na hora, com ondas e ruído. São gravados apenas as vozes dos personagens (`assets/vozes/`) e a música de fundo (`assets/musica/vila.mp3`), feitas por gente do grupo, e o grito da corneta (`assets/sons/corneta.mp3`). O navegador só libera o som depois do primeiro clique ou toque. A música para durante a premiação, para não atrapalhar os discursos.
+`js/som.js` monta cada som na hora, com ondas e ruído. São gravados apenas as vozes dos personagens (`assets/vozes/`) e a música de fundo (`assets/musica/vila.mp3`), feitas por gente do grupo, o grito da corneta (`assets/sons/corneta.mp3`) e o trecho da pose dramática (`assets/sons/pose-dramatica.mp3`). O navegador só libera o som depois do primeiro clique ou toque. A música para durante a premiação, para não atrapalhar os discursos.
 
 - **Som novo:** acrescente em `SONS`, em `js/som.js`. Para tocá-lo num gesto, ponha uma linha em `GESTOS`, `USOS` ou `TOQUES`, em `js/sonoplastia.js`: `[quando em ms, 'nome do som', { vol, tom }]`.
 - **Trocar a música:** ponha outro mp3 no lugar de `assets/musica/vila.mp3`. Se ela ficar alta ou baixa demais, mude `FORCA`, em `js/som.js`.
 - **Trocar o grito da corneta:** ponha outro mp3 no lugar de `assets/sons/corneta.mp3`, com até 3 segundos e sem silêncio no começo. O volume dele é o `0.5` em `corneta`, em `js/som.js`.
+- **Trocar a música da pose dramática:** ponha outro mp3 no lugar de `assets/sons/pose-dramatica.mp3`, com 4,2 segundos, o tempo da pose. O volume é o `0.55` em `dramatica`, em `js/som.js`. Ela para se a pessoa andar.
 - **Volumes de fábrica:** `PADRAO`, em `js/som.js`. Cada pessoa muda os seus no menu, e a escolha fica guardada no navegador dela.
 
 ## Amigo secreto

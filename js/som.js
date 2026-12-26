@@ -1,6 +1,7 @@
 // SOM — todo barulho da vila é fabricado aqui, na hora, pelo próprio navegador.
 // Quase nada para baixar. As exceções são gravações: as vozes dos personagens (a lista
-// está em vozes.js), a música de fundo (veja "música", aqui embaixo) e o grito da corneta.
+// está em vozes.js), a música de fundo (veja "música", aqui embaixo), o grito da corneta
+// e o trecho de música da pose dramática.
 //
 // Um som é feito de dois ingredientes, que lembram as cordas e a pele de um tambor:
 //   tom     uma onda numa nota (assobio, sino, moeda)
@@ -14,9 +15,10 @@
 // Os navegadores só deixam sair som depois do primeiro clique ou toque da pessoa.
 
 const { min, max, random, floor } = Math;
-let ctx = null, saida, efeitos, trilha, filtroDaTrilha, ruido, vento;
+let ctx = null, saida, efeitos, trilha, filtroDaTrilha, licenca, ruido, vento;
 let canal = null, afina = 1; // para onde vai e em que altura sai o som que está sendo montado
-const CORNETA = new URL('../assets/sons/corneta.mp3', import.meta.url).href; // baixa no primeiro toque na tela, para sair na hora
+const gravado = (nome) => new URL(`../assets/sons/${nome}.mp3`, import.meta.url).href;
+const CORNETA = gravado('corneta'), POSE = gravado('pose-dramatica'); // baixam no primeiro toque na tela, para sair na hora
 const PADRAO = { sons: 0.75, musica: 0.4, mudo: false };
 export const volumes = { ...PADRAO };
 try { Object.assign(volumes, JSON.parse(localStorage.getItem('vila-som'))); } catch { /* sem armazenamento: vale o padrão */ }
@@ -30,7 +32,7 @@ export function montar(contexto) {
   saida = ctx.createGain(); saida.connect(teto).connect(ctx.destination);
   efeitos = ctx.createGain(); efeitos.connect(saida);
   filtroDaTrilha = ctx.createBiquadFilter(); filtroDaTrilha.type = 'lowpass'; filtroDaTrilha.frequency.value = 18000;
-  trilha = ctx.createGain(); climaDaTrilha = ctx.createGain(); climaDaTrilha.gain.value = 0; trilha.connect(climaDaTrilha).connect(filtroDaTrilha).connect(saida);
+  trilha = ctx.createGain(); climaDaTrilha = ctx.createGain(); climaDaTrilha.gain.value = 0; trilha.connect(climaDaTrilha).connect(filtroDaTrilha).connect(licenca = ctx.createGain()).connect(saida); // licenca: a música de fundo baixa enquanto outra toca
   ruido = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1;
   // o vento é um chiado sem fim, bem baixo, que o "clima" abre e fecha
   const sopro = ctx.createBufferSource(), f = ctx.createBiquadFilter(), vai = ctx.createOscillator(), quanto = ctx.createGain(); sopro.buffer = ruido; sopro.loop = true; f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.8; vai.frequency.value = 0.09; quanto.gain.value = 210; vai.connect(quanto).connect(f.frequency);
@@ -41,7 +43,7 @@ let climaDaTrilha;
 const ligado = () => ctx?.state === 'running';
 function acordar() {
   if (document.hidden) return;
-  if (!ctx) { const Contexto = window.AudioContext ?? window.webkitAudioContext; if (!Contexto) return; montar(new Contexto({ latencyHint: 'interactive' })); baixarVoz(CORNETA); }
+  if (!ctx) { const Contexto = window.AudioContext ?? window.webkitAudioContext; if (!Contexto) return; montar(new Contexto({ latencyHint: 'interactive' })); baixarVoz(CORNETA); baixarVoz(POSE); }
   if (ctx.state !== 'running') ctx.resume().catch(() => {}); // no iPhone, uma ligação ou a Siri também interrompem
   destravar(); girarDisco();
 }
@@ -131,7 +133,12 @@ const SONS = {
   // utensílios
   estouro: (t) => { tom(t, 320, 0.09, { vol: 0.5, ate: 80, sobe: 0.001 }); chiado(t, 0.13, { f: 1900, q: 0.6, vol: 0.45, sobe: 0.001 }); for (let i = 0; i < 8; i++) chiado(t + 0.1 + i * 0.09, 0.05, { f: 5200 + random() * 2000, q: 2, vol: 0.04, sobe: 0.01 }); },
   // gravado: um "FAAAA!" de verdade. Se ainda estiver baixando, sai assim que chegar
-  corneta: (t) => { const sai = canal, altura = afina; baixarVoz(CORNETA).then((grito) => { if (!grito) return; const o = ctx.createBufferSource(), g = ctx.createGain(); o.buffer = grito; o.playbackRate.value = altura; g.gain.value = 0.5; o.connect(g).connect(sai); o.start(max(t, ctx.currentTime)); }); },
+  corneta: (t) => gravacao(t, CORNETA, 0.5),
+  // A música da pose: uma por vez (a nova cala a anterior), e a de fundo abre espaço.
+  dramatica: (t) => {
+    calar(posando); const eu = posando = canal; gravacao(t, POSE, 0.55); if (eu.gain.value > 0.3) licenca.gain.setTargetAtTime(0.12, t, 0.08); // longe, não vale calar a vila
+    const volta = setTimeout(() => eu.parar(), 4200); eu.parar = () => { clearTimeout(volta); if (posando === eu) { posando = null; suave(licenca.gain, 1, 0.5); } };
+  },
   borracha: (t) => [0, 0.42, 0.84, 1.26, 1.68, 2.1].forEach((d, i) => tom(t + d, i % 2 ? 640 : 470, 0.19, { vol: 0.1, ate: i % 2 ? 470 : 640, sobe: 0.03 })),
   sopro: (t) => chiado(t, 0.24, { f: 700, ate: 2300, q: 1.2, vol: 0.2, sobe: 0.08 }),
   // gestos e poses
@@ -185,8 +192,15 @@ const SONS = {
 };
 export const nomes = Object.keys(SONS);
 
+// ---------- gravações ----------
+let posando = null; // o canal da pose dramática que está tocando
+function gravacao(t, url, vol) {
+  const sai = canal, altura = afina;
+  baixarVoz(url).then((som) => { if (!som) return; const o = ctx.createBufferSource(), g = ctx.createGain(); o.buffer = som; o.playbackRate.value = altura; g.gain.value = vol; o.connect(g).connect(sai); o.start(max(t, ctx.currentTime)); });
+}
+
 // ---------- tocar ----------
-const LONGOS = { corneta: 3, rufo: 3, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4, brisa: 2.6 }; // segundos até poder desmontar
+const LONGOS = { corneta: 3, dramatica: 4.4, rufo: 3, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4, brisa: 2.6 }; // segundos até poder desmontar
 const ultimos = new Map(); let soando = 0;
 // Devolve o canal do som, para quem precisar interromper com calar().
 export function tocar(nome, { vol = 1, pan = 0, em = 0, tom: altura = 1, dura } = {}) {
@@ -263,11 +277,47 @@ function destravar() {
   destravado = true; if (!disco) criarDisco();
   disco.play().then(girarDisco, () => { destravado = false; });
 }
+// ---------- a música frenética ----------
+// Toca do "AGORA!" até o tabuleiro ficar pronto. É escrita aqui mesmo: oito compassos em
+// lá menor, bem rápidos, que se repetem. Cada linha é um compasso de 16 notinhas, em
+// semitons acima do lá (null = silêncio); BAIXO diz a nota grave de cada um.
+const BATIDA = 60 / 176 / 4, BAIXO = [0, 0, -4, -5, 5, 0, -5, 0];
+const CORRERIA = [
+  [0, 3, 7, 12, 7, 3, 0, 3, 7, 12, 15, 12, 7, 3, 7, 12],
+  [15, 14, 12, 11, 12, 7, 8, 7, 3, 7, 3, 2, 0, 2, 3, 7],
+  [8, 12, 15, 20, 15, 12, 8, 12, 15, 20, 15, 12, 8, 7, 5, 3],
+  [7, 11, 14, 19, 14, 11, 7, 11, 14, 19, 20, 19, 17, 16, 14, 11],
+  [5, 8, 12, 17, 12, 8, 5, 8, 12, 17, 20, 17, 12, 8, 5, 8],
+  [12, 11, 12, 15, 12, 11, 12, 7, 8, 7, 8, 12, 8, 7, 3, 0],
+  [11, 14, 16, 17, 16, 14, 11, 14, 16, 17, 19, 20, 19, 17, 16, 14],
+  [12, null, 12, null, 15, 14, 12, 11, 12, null, 12, null, 19, null, 24, null],
+];
+const semitom = (base, n) => base * 2 ** (n / 12);
+function notinha(t, n) { // n: a contagem de notinhas desde o começo
+  const c = floor(n / 16) % 8, i = n % 16, nota = CORRERIA[c][i], grave = semitom(110, BAIXO[c]);
+  if (nota !== null) { tom(t, semitom(440, nota), 0.13, { tipo: 'square', vol: 0.075 }); if (n >= 128) tom(t, semitom(880, nota), 0.1, { tipo: 'triangle', vol: 0.06 }); } // na repetição, dobra em cima
+  if (i % 2 === 0) { tom(t, i % 4 ? grave * 2 : grave, 0.14, { tipo: 'sawtooth', vol: 0.13 }); chiado(t, 0.03, { f: 7000, vol: 0.06 }); }
+  if (i % 4 === 0) tom(t, 120, 0.14, { vol: 0.4, ate: 45, sobe: 0.002 });
+  if (i % 8 === 4 || (c === 7 && i > 11)) chiado(t, 0.09, { f: 1900, q: 0.7, vol: 0.16, sobe: 0.002 });
+}
+let correria = null; // { g, relogio, fim } enquanto toca
+export function frenesi(sim) {
+  if (!sim) {
+    if (!correria) return; const { g, relogio, fim } = correria; correria = null; clearInterval(relogio); clearTimeout(fim);
+    suave(g.gain, 0, 0.7); setTimeout(() => g.disconnect(), 1500); return;
+  }
+  if (correria || !ligado()) return;
+  const g = ctx.createGain(); g.gain.value = volumes.musica ** 1.5 * 1.6; g.connect(saida);
+  let n = 0, t = ctx.currentTime + 0.05;
+  const tocarMais = () => { const antes = canal; canal = g; if (t < ctx.currentTime) t = ctx.currentTime + 0.05; for (; t < ctx.currentTime + 0.35; t += BATIDA) notinha(t, n++); canal = antes; };
+  correria = { g, relogio: setInterval(tocarMais, 120), fim: setTimeout(() => frenesi(false), 40000) }; tocarMais(); // nunca passa de 40 s, mesmo que o tabuleiro não abra
+}
+
 // O clima do lugar: [volume da música, abafado em quantos Hz, vento]
 const CLIMAS = { vila: [1, 18000, 0.1], casa: [0.75, 1500, 0.012], cabana: [0, 700, 0.2], palco: [0, 18000, 0], jogo: [1, 18000, 0], mudo: [0, 18000, 0] };
 let clima = 'mudo', aplicado = '', tocandoTrilha = false;
 export function mudarClima(novo) {
-  clima = novo; if (!ctx || aplicado === novo) return; aplicado = novo;
+  clima = novo; if (correria) novo = 'mudo'; if (!ctx || aplicado === novo) return; aplicado = novo; // a correria toca sozinha
   const [vol, corte, v] = CLIMAS[novo]; tocandoTrilha = vol > 0;
   suave(climaDaTrilha.gain, vol, 0.9); suave(filtroDaTrilha.frequency, corte, 0.7); suave(vento.gain, v, 1);
   girarDisco();

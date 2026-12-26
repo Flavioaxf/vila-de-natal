@@ -8,7 +8,7 @@
 // Um gesto pode ter vários sons no tempo certo. Essa lista é o ROTEIRO:
 //   [[quando em ms, som, { vol, tom }], ...]
 
-import { tocar, conversar, mudarClima } from './som.js';
+import { tocar, calar, conversar, mudarClima } from './som.js';
 import { BATIDAS } from './batuque.js';
 import { FOGUETES, EMBARQUE } from './atracoes.js';
 import { FOGUEIRA } from './mapa.js';
@@ -23,7 +23,7 @@ const GESTOS = {
   amor: [[100, 'brilho'], [1300, 'brilho', { tom: 1.12 }]], chorar: varios(100, 3300, 620, 'soluco'),
   cambalhota: [[80, 'apito'], [1500, 'baque', { vol: 0.6 }]], cochilar: varios(900, 6400, 1900, 'ronco'),
   'pose-t': [[0, 'negado', { vol: 0.8 }]], 'pose-ninja': [[0, 'sopro'], ...varios(150, 3000, 95, 'neve', { vol: 0.8, tom: 1.2 })],
-  'pose-apontar': [[430, 'sopro'], [540, 'impacto']], 'pose-dramatica': varios(0, 3900, 480, 'ameaca'),
+  'pose-apontar': [[430, 'sopro'], [540, 'impacto']], 'pose-dramatica': [[0, 'dramatica', { ate: 4200 }]],
   'pose-envergar': [[200, 'rangido'], [720, 'impacto', { tom: 0.8 }]], 'pose-voar': [[380, 'subida']],
   'pose-pouso': [[0, 'sopro'], [755, 'baque'], [765, 'galho', { tom: 0.4 }]],
   'pose-teia': [[280, 'fio'], [1730, 'fio', { tom: 1.1 }]], 'pose-energia': [[250, 'carga'], [1980, 'raio']],
@@ -55,10 +55,12 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogan
     const dx = p.x - eu.x, d = hypot(dx, (p.y - eu.y) * 1.2); if (d > alcance) return null;
     return { vol: (1 - d / alcance) ** 1.4 * 0.85, pan: dx / 650 };
   }
-  const soa = (p, som, { vol = 1, tom = 1 } = {}, em = 0) => { const o = ouvir(p); if (o) tocar(som, { vol: vol * o.vol, pan: o.pan, tom, em }); };
-  // vivo(): se ficar falso (a pessoa saiu andando), o resto do roteiro é cancelado.
+  const soa = (p, som, { vol = 1, tom = 1 } = {}, em = 0) => { const o = ouvir(p); return o && tocar(som, { vol: vol * o.vol, pan: o.pan, tom, em }); };
+  // vivo(): se ficar falso (a pessoa saiu andando), o resto do roteiro é cancelado, e o som
+  // comprido (o que tem "ate": até que ms ele toca) para no meio.
   const encenar = (p, t0, roteiro, vivo = () => true, tom = 1) => { if (roteiro) cenas.push({ p, t0, vivo, tom, lista: [...roteiro].sort((a, b) => a[0] - b[0]), i: 0 }); };
-  const ali = (p) => p.local === eu.local;
+  const largar = () => { for (const c of cenas) calar(c.canal); cenas = []; };
+  const ali = (p) => p.local === eu.local && !jogando(); // no tabuleiro e nos minijogos não se ouve a vila
   const timbre = (p) => 0.86 + ((p.semente ?? 0) / 6.28) * 0.36; // cada um ri num tom, sempre o mesmo
 
   function andar(cena, agora) {
@@ -66,9 +68,9 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogan
       const [ms, som, o = {}] = cena.lista[cena.i], falta = cena.t0 + ms - agora;
       if (falta > ADIANTA) return true;
       cena.i++;
-      if (falta > -180) soa(cena.p, som, { vol: o.vol, tom: (o.tom ?? 1) * cena.tom }, max(0, falta)); // atrasado demais (a aba dormiu): pula
+      if (falta > -180) { const canal = soa(cena.p, som, { vol: o.vol, tom: (o.tom ?? 1) * cena.tom }, max(0, falta)); if (o.ate) { cena.canal = canal; cena.ate = cena.t0 + o.ate; } } // atrasado demais (a aba dormiu): pula
     }
-    return false;
+    return agora < (cena.ate ?? 0);
   }
 
   function pessoa(p, agora) {
@@ -97,7 +99,7 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogan
   return {
     quadro(agora) {
       mudarClima(jogando() ? 'jogo' : palcoAberto() ? 'palco' : !eu.local ? 'vila' : eu.local < 0 ? 'cabana' : 'casa');
-      if (eu.local !== local) { local = eu.local; cenas = []; tocar('porta', { vol: 0.6 }); } // entrou ou saiu
+      if (eu.local !== local) { local = eu.local; largar(); tocar('porta', { vol: 0.6 }); } // entrou ou saiu
       for (const p of mundo.pessoas.values()) {
         pessoa(p, agora);
         if (!naVila.has(p.id)) { naVila.add(p.id); if (agora - inicio > 6000 && p !== eu) tocar('chegou', { vol: 0.6 }); }
@@ -136,9 +138,10 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, jogan
       personagem('dono', l.falante, eu.local > 0 ? 520 : eu.local ? 125 : 260);
       if (!eu.local) { for (const [nome, f] of Object.entries(cenario.falantes)) personagem(nome, f, VOZES[nome] ?? 240); personagem('mamulengo', cenario.mamulengo, 125); }
 
-      cenas = cenas.filter((c) => c.vivo() && andar(c, agora));
+      if (jogando()) largar();
+      cenas = cenas.filter((c) => { if (c.vivo()) return andar(c, agora); calar(c.canal); return false; });
       primeira = false;
     },
-    fechar() { cenas = []; mudarClima('mudo'); },
+    fechar() { largar(); mudarClima('mudo'); },
   };
 }

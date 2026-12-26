@@ -203,9 +203,8 @@
     </section>
     <section>
       <h3>Tabuleiro</h3>
-      <p class="dica">Chama todos que estão na vila. Cada rodada tem dado, trilha e um minijogo, e leva uns 3 minutos.</p>
+      <p class="dica">Chama todos que estão na vila. Joga uma pessoa por vez, e cada rodada termina com um minijogo. Com 12 pessoas, uma rodada leva uns 4 minutos.</p>
       <label class="tab-rodadas">Rodadas <select id="tab-rodadas"><option>4</option><option selected>6</option><option>8</option><option>10</option></select></label>
-      <label class="tab-rodadas">Vez <select id="tab-turnos"><option value="1" selected>Um por vez na largada</option><option value="12">Um por vez sempre</option><option value="0">Todos juntos</option></select></label>
       <div class="acoes"><button id="tab-abrir" type="button" class="principal">Abrir o tabuleiro</button><button id="tab-parar" type="button" hidden>Encerrar o tabuleiro</button></div>
     </section>
     <section>
@@ -258,6 +257,7 @@
     <div class="tab-canto">
       <div class="tab-botoes">
         <button id="tab-sair" type="button">Sair</button>
+        <button id="tab-mapa" type="button" hidden>Ver tabuleiro</button>
         <details id="tab-moderar" hidden><summary>Moderador</summary><div><button id="tab-pular" type="button">Não esperar mais</button><button id="tab-encerrar" type="button">Encerrar</button></div></details>
       </div>
       <ol id="tab-notas" aria-live="polite"></ol>

@@ -194,12 +194,34 @@ function pedestal(c) { // um toco com o anel em cima
   bola(c, 0, 0, 15, 'rgba(18,56,41,.2)', 4); caixa(c, -12, -22, 24, 22, 4, '#7b4a2a'); bola(c, 0, -22, 12, '#d8b77c', 4.6); c.strokeStyle = '#9a6238'; c.lineWidth = 1; c.beginPath(); c.ellipse(0, -22, 7, 2.6, 0, 0, PI * 2); c.stroke(); bola(c, -9, 0, 8, '#fafdfb', 3);
 }
 
+// O magrelo e o porrete, com a origem nos pés. ms: há quanto tempo mexeram com ele
+// (a pancada no chão sai em PANCADA). O tabuleiro também chama este desenho.
+export const PANCADA = 1320;
+export function criarBruto(E) {
+  const corpo = carimbo(70, 140, 35, 130, E, magrelo), arma = carimbo(76, 140, 38, 122, E, porrete);
+  return (c, t, ms) => {
+    // Mal aguenta o porrete: treme o tempo todo. Clicado, tenta erguer, falha, e a
+    // pancada no chão faz ele próprio pular.
+    const k = ms / 2200, tenta = k < 0.5 ? sin((k / 0.5) * PI / 2) : k < 0.6 ? 1 - ((k - 0.5) / 0.1) * 2 : k < 1 ? -1 + (k - 0.6) / 0.4 : 0;
+    const treme = t ? sin(t / 34) * (k < 0.5 ? 1.5 : 0.55) : 0, pulo = k > 0.6 && k < 0.8 ? sin(((k - 0.6) / 0.2) * PI) * 15 : 0, tomba = 0.06 - tenta * 0.07 + treme * 0.006;
+    const mx = 30, my = -52 - tenta * 9 + treme * 0.5;
+    const braco = (de, meio, ate) => { c.strokeStyle = PELE_SOMBRA; c.lineWidth = 6; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(...de); c.lineTo(...meio); c.lineTo(...ate); c.stroke(); c.strokeStyle = PELE; c.lineWidth = 4; c.stroke(); };
+    c.save(); c.translate(0, -pulo); c.rotate(tomba); carimbar(c, corpo, 0, 0); c.restore();
+    c.save(); c.translate(mx, my - pulo * 0.4); c.rotate(0.42 - tenta * 0.3 + treme * 0.012); c.scale(1.22, 1.22); carimbar(c, arma, 0, 0); c.restore();
+    // as duas mãos no cabo, com os cotovelos pontudos
+    braco([-11, -76 - pulo], [-2, -56 - pulo], [mx - 3, my + 9 - pulo * 0.4]); braco([15, -76 - pulo], [32, -66 - pulo * 0.7], [mx + 1, my - 3 - pulo * 0.4]);
+    for (const [x, y] of [[mx - 2, my + 9], [mx + 1, my - 3]]) { bola(c, x, y - pulo * 0.4, 5, PELE_SOMBRA); bola(c, x, y - pulo * 0.4, 4, PELE); }
+    if (t) for (let i = 0; i < 2; i++) { const q = (t / 1300 + i / 2) % 1; c.globalAlpha = 1 - q; bola(c, -17 - q * 9, -112 + q * 20 - pulo, 2, '#7fc4e6', 3); } c.globalAlpha = 1; // suor, mesmo na neve
+    if (k > 0.6 && k < 1) { const q = (k - 0.6) / 0.4; c.globalAlpha = 1 - q; for (let i = 0; i < 9; i++) bola(c, 44 + (i - 4) * (6 + q * 12), 2 - sin(q * PI) * (12 + (i % 3) * 6), 5 * (1 - q * 0.5), '#fff'); }
+  };
+}
+
 // ---------- montagem ----------
 export function criarRecantos(E, mexidos) {
   let musico = null; // quem está (ou esteve por último) no tambor
   const s = {
-    arvore: carimbo(170, 200, 85, 186, E, arvoreEntalhada), tambor: carimbo(70, 64, 35, 54, E, corpoDoTambor), magrelo: carimbo(70, 140, 35, 130, E, magrelo),
-    porrete: carimbo(76, 140, 38, 122, E, porrete), moto: carimbo(250, 80, 156, 62, E, motoCaida), toco: carimbo(40, 34, 20, 28, E, pedestal),
+    arvore: carimbo(170, 200, 85, 186, E, arvoreEntalhada), tambor: carimbo(70, 64, 35, 54, E, corpoDoTambor),
+    moto: carimbo(250, 80, 156, 62, E, motoCaida), toco: carimbo(40, 34, 20, 28, E, pedestal),
   };
   const falantes = { bruto: criarFalante(bruto, 132, FALAS_BRUTO, false), danca: criarFalanteComVoz(danca, 124, { gravadas: QUEIXAS, tom: 330 }), filosofo: criarFalanteComVoz(filosofo, 124, { gravadas: REFLEXOES, resmungos: RESMUNGOS, tom: 185 }) };
   const novo = (nome, [esq, dir, cima, baixo], desenhar) => { const { x, y } = RECANTOS[nome]; return { y, x0: x - esq, x1: x + dir, y0: y - cima, y1: y + baixo, desenhar(c, t) { c.save(); c.translate(x, y); desenhar(c, t, t && mexidos[nome] ? performance.now() - mexidos[nome] : 1e9); c.restore(); } }; };
@@ -227,21 +249,7 @@ export function criarRecantos(E, mexidos) {
       });
       c.globalAlpha = 1;
     }),
-    novo('bruto', [80, 110, 235, 12], (c, t, ms) => {
-      // Mal aguenta o porrete: treme o tempo todo. Clicado, tenta erguer, falha, e a
-      // pancada no chão faz ele próprio pular.
-      const k = ms / 2200, tenta = k < 0.5 ? sin((k / 0.5) * PI / 2) : k < 0.6 ? 1 - ((k - 0.5) / 0.1) * 2 : k < 1 ? -1 + (k - 0.6) / 0.4 : 0;
-      const treme = t ? sin(t / 34) * (k < 0.5 ? 1.5 : 0.55) : 0, pulo = k > 0.6 && k < 0.8 ? sin(((k - 0.6) / 0.2) * PI) * 15 : 0, tomba = 0.06 - tenta * 0.07 + treme * 0.006;
-      const mx = 30, my = -52 - tenta * 9 + treme * 0.5;
-      const braco = (de, meio, ate) => { c.strokeStyle = PELE_SOMBRA; c.lineWidth = 6; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(...de); c.lineTo(...meio); c.lineTo(...ate); c.stroke(); c.strokeStyle = PELE; c.lineWidth = 4; c.stroke(); };
-      c.save(); c.translate(0, -pulo); c.rotate(tomba); carimbar(c, s.magrelo, 0, 0); c.restore();
-      c.save(); c.translate(mx, my - pulo * 0.4); c.rotate(0.42 - tenta * 0.3 + treme * 0.012); c.scale(1.22, 1.22); carimbar(c, s.porrete, 0, 0); c.restore();
-      // as duas mãos no cabo, com os cotovelos pontudos
-      braco([-11, -76 - pulo], [-2, -56 - pulo], [mx - 3, my + 9 - pulo * 0.4]); braco([15, -76 - pulo], [32, -66 - pulo * 0.7], [mx + 1, my - 3 - pulo * 0.4]);
-      for (const [x, y] of [[mx - 2, my + 9], [mx + 1, my - 3]]) { bola(c, x, y - pulo * 0.4, 5, PELE_SOMBRA); bola(c, x, y - pulo * 0.4, 4, PELE); }
-      if (t) for (let i = 0; i < 2; i++) { const q = (t / 1300 + i / 2) % 1; c.globalAlpha = 1 - q; bola(c, -17 - q * 9, -112 + q * 20 - pulo, 2, '#7fc4e6', 3); } c.globalAlpha = 1; // suor, mesmo na neve
-      if (k > 0.6 && k < 1) { const q = (k - 0.6) / 0.4; c.globalAlpha = 1 - q; for (let i = 0; i < 9; i++) bola(c, 44 + (i - 4) * (6 + q * 12), 2 - sin(q * PI) * (12 + (i % 3) * 6), 5 * (1 - q * 0.5), '#fff'); }
-    }),
+    novo('bruto', [80, 110, 235, 12], criarBruto(E)),
     novo('filosofo', [60, 70, 150, 12], (c, t) => {
       // gesticula enquanto fala, uma mão de cada vez
       const fala = !!falantes.filosofo.balao && t, m = t / 620;
