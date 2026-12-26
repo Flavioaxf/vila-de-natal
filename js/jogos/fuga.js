@@ -128,7 +128,7 @@ export const fuga = {
       todosFora: () => gente.every((p, i) => i === arena.eu || p.fora),
 
       desenhar(c, L, A, t) {
-        const e = arena.espaco(), m = encaixar(L, A, LARG, ALT, e.toque ? e : {}, e.toque ? 40 : 0); fundo(c, L, A, m);
+        const e = arena.espaco(), m = e.toque ? dePerto(L, A, e, eu.x) : encaixar(L, A, LARG, ALT); fundo(c, L, A, m);
         c.save(); c.translate(m.x, m.y); c.scale(m.z, m.z); andares(c);
         for (const s of estrelas) { const q = t - s.t; if (s.pega || q < 0 || q > ESTRELA || (q > ESTRELA - 1500 && Math.floor(q / 130) % 2)) continue; const y = s.y + Math.sin(t / 260) * 3, k = Math.min(1, q / 220); estrela(c, s.x, y, 15 * k, '#a87412', Math.sin(t / 500) * 0.2); estrela(c, s.x, y - 1, 12.5 * k, '#ffd75e', Math.sin(t / 500) * 0.2); }
         const boneco = (p, i, opcoes) => { c.save(); c.translate(p.x, p.y + 2); c.scale(0.5, 0.5); desenharAvatar(c, arena.jogadores[i].avatar, 0, 0, { fase: p.fase, passada: p.passada, dir: p.dir, t: arena.calma ? 0 : t, semente: i, escala: m.z, sombra: false, ...opcoes }); c.restore(); };
@@ -139,7 +139,7 @@ export const fuga = {
           c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(eu.x, eu.y + 1, 19, 5, 0, 0, 7); c.stroke(); boneco(eu, arena.eu, { inclina: eu.chao ? eu.passada * 0.08 : 0.12 });
           c.fillStyle = '#ffd75e'; c.beginPath(); c.moveTo(eu.x - 6, eu.y - 82); c.lineTo(eu.x + 6, eu.y - 82); c.lineTo(eu.x, eu.y - 73); c.fill();
         }
-        for (let i = primeiro; i < perigos.length && perigos[i].t <= t; i++) { const q = ondeEsta(perigos[i], t); if (q) perigo(c, perigos[i], q, t); }
+        for (let i = primeiro; i < perigos.length && perigos[i].t <= t; i++) { const q = ondeEsta(perigos[i], t); if (q) perigo(c, perigos[i], q, t, e.toque ? [(e.esq - m.x) / m.z, (L - e.dir - m.x) / m.z] : [0, LARG]); }
         paredes(c, L / m.z);
         for (const a of avisos) { const k = (t - a.t) / 900; c.globalAlpha = 1 - k; escrever(c, a.texto, a.x, a.y - k * 26, 20, '#ffd75e'); } c.globalAlpha = 1;
         c.restore();
@@ -152,13 +152,21 @@ export const fuga = {
 };
 
 // ---------- desenho ----------
-function fundo(c, L, A, { z, y }) {
+// No celular o mundo inteiro entre o joystick e o placar ficava pequeno demais.
+// Aqui a câmera chega perto (sobra só um palmo de chão embaixo) e acompanha a
+// pessoa: na ponta esquerda do mundo ela aparece logo depois do joystick; na
+// direita, logo antes do placar; no meio do caminho, é proporcional.
+function dePerto(L, A, { esq, dir }, x) {
+  const topo = A * 0.1, z = (A - topo) / (CHAO + 24), sobra = L - dir - esq - LARG * z; // em cima ficam os corações
+  return { z, x: esq + (sobra > 0 ? sobra / 2 : sobra * (x / LARG)), y: topo };
+}
+function fundo(c, L, A, { z, x: anda, y }) {
   const chao = y + CHAO * z, g = c.createLinearGradient(0, 0, 0, chao); g.addColorStop(0, '#1b3353'); g.addColorStop(1, '#7fa9bd'); c.fillStyle = g; c.fillRect(0, 0, L, chao);
   c.fillStyle = '#a3c0ce'; for (let i = -1; i * 210 * z < L; i++) { const x = i * 210 * z, h = (170 + ((Math.abs(i) * 53) % 70)) * z; c.beginPath(); c.moveTo(x - 60 * z, chao); c.lineTo(x + 105 * z, chao - h); c.lineTo(x + 270 * z, chao); c.fill(); }
   c.fillStyle = 'rgba(214,230,236,.75)'; c.fillRect(0, chao - 30 * z, L, 34 * z); for (let i = 0; i * 82 * z < L + 60; i++) pinheiro(c, i * 82 * z, chao - 14 * z, (0.8 + ((i * 37) % 10) / 14) * z, '#35675f', '#3f756b');
-  c.fillStyle = '#eef6f8'; c.fillRect(0, chao, L, A); c.fillStyle = '#cfe0e6'; for (let i = 0; i * 95 * z < L + 60; i++) { c.beginPath(); c.ellipse(i * 95 * z, chao + (16 + (i % 3) * 13) * z, 30 * z, 4 * z, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#eef6f8'; c.fillRect(0, chao, L, A); c.fillStyle = '#cfe0e6'; for (let i = Math.floor(-anda / (95 * z)) - 1; anda + i * 95 * z < L + 60; i++) { c.beginPath(); c.ellipse(anda + i * 95 * z, chao + (16 + (Math.abs(i) % 3) * 13) * z, 30 * z, 4 * z, 0, 0, 7); c.fill(); }
   // o beiral de gelo, de onde caem os pingentes
-  c.fillStyle = '#d7e9f0'; c.fillRect(0, 0, L, y + 12 * z); for (let i = 0; i * 26 * z < L; i++) { const x = i * 26 * z; c.beginPath(); c.moveTo(x, y + 11 * z); c.lineTo(x + 22 * z, y + 11 * z); c.lineTo(x + 11 * z, y + (18 + ((i * 7) % 5) * 2.4) * z); c.fill(); }
+  c.fillStyle = '#d7e9f0'; c.fillRect(0, 0, L, y + 12 * z); for (let i = Math.floor(-anda / (26 * z)) - 1; anda + i * 26 * z < L; i++) { const x = anda + i * 26 * z; c.beginPath(); c.moveTo(x, y + 11 * z); c.lineTo(x + 22 * z, y + 11 * z); c.lineTo(x + 11 * z, y + (18 + ((Math.abs(i) * 7) % 5) * 2.4) * z); c.fill(); }
 }
 function andares(c) {
   for (const { x0, x1, y } of ANDARES) {
@@ -177,14 +185,14 @@ function bolaDeNeve(c, x, y, r, gira) {
   c.save(); c.translate(x, y); c.rotate(gira); c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.strokeStyle = '#8fb3c4'; c.lineWidth = 2.5; c.stroke();
   c.strokeStyle = '#c3dae4'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, r * 0.6, 0.3, 1.9); c.stroke(); c.beginPath(); c.arc(0, 0, r * 0.35, 3, 4.8); c.stroke(); c.fillStyle = '#7a4d2c'; c.fillRect(r * 0.3, -r * 0.5, 4, 9); c.restore();
 }
-function perigo(c, o, { x, y, aviso }, t) {
+function perigo(c, o, { x, y, aviso }, t, [de, ate]) { // de, ate: o pedaço do mundo que está à vista
   if (o.tipo === 'bola' || o.tipo === 'pulona') { c.fillStyle = 'rgba(20,50,70,.22)'; c.beginPath(); c.ellipse(x, CHAO + 4, o.r * 0.9, 5, 0, 0, 7); c.fill(); bolaDeNeve(c, x, y, o.r, (o.lado * (t - o.t) * o.v) / 1000 / o.r); }
   if (o.tipo === 'gelo') {
     const treme = aviso ? Math.sin(t / 22) * 2.4 : 0; if (aviso) { c.fillStyle = 'rgba(200,50,58,.28)'; c.beginPath(); c.ellipse(x, CHAO + 4, 17, 5, 0, 0, 7); c.fill(); }
     c.fillStyle = '#e9f8ff'; c.strokeStyle = '#4f9cc4'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x - 11 + treme, y - 18); c.lineTo(x + 11 + treme, y - 18); c.lineTo(x + treme, y + 20); c.closePath(); c.fill(); c.stroke();
   }
   if (o.tipo === 'treno') {
-    if (aviso) { if (Math.floor(t / 130) % 2) { const bx = o.lado > 0 ? 24 : LARG - 24; c.fillStyle = '#c8323a'; c.beginPath(); c.arc(bx, o.y, 17, 0, 7); c.fill(); escrever(c, '!', bx, o.y + 1, 25, '#fff', { borda: null }); } return; }
+    if (aviso) { if (Math.floor(t / 130) % 2) { const bx = o.lado > 0 ? Math.max(0, de) + 24 : Math.min(LARG, ate) - 24; c.fillStyle = '#c8323a'; c.beginPath(); c.arc(bx, o.y, 17, 0, 7); c.fill(); escrever(c, '!', bx, o.y + 1, 25, '#fff', { borda: null }); } return; }
     c.save(); c.translate(x, y); c.scale(o.lado, 1); c.fillStyle = '#c8323a'; c.beginPath(); c.moveTo(-30, -14); c.quadraticCurveTo(-24, 8, -8, 8); c.lineTo(20, 8); c.quadraticCurveTo(32, 6, 30, -10); c.lineTo(20, -6); c.lineTo(-14, -4); c.closePath(); c.fill();
     c.fillStyle = '#2f7a4b'; c.fillRect(-12, -20, 15, 16); c.fillStyle = '#3a6fb0'; c.fillRect(5, -16, 12, 11); c.fillStyle = '#ffd75e'; c.fillRect(-6.5, -20, 4, 16); c.strokeStyle = '#ffd75e'; c.lineWidth = 3.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-28, 17); c.lineTo(24, 17); c.quadraticCurveTo(37, 16, 34, 4); c.stroke(); c.lineWidth = 2.5; for (const q of [-14, 14]) { c.beginPath(); c.moveTo(q, 8); c.lineTo(q, 17); c.stroke(); }
     c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; for (const q of [-8, 2, 12]) { c.beginPath(); c.moveTo(-38, q); c.lineTo(-62 - q, q); c.stroke(); } c.restore();

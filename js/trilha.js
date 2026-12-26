@@ -21,26 +21,28 @@ export const DESCANSO = 2, TETO_DESCANSO = 10; // fogueira: biscoitos por passo 
 // ---------- o mapa ----------
 // O tabuleiro tem o próprio mapa, separado da vila. Cada trecho é um risco no chão
 // ("pontos") e uma fila de letras espalhadas por ele a distâncias iguais.
-//   minúscula = casa, gasta um passo: v verde, r vermelha, p presente, t trenó, m Mamulengo, i árvore
+//   minúscula = casa, gasta um passo: v verde, r vermelha, p presente, t trenó, m Mamulengo, e evento, i árvore
 //   MAIÚSCULA = parada, não gasta passo: quem passa por ela para e decide se quer algo
 // "vai" diz qual trecho vem depois. Dois destinos = bifurcação, na última casa do trecho.
-export const CAMPO = { largura: 2360, altura: 1460 };
+export const CAMPO = { largura: 2360, altura: 1730 };
 const T = [1180, 330], B = [1180, 1190], R = [2020, 805], A = [1180, 805];
 const TRECHOS = {
-  oeste: { vai: ['centro', 'leste'], pontos: [B, [400, 1190], [340, 1130], [340, 390], [400, 330], T], fim: true, letras: 'vvrAvpvvmvvFptvrvvpvrv' },
+  oeste: { vai: ['centro', 'leste'], pontos: [B, [400, 1190], [340, 1130], [340, 390], [400, 330], T], fim: true, letras: 'vvrAvpevmvvFptvrvepvrv' },
   // no alto: 0 = pelo meio (curto), 1 = pelas casas (longo)
   centro: { vai: ['arvore'], pontos: [T, A], letras: 'vLrp' },
   arvore: { vai: ['descida'], pontos: [A], letras: 'i' },
   descida: { vai: ['sul'], pontos: [A, B], letras: 'vmv' },
   sul: { vai: ['oeste'], pontos: [B], letras: 'v' },
-  leste: { vai: ['ladeira', 'lago'], pontos: [T, [1960, 330], [2020, 390], R], fim: true, letras: 'pvvrSvptvmv' },
+  leste: { vai: ['ladeira', 'lago'], pontos: [T, [1960, 330], [2020, 390], R], fim: true, letras: 'pverSvptvmv' },
   // na direita: 0 = volta pelo meio, 1 = pela beira do lago
-  ladeira: { vai: ['arvore'], pontos: [R, A], letras: 'vprPvpv' },
-  lago: { vai: ['sul'], pontos: [R, [2020, 1130], [1960, 1190], B], letras: 'vpvtGrvpmv' },
+  ladeira: { vai: ['arvore'], pontos: [R, A], letras: 'vprPepv' },
+  lago: { vai: ['sul'], pontos: [R, [2020, 1130], [1960, 1190], B], letras: 'vpvtGrepmv' },
+  // O terreno de onde todos saem. Nenhum trecho leva para cá: quem saiu não volta.
+  largada: { vai: ['sul'], pontos: [[1180, 1500]], letras: 'l' },
 };
 export const ROTULOS = { centro: ['Pelo meio', 'Curto, passa na loja e na árvore'], leste: ['Pelas casas', 'Longo, com o sino e mais presentes'], ladeira: ['Pela ladeira', 'Tem loja e volta para a árvore'], lago: ['Pelo lago', 'Tem trenó e atalho no gelo'] };
 
-const NOMES = { v: 'verde', r: 'vermelha', p: 'presente', t: 'treno', m: 'mamulengo', i: 'partida' };
+const NOMES = { v: 'verde', r: 'vermelha', p: 'presente', t: 'treno', m: 'mamulengo', e: 'evento', i: 'partida', l: 'largada' };
 // PARADAS[letra] = { x, y }: onde fica o tapete. CASAS[i] = { x, y, tipo, trecho, vai: [próximas], parada }.
 // O número da casa é a posição na lista; "parada" é a letra do tapete que vem logo depois dela.
 export const PARADAS = {};
@@ -62,11 +64,14 @@ export const CASAS = (() => {
   return lista;
 })();
 export const PARTIDA = CASAS.findIndex((k) => k.tipo === 'partida');
+export const LARGADA = CASAS.findIndex((k) => k.tipo === 'largada');
+// Onde cada um espera no terreno da largada, na ordem de jogar: a fila começa perto da saída.
+export const TERRENO = { x: CASAS[LARGADA].x, y: CASAS[LARGADA].y, rx: 360, ry: 145 };
+export const ESPERA = [[4, -62], [5, 0], [6, 62]].flatMap(([n, dy], f) => Array.from({ length: n }, (_, i) => { const k = (i + 1) >> 1, lado = i % 2 ? 1 : -1; return { x: TERRENO.x + (n % 2 ? k * lado : (k + (i % 2 ? -0.5 : 0.5)) * lado) * [136, 138, 112][f], y: TERRENO.y + dy }; }));
 const TRENOS = CASAS.flatMap((k, i) => (k.tipo === 'treno' ? [i] : []));
 
-// ---------- de onde cada um sai ----------
-// Cada pessoa tem uma casinha na beira da trilha e começa na frente da própria porta.
-// Doze pessoas saindo do mesmo lugar viravam um bolo; assim cada uma começa sozinha.
+// ---------- as casinhas ----------
+// Cada pessoa tem uma casinha com o nome na beira da trilha. É só cenário: todos saem da largada.
 // A lista já vem embaralhada para, com pouca gente, ninguém ficar vizinho.
 const norte = (x) => ({ x, y: 262 }), lado = (x, y) => ({ x, y });
 export const PORTAS = [lado(176, 800), lado(2184, 800), norte(862), norte(1496), lado(176, 1050), lado(2184, 560), norte(440), norte(1920), lado(176, 560), norte(1284), lado(2184, 1050), norte(651), norte(1708), norte(1073)]
@@ -102,9 +107,10 @@ export const LOJAS = {
 };
 
 // ---------- o estado ----------
-// { armando: casa, gente: { id: { l porta, c casa, b biscoitos, e estrelas, i item no bolso,
+// { armando: casa, ev: último evento, dobra: o próximo minijogo paga em dobro,
+//   gente: { id: { l porta, c casa, b biscoitos, e estrelas, i item no bolso,
 //   g ganhos em minijogos, p passos, v verdes, r vermelhas, t trenós, q presentes, k compras } } }
-const novato = (l, b = COMECO) => ({ l, c: PORTAS[l % PORTAS.length].casa, b, e: 0, i: null, g: 0, p: 0, v: 0, r: 0, t: 0, q: 0, k: 0 });
+const novato = (l, b = COMECO) => ({ l, c: LARGADA, b, e: 0, i: null, g: 0, p: 0, v: 0, r: 0, t: 0, q: 0, k: 0 });
 // Uma cópia em que todo mundo existe. "ordem" é a ordem de chegada: ela decide a porta de
 // cada um. Quem entra no meio ganha o mesmo que o mais pobre tem.
 export function completar(estado, ordem, semente = 0) {
@@ -112,7 +118,12 @@ export function completar(estado, ordem, semente = 0) {
   for (const [id, p] of tem) gente[id] = { ...p };
   let livre = 0;
   for (const id of ordem) if (!gente[id]) { while (usadas.has(livre)) livre++; usadas.add(livre); gente[id] = novato(livre, pobre); }
-  return { armando: estado?.armando ?? lugarDoArmando(sorteador(semente + 5), null, PORTAS.map((p) => p.casa)), gente };
+  return { armando: estado?.armando ?? primeiroLugar(sorteador(semente + 5)), ev: estado?.ev ?? '', dobra: !!estado?.dobra, gente };
+}
+// No começo ele fica longe: se fosse perto, metade ganharia uma estrela no primeiro dado.
+function primeiroLugar(r) {
+  const boas = CASAS.flatMap((k, i) => { const d = distancia(LARGADA, i); return k.tipo === 'verde' && d >= 10 && d <= 16 ? [i] : []; });
+  return boas[Math.floor(r() * boas.length)];
 }
 // O Armando para numa casa verde que esteja no caminho de bastante gente: fica entre
 // as quatro melhores, e nunca perto de onde ele estava nem no pedaço que o atalho do lago pula.
@@ -197,12 +208,36 @@ export function caminhar(estado, semente, id, jogada = '', aberta = false) {
 // Cada pessoa tem o próprio sorteio dentro da rodada.
 const sorteDe = (semente, id) => sorteador((semente ^ Math.imul(Number(id) + 1, 2654435761)) | 0);
 
+// ---------- os eventos ----------
+// Quem para numa casa de evento mexe com a partida inteira. Um evento por rodada, e
+// nunca o mesmo duas vezes seguidas. Cada um recebe o que precisa e anota o que fez em
+// ev: ganhos { id: biscoitos }, itens { id: item }. Quem mudar de "c" muda de casa.
+// Para criar outro: acrescente aqui e ele já entra no sorteio.
+export const EVENTOS = {
+  chuva: { nome: 'Chuva de biscoitos', frase: 'Todo mundo pega 3. Quem chamou a chuva pega 6.', faz({ ids, quem, ganhar }) { for (const id of ids) ganhar(id, id === quem ? 6 : 3); } },
+  fornada: { nome: 'Fornada dupla', frase: 'O minijogo desta rodada paga em dobro!', faz({ estado }) { estado.dobra = true; } },
+  ventania: { nome: 'Ventania', frase: 'O vento empurrou todo mundo 3 casas para a frente.', faz({ soltos, gente }) { for (const id of soltos) for (let k = 0; k < 3; k++) gente[id].c = CASAS[gente[id].c].vai[0]; } },
+  ciranda: { nome: 'Ciranda', frase: 'Cada um foi parar no lugar de outra pessoa.', serve: ({ soltos }) => soltos.length > 2, faz({ soltos, gente }) { const casas = soltos.map((id) => gente[id].c); soltos.forEach((id, i) => { gente[id].c = casas[(i + 1) % casas.length]; }); } },
+  vaquinha: { nome: 'Vaquinha', frase: 'Quem tem mais biscoitos deu 6 para quem tem menos.', serve: ({ ids, gente }) => new Set(ids.map((id) => gente[id].b)).size > 1,
+    faz({ ids, gente, ganhar }) { const l = [...ids].sort((a, b) => gente[b].b - gente[a].b || a - b); ganhar(l.at(-1), -ganhar(l[0], -6)); } },
+  mudanca: { nome: 'O Armando saiu correndo', frase: 'Ele lembrou de uma coisa e mudou de casa.', serve: ({ ultima }) => !ultima, faz({ ev }) { ev.muda = true; } },
+  feira: { nome: 'Feira grátis', frase: 'Quem estava de bolso vazio ganhou um item.', serve: ({ ids, gente }) => ids.some((id) => !gente[id].i), faz({ ids, gente, ev, r }) { const l = ['dobro', 'certeiro', 'botas', 'cesta', 'manta']; for (const id of ids) if (!gente[id].i) ev.itens[id] = gente[id].i = l[Math.floor(r() * l.length)]; } },
+};
+const ATRASADO = 4; // já houve um evento nesta rodada: quem parou na casa leva biscoitos
+function acontecer({ estado, ids, quem, r, ultima, ganhar }) {
+  const { gente } = estado, ev = { nome: '', quem, ganhos: {}, itens: {}, muda: false, antes: Object.fromEntries(ids.map((id) => [id, gente[id].c])) }, soltos = ids.filter((id) => gente[id].c !== LARGADA);
+  const mesa = { estado, gente, ids, soltos, quem, r, ultima, ev, ganhar(id, n) { const real = ganhar(id, n); if (real) ev.ganhos[id] = (ev.ganhos[id] ?? 0) + real; return real; } };
+  const lista = Object.keys(EVENTOS).filter((k) => k !== estado.ev && (EVENTOS[k].serve?.(mesa) ?? true));
+  ev.nome = estado.ev = lista[Math.floor(r() * lista.length)]; EVENTOS[ev.nome].faz(mesa);
+  return ev;
+}
+
 // ---------- a rodada ----------
 // jogaram: { id: jogada }. ausentes: quem sumiu faz tempo e fica parado.
-// Devolve { gente: { id: caminhada + efeito }, estado, estrelas: [ids], armando: { de, para } }.
+// Devolve { gente: { id: caminhada + efeito }, estado, estrelas: [ids], evento, armando: { de, para } }.
 export function rodar({ estado: bruto, semente, ordem, jogaram, ausentes = [], rodada, rodadas }) {
   const estado = completar(bruto, ordem, semente), { gente } = estado, ids = ordem.map(Number).sort((a, b) => a - b);
-  const dobro = rodada > rodadas - RETA_FINAL ? 2 : 1, movimentos = {}, estrelas = [];
+  const dobro = rodada > rodadas - RETA_FINAL ? 2 : 1, movimentos = {}, estrelas = [], naTrilha = (id) => gente[id].c !== LARGADA;
   const andam = ids.filter((id) => jogaram[id] !== undefined || !ausentes.includes(id));
 
   // 1. cada um anda por conta própria: nada aqui depende dos outros. É por isso que
@@ -211,6 +246,7 @@ export function rodar({ estado: bruto, semente, ordem, jogaram, ausentes = [], r
   for (const id of andam) gente[id] = { ...movimentos[id].pessoa };
 
   // 2. a casa onde cada um parou, em ordem de cadastro
+  let chamou = null; // quem parou primeiro numa casa de evento
   const ganhar = (id, n) => { const real = Math.max(-gente[id].b, n); gente[id].b += real; return real; };
   const voar = (id, para) => { gente[id].c = para; gente[id].t++; return para; };
   for (const id of andam) {
@@ -231,32 +267,36 @@ export function rodar({ estado: bruto, semente, ordem, jogaram, ausentes = [], r
       if (sorte < 0.42 && outros.length && p.b > 0) { // tira de um e esconde no bolso de quem tem menos
         const pobres = outros.filter((x) => gente[x].b === menor), quem = pobres[Math.floor(r() * pobres.length)], n = -ganhar(id, -5);
         gente[quem].b += n; m.efeito = { tipo, n: -n, quem };
-      } else if (sorte < 0.76 && outros.length) { // troca os dois de lugar
-        const quem = outros[Math.floor(r() * outros.length)]; [p.c, gente[quem].c] = [gente[quem].c, p.c]; m.efeito = { tipo, troca: quem };
+      } else if (sorte < 0.76 && outros.some(naTrilha)) { // troca os dois de lugar (nunca com quem ainda está na largada)
+        const l = outros.filter(naTrilha), quem = l[Math.floor(r() * l.length)]; [p.c, gente[quem].c] = [gente[quem].c, p.c]; m.efeito = { tipo, troca: quem };
       } else m.efeito = { tipo, n: ganhar(id, 7) };
-    } else m.efeito = { tipo }; // a árvore: os biscoitos já entraram na passagem
+    } else if (tipo === 'evento') { if (chamou === null) { chamou = id; m.efeito = { tipo }; } else m.efeito = { tipo, n: ganhar(id, ATRASADO) }; }
+    else m.efeito = { tipo }; // a árvore: os biscoitos já entraram na passagem
   }
   // os dois itens que mexem com os outros ficam por último
   for (const id of andam) {
     const m = movimentos[id], outros = ids.filter((x) => x !== id);
     if (m.usou === 'pote') { let n = 0; for (const x of outros) if (gente[x].b > 0) { gente[x].b--; n++; } gente[id].b += n; m.pote = n; }
     if (m.usou === 'cartola') {
-      const longe = (x) => distancia(gente[x].c, estado.armando), quem = outros.sort((a, b) => longe(a) - longe(b) || a - b)[0];
+      const longe = (x) => distancia(gente[x].c, estado.armando), quem = outros.filter(naTrilha).sort((a, b) => longe(a) - longe(b) || a - b)[0];
       if (quem !== undefined && longe(quem) < longe(id)) { [gente[id].c, gente[quem].c] = [gente[quem].c, gente[id].c]; m.cartola = quem; } else { m.cartola = null; gente[id].b += ITENS.cartola.preco; } // já era o mais perto: devolve
     }
   }
 
+  // por último, o evento: ele mexe com todo mundo, onde quer que cada um tenha parado
+  const evento = chamou === null ? null : acontecer({ estado, ids, quem: chamou, r: sorteador(semente + 501), ultima: rodada >= rodadas, ganhar });
+
   // 3. vendeu estrela, ou já passou todo mundo? O Armando recolhe as coisas e muda de lugar
   // (quem ainda não tem estrela conta por três: ele prefere ir para onde essa pessoa vai passar)
   const de = estado.armando, onde = ids.flatMap((id) => Array(gente[id].e ? 1 : 3).fill(gente[id].c));
-  if (rodada < rodadas && (estrelas.length || !onde.some((c) => distancia(c, de) <= ALCANCE))) estado.armando = lugarDoArmando(sorteador(semente + 13), de, onde);
-  return { gente: movimentos, estado, estrelas, armando: { de, para: estado.armando } };
+  if (rodada < rodadas && (evento?.muda || estrelas.length || !onde.some((c) => distancia(c, de) <= ALCANCE))) estado.armando = lugarDoArmando(sorteador(semente + 13), de, onde);
+  return { gente: movimentos, estado, estrelas, evento, armando: { de, para: estado.armando } };
 }
 
 // O minijogo acabou: os biscoitos da colocação entram no tabuleiro.
 export function pagar(bruto, ganhos, ordem) {
-  const estado = completar(bruto, ordem);
-  for (const [id, n] of Object.entries(ganhos ?? {})) if (estado.gente[id]) { estado.gente[id].b += n; estado.gente[id].g += n; }
+  const estado = completar(bruto, ordem), vezes = estado.dobra ? 2 : 1; estado.dobra = false;
+  for (const [id, valor] of Object.entries(ganhos ?? {})) { const n = valor * vezes; if (estado.gente[id]) { estado.gente[id].b += n; estado.gente[id].g += n; } }
   return estado;
 }
 // Qual jogo vem agora: todos passam uma vez antes de algum repetir.
@@ -271,6 +311,8 @@ export function jogoDaRodada(n, rodada, jogos) {
 }
 
 // ---------- o fim ----------
+// Moedas para as lojas da vila. Quem paga é o banco (09_final.sql): aqui é só para mostrar.
+export const premioDe = (lugar) => [150, 100, 75][lugar - 1] ?? 50;
 const SURPRESAS = [
   { campo: 'g', nome: 'Mão boa', frase: 'Quem mais ganhou biscoitos nos minijogos' },
   { campo: 'p', nome: 'Sola gasta', frase: 'Quem andou mais casas' },

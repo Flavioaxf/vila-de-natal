@@ -46,7 +46,8 @@ const FALAS_BRUTO = [
   ['Já morri quarenta e duas vezes para o mesmo sujeito. Hoje eu volto lá.'],
   ['Não é fralda. É armadura leve. Bem leve.'],
 ];
-const FALAS_DANCA = [['Várias queixas.']]; // só sabe dizer isso
+// O dançarino só sabe dizer isto, e sempre com voz gravada: ora uma, ora outra.
+const QUEIXAS = [['Q01'], ['Q02']];
 // O filósofo tem dois jeitos de falar:
 //   REFLEXOES: com voz gravada (códigos do vozes.js), quando alguém conversa com ele.
 //   RESMUNGOS: ainda sem gravação. Diz sozinho, baixinho, para quem passa perto.
@@ -85,21 +86,23 @@ function criarFalante(lugar, altura, conversas, sozinho) {
   };
 }
 
-// O filósofo é um falante com voz. O balão dele É a legenda: mostra cada frase na hora
-// em que é dita (quem marca o tempo é o vozes.js). Os trechos de uma reflexão tocam em
+// Um falante com voz gravada. O balão dele É a legenda: mostra cada frase na hora em
+// que é dita (quem marca o tempo é o vozes.js). Os trechos de uma conversa tocam em
 // fila, e ele se cala se a pessoa for embora.
+//   gravadas   conversas em códigos do vozes.js; resmungos: as que ele diz sozinho, sem voz
+//   tom        altura das sílabas, para quando a gravação não chega
 const LONGE = 290, PERTO_DE_OUVIR = 700, FOLGA = 450; // ms entre um trecho e outro
-function criarFilosofo(lugar, altura) {
-  const sozinho = criarFalante(lugar, altura, RESMUNGOS, true);
-  let vez = floor(Math.random() * REFLEXOES.length), fila = [], falando = false, livreEm = 0, baixou = false;
+function criarFalanteComVoz(lugar, altura, { gravadas, resmungos = [], tom }) {
+  const sozinho = criarFalante(lugar, altura, resmungos, true);
+  let vez = floor(Math.random() * gravadas.length), fila = [], falando = false, livreEm = 0, baixou = false;
   const parar = () => { fila = []; if (falando) { falando = false; calarVoz(); } };
   const f = {
     ...lugar, altura, balao: null,
-    puxar() { parar(); sozinho.calar(); f.balao = null; livreEm = 0; fila = [...REFLEXOES[vez++ % REFLEXOES.length]]; },
+    puxar() { parar(); sozinho.calar(); f.balao = null; livreEm = 0; fila = [...gravadas[vez++ % gravadas.length]]; },
     calar() { parar(); sozinho.calar(); f.balao = null; },
     viver(eu, agora) {
       const d = Math.hypot(eu.x - f.x, (eu.y - f.y) * 1.3);
-      if (!baixou && d < PERTO_DE_OUVIR) { baixou = true; prepararVozes('F'); }
+      if (!baixou && d < PERTO_DE_OUVIR) { baixou = true; prepararVozes(gravadas[0][0][0]); } // a letra dos códigos dele
       if (eu.local || eu.voo || d > LONGE) f.calar();
       if (falando && agora > livreEm) falando = false; // o trecho acabou
       if (!falando && fila.length) dizer(fila.shift(), agora);
@@ -110,7 +113,7 @@ function criarFilosofo(lugar, altura) {
   function dizer(codigo, agora) {
     livreEm = 0; f.balao = null;
     falar({
-      codigo, altura: 185, repete: true,
+      codigo, altura: tom, repete: true,
       aoComecar: (ms) => { livreEm = performance.now() + ms + FOLGA; },
       legenda: (frase) => {
         f.balao = frase && { linhas: null, texto: frase, ate: Infinity, comVoz: true };
@@ -198,7 +201,7 @@ export function criarRecantos(E, mexidos) {
     arvore: carimbo(170, 200, 85, 186, E, arvoreEntalhada), tambor: carimbo(70, 64, 35, 54, E, corpoDoTambor), magrelo: carimbo(70, 140, 35, 130, E, magrelo),
     porrete: carimbo(76, 140, 38, 122, E, porrete), moto: carimbo(250, 80, 156, 62, E, motoCaida), toco: carimbo(40, 34, 20, 28, E, pedestal),
   };
-  const falantes = { bruto: criarFalante(bruto, 132, FALAS_BRUTO, false), danca: criarFalante(danca, 124, FALAS_DANCA, false), filosofo: criarFilosofo(filosofo, 124) };
+  const falantes = { bruto: criarFalante(bruto, 132, FALAS_BRUTO, false), danca: criarFalanteComVoz(danca, 124, { gravadas: QUEIXAS, tom: 330 }), filosofo: criarFalanteComVoz(filosofo, 124, { gravadas: REFLEXOES, resmungos: RESMUNGOS, tom: 185 }) };
   const novo = (nome, [esq, dir, cima, baixo], desenhar) => { const { x, y } = RECANTOS[nome]; return { y, x0: x - esq, x1: x + dir, y0: y - cima, y1: y + baixo, desenhar(c, t) { c.save(); c.translate(x, y); desenhar(c, t, t && mexidos[nome] ? performance.now() - mexidos[nome] : 1e9); c.restore(); } }; };
 
   const objetos = [

@@ -10,6 +10,7 @@ import { MURAL } from './mapa.js';
 import { carimbo, objeto, poligono, caixa, bola } from './cenario.js';
 import { prepararFoto } from './imagem.js';
 import { tocar } from './som.js';
+import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,7 +46,6 @@ export const criarMuralDaVila = (E) => objeto(carimbo(260, 200, 130, 188, E, des
 // ganchos: token(), organizador() -> pode tirar foto?
 export function criarMural(ganchos) {
   const janela = $('mural'), quadro = $('mural-fotos'), aviso = $('mural-aviso'), perto = $('mural-perto'), foto = $('mural-foto');
-  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const minis = new Map(), grandes = new Map(); // o que já foi baixado não é pedido de novo
   let lista = [], atual = -1, vez = 0;
 

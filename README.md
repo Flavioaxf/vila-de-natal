@@ -13,7 +13,7 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 ## Ligar o Supabase
 
 1. Crie o projeto em supabase.com (plano Free, região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql`, `supabase/05_jogos.sql`, `supabase/06_tabuleiro.sql` e `supabase/08_mural.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida.
+2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql`, `supabase/05_jogos.sql`, `supabase/06_tabuleiro.sql`, `supabase/08_mural.sql` e `supabase/09_final.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida. Se rodar o 03, o 04 ou o 06 de novo, termine com o 09.
 3. Copie `supabase/participantes.exemplo.sql` para `supabase/participantes.sql`, troque os nomes e rode. **O resultado mostra o código de cada pessoa uma única vez**: copie na hora.
 4. Em **Connect**, copie a URL e a *publishable key* para `js/config.js`. Nunca use a *secret key* no site.
 
@@ -21,9 +21,10 @@ Para acrescentar alguém, rode `cadastrar` de novo com o nome novo (quem já exi
 
 ## A noite do dia 27
 
-Quem está marcado como organizador vê um botão vermelho com o próximo passo e o botão **Moderador**, com todas as fases. A ordem: premiação, sorteio na árvore, hora de embrulhar (15 minutos, com "+5 min"), abertura dos presentes e festa livre.
+Quem está marcado como organizador vê um botão vermelho com o próximo passo e o botão **Moderador**, com todas as fases. A ordem: sorteio na árvore, hora de embrulhar (15 minutos, com "+5 min"), abertura dos presentes, premiação, créditos, tabuleiro e festa livre.
 
 - **Antes da festa:** no Moderador, em Premiação, cadastre cada categoria com os indicados, as imagens e quem venceu (no empate, marque todos: cada um sobe com o seu troféu), ou importe todas de um `.json`. As imagens ficam no banco, nunca no repositório.
+- **Créditos:** depois da última categoria, "Passar os créditos" mostra os vencedores, o elenco e a equipe. Quando acabam, o tabuleiro abre sozinho para todos, com as opções marcadas no Moderador. Para não esperar, aperte "Abrir o tabuleiro". Os vencedores só entram se todas as categorias já foram reveladas. A lista da equipe é `EQUIPE`, em `js/noite.js`.
 - **Discurso:** depois de revelar, a tela fica parada até o apresentador apertar "Próxima categoria".
 - **Hora de embrulhar:** quando o último presente chega à árvore, a abertura começa sozinha. Se o tempo acabar antes, o apresentador decide.
 - **Sorteio:** participa quem está na vila na hora. Dá para desmarcar, tirar e incluir pessoas no Moderador.
@@ -60,11 +61,14 @@ No **Moderador**, "Jogar" chama todos que estão na vila e "Treinar" abre só pa
 
 ## Tabuleiro
 
-Um jogo de trilha com 53 casas, num mapa só dele, separado da vila. No **Moderador**, escolha as rodadas e aperte "Abrir o tabuleiro". Cada rodada leva uns 3 minutos.
+Um jogo de trilha com 53 casas e uma largada, num mapa só dele, separado da vila. No **Moderador**, escolha as rodadas e aperte "Abrir o tabuleiro". Cada rodada leva uns 3 minutos.
 
-1. **Saída:** cada pessoa começa na frente da própria casinha, em 14 pontos diferentes da trilha. Assim ninguém sai amontoado.
-2. **Dado:** cada um joga e já sai andando, sem esperar os outros. São 45 segundos para jogar, escolher caminho e comprar. Se o tempo acaba, o boneco segue sozinho; depois de duas rodadas sem jogar, os outros param de esperar por essa pessoa.
-3. **Trilha:** verde dá 3 biscoitos, vermelha tira 3 (o dobro nas duas últimas rodadas), presente é surpresa, trenó leva ao ponto seguinte e o Mamulengo apronta. Passar pela partida dá 5.
+Antes das regras, todos assistem à construção do tabuleiro, por uns 9 segundos (o desenho está em `campo.construir`, em `js/campo.js`).
+
+1. **Largada:** todos começam juntos num terreno cercado, abaixo da trilha. Quem sai não volta: nenhuma casa leva para lá, e as trocas de lugar não usam esse terreno. Na primeira rodada sai uma pessoa por vez, numa fila sorteada, com 35 segundos para cada uma. Quem demora perde a vez, mas ainda pode jogar até a rodada fechar. Em **Vez**, no Moderador, dá para deixar a fila no jogo inteiro ou desligá-la.
+2. **Dado:** fora da fila, cada um joga e já sai andando, sem esperar os outros. São 45 segundos para jogar, escolher caminho e comprar. Se o tempo acaba, o boneco segue sozinho; depois de duas rodadas sem jogar, os outros param de esperar por essa pessoa.
+3. **Trilha:** verde dá 3 biscoitos, vermelha tira 3 (o dobro nas duas últimas rodadas), presente é surpresa, trenó leva ao ponto seguinte, o Mamulengo apronta e a casa laranja chama um evento. Passar pela partida dá 5.
+   - **Eventos:** mexem com todo mundo, um por rodada: chuva de biscoitos, fornada dupla, ventania, ciranda, vaquinha, o Armando fugindo e feira grátis. Para criar outro, acrescente em `EVENTOS`, em `js/trilha.js`.
 4. **Paradas:** são os tapetes entre as casas. Não gastam passo: ao passar por um, o boneco para, a pessoa escolhe e ele anda o que faltava.
    - **Três lojas:** um item no máximo por parada, ou seguir sem comprar. No bolso cabe um item só.
    - **Fogueira:** descansar rende biscoitos, mas a caminhada termina ali.
@@ -73,7 +77,7 @@ Um jogo de trilha com 53 casas, num mapa só dele, separado da vila. No **Modera
 5. **Estrela:** passar pelo Armando com 10 biscoitos compra uma estrela, e com 20, duas. Depois ele muda de casa.
 6. **Minijogo:** um por rodada. Os biscoitos da colocação entram no tabuleiro e também no placar da noite. Começa em até 40 segundos com quem estiver pronto.
 
-No fim saem três prêmios surpresa, cada um valendo uma estrela, e o pódio. Quem chega atrasado entra na rodada seguinte pela faixa do topo. Se algo travar, use **Moderador → Não esperar mais** dentro do tabuleiro.
+No fim saem três prêmios surpresa, cada um valendo uma estrela, e o pódio. Quem jogou ganha moedas para as lojas da vila: 150 para o 1º, 100 para o 2º, 75 para o 3º e 50 para os outros. No empate, os dois recebem o mesmo. Os valores ficam em `tabuleiro_premiar`, no `09_final.sql`, e em `premioDe`, em `js/trilha.js`. Cada partida terminada paga de novo, então zere as moedas depois dos testes. Quem chega atrasado entra na rodada seguinte pela faixa do topo. Se algo travar, use **Moderador → Não esperar mais** dentro do tabuleiro.
 
 - **Regras:** estão todas em `js/trilha.js`, sem nada de tela. Mude ali `PRECO`, `MAXIMO`, `COMECO`, `VOLTA`, `FACES` e `RETA_FINAL`. As casas e os tapetes ficam em `TRECHOS`, e os itens e preços em `ITENS`.
 - **A jogada:** é um texto de algarismos, um para cada escolha (usar o item, por onde ir, o que comprar). `caminhar()` lê esse texto e devolve o passo a passo que a tela mostra.
@@ -81,9 +85,11 @@ No fim saem três prêmios surpresa, cada um valendo uma estrela, e o pódio. Qu
 
 ## Som
 
-Não há arquivos de áudio: `js/som.js` monta cada som com ondas e ruído, e a música são cantigas de Natal em domínio público escritas como notas em `CANTIGAS`. O navegador só libera o som depois do primeiro clique ou toque. A música para durante a premiação, para não atrapalhar os discursos.
+`js/som.js` monta cada som na hora, com ondas e ruído. São gravados apenas as vozes dos personagens (`assets/vozes/`) e a música de fundo (`assets/musica/vila.mp3`), feitas por gente do grupo, e o grito da corneta (`assets/sons/corneta.mp3`). O navegador só libera o som depois do primeiro clique ou toque. A música para durante a premiação, para não atrapalhar os discursos.
 
 - **Som novo:** acrescente em `SONS`, em `js/som.js`. Para tocá-lo num gesto, ponha uma linha em `GESTOS`, `USOS` ou `TOQUES`, em `js/sonoplastia.js`: `[quando em ms, 'nome do som', { vol, tom }]`.
+- **Trocar a música:** ponha outro mp3 no lugar de `assets/musica/vila.mp3`. Se ela ficar alta ou baixa demais, mude `FORCA`, em `js/som.js`.
+- **Trocar o grito da corneta:** ponha outro mp3 no lugar de `assets/sons/corneta.mp3`, com até 3 segundos e sem silêncio no começo. O volume dele é o `0.5` em `corneta`, em `js/som.js`.
 - **Volumes de fábrica:** `PADRAO`, em `js/som.js`. Cada pessoa muda os seus no menu, e a escolha fica guardada no navegador dela.
 
 ## Amigo secreto
@@ -141,7 +147,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/poltrona.js` | A loja de coisas para casa: a barraca, a Tia Poltrona e o quadro que mostra a sua casa |
 | `js/decoracao.js` | O catálogo da casa (parede, piso, tapete, móveis...) e o desenho de cada peça |
 | `js/geek.js` | O desenho das peças geek da casa (o catálogo e os nomes ficam em `decoracao.js`) |
-| `js/som.js` | Fabrica todos os sons e a música na hora, sem arquivo de áudio; volumes |
+| `js/som.js` | Fabrica os sons na hora, toca as vozes e a música gravadas e cuida dos volumes |
 | `js/controles.js` | Joystick, botão de ação e teclas, para a vila e para os jogos |
 | `js/jogos.js` | Apresenta os minijogos: regras, contagem, relógio, resultado e pódio |
 | `js/trilha.js` | As casas, as paradas, os itens e as regras do tabuleiro, só contas |

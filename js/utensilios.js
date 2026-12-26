@@ -77,7 +77,7 @@ export const UTENSILIOS = {
       c.strokeStyle = '#e8b23a'; c.lineWidth = 3;
       for (let i = 0; i < 3; i++) { const k = ((ms - 120) / 520 + i / 3) % 1; c.globalAlpha = (1 - k) * 0.95; c.beginPath(); c.arc(32, 0, 14 + k * 40, -0.55, 0.55); c.stroke(); }
       c.globalAlpha = min(1, (1300 - ms) / 200); c.save(); c.translate(62, -30 + sin(ms / 40) * 1.5); desvira(); c.rotate(-0.08);
-      c.font = '800 19px "DM Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = '#f6ecd8'; c.lineWidth = 5; c.strokeText('FOOOM!', 0, 0); c.fillStyle = '#c8323a'; c.fillText('FOOOM!', 0, 0); c.restore();
+      c.font = '800 19px "DM Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = '#f6ecd8'; c.lineWidth = 5; c.strokeText('FAAAA!', 0, 0); c.fillStyle = '#c8323a'; c.fillText('FAAAA!', 0, 0); c.restore();
       c.globalAlpha = 1;
     },
   },

@@ -16,6 +16,7 @@ import { falar, calarVoz, prepararVozes, aoLegendar, escolherFala } from './voze
 import { CABIDEIRO } from './cabideiro.js';
 import { POLTRONA } from './poltrona.js';
 import { DA_COMODA } from './reliquias.js';
+import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXTO = '"DM Sans", system-ui, sans-serif', TITULO = '"Crimson Text", Georgia, serif';
@@ -164,11 +165,11 @@ function rabisco(c) {
 // As falas são sempre INDIRETAS: descrevem o objeto e nunca explicam a piada nem
 // citam de quem ela é. Quem é do grupo entende sozinho.
 export const REFERENCIAS = [
-  { titulo: 'Papel rabiscado', x: 228, y: 88, desenhar: rabisco, fala: ['Apareceu no balcão hoje cedo. Não vi quem deixou, mas veio cheio de agulha de pinheiro.', 'C13'], falaAchado: ['Então já descobriram de quem é a letra? Eu não pergunto nada.', 'C19'] },
-  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: ['Leitura puxada. Quem começa, começa com um copo de água do lado.', 'C15'] },
-  { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: ['Dois coelhos se casando. Ela está linda, e ele está mais lindo ainda. E nervoso.', 'C19'] },
-  { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: ['Este eu não vendo. Ia pegar mal.', 'C12'] },
-  { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: ['Largaram aqui e nunca mais vieram buscar. O turno começava às seis.', 'C11'] },
+  { titulo: 'Papel rabiscado', x: 228, y: 88, desenhar: rabisco, fala: ['Um papel dobrado, riscado com muita pressa.', 'C23'], falaAchado: ['Então já descobriram de quem é a letra? Eu não pergunto nada.', 'C19'] },
+  { titulo: 'Como pocar até desidratar', x: 62, y: 98, desenhar: livroPocar, fala: ['Um manual completo, de capa azul. O copo da capa está vazio.', 'C24'] },
+  { titulo: 'Dois coelhos', x: 152, y: 98, desenhar: coelhosCasados, fala: ['Dois coelhinhos em cima de um bolo, ela de branco e ele de gravata.', 'C25'] },
+  { titulo: 'Manifesto Comunista', x: 408, y: 98, desenhar: manifesto, fala: ['Um livro vermelho que nunca sai da prateleira.', 'C26'] },
+  { titulo: 'Crachá do Atacadão', x: 498, y: 98, desenhar: cracha, fala: ['Um crachá pendurado num prego, à espera do dono.', 'C27'] },
   ...DA_COMODA,
 ];
 
@@ -202,23 +203,19 @@ const COMODA = {
   // [descrição embaixo da cena, código da gravação]. O que ela diz em voz alta
   // aparece na legenda (LEGENDAS, em vozes.js); a descrição só completa.
   falas: {
-    sobre: { // comentário próprio das poses (indireto, como tudo por aqui)
-      'pose-dramatica': ['Esta vem com um barulho no ar que ninguém sabe de onde sai.', 'C17'],
-      'pose-apontar': ['Uma mão na aba, a outra apontando.', 'C18'],
-      'pose-envergar': ['O último que fez isso ficou assim.', 'C16'],
-      'pose-pouso': ['Linda de ver. Péssima para o joelho.', 'C15'],
-      'pose-voar': ['Fica melhor de capa. A capa é com o Seu Cabideiro.', 'C15'],
-      'pose-teia': ['Gruda em tudo. Depois quem limpa o teto sou eu.', 'C15'],
-      'pose-energia': ['Precisa juntar bastante ar e gritar bem comprido. Não aponte para a loja.', 'C15'],
-      'pose-poder': ['Dizem que demora uns três episódios. Aqui sai em quatro segundos.', 'C18'],
-      'pose-ninja': ['Braço para trás corre mais? Não. Mas quem faz jura que sim.', 'C17'],
-      'pose-t': ['É só ficar parado assim, de braços abertos.', 'C17'],
+    sobre: { // comentário próprio de cada gesto, pose e coisa de segurar (indireto, como tudo por aqui)
+      ...Object.fromEntries(Object.entries({
+        cochilar: 'C32', amor: 'C33', chorar: 'C34', cambalhota: 'C35', confete: 'C36', corneta: 'C37', mao: 'C38',
+        'pose-t': 'C39', 'pose-ninja': 'C40', 'pose-apontar': 'C41', 'pose-dramatica': 'C42', 'pose-envergar': 'C43',
+        'pose-pouso': 'C45', 'pose-teia': 'C46', 'pose-energia': 'C47', 'pose-poder': 'C48',
+      }).map(([id, codigo]) => [id, [(n, m) => `${n}: ${m}.`, codigo]])),
+      'pose-voar': [(n, m) => `${n}: ${m}. A capa é com o Seu Cabideiro.`, 'C44'],
     },
     ola: [[null, 'C01'], [null, 'C02']], volta: [[null, 'C03'], [null, 'C04']], // null: a legenda já diz tudo
-    oferece: ['C05', 'C20', 'C15', 'C17'].map((c) => [(n, m) => `${n} custa ${m}.`, c]), // reações que servem para qualquer item
-    falta: [[(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C06'], [(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C22']],
+    oferece: ['C05', 'C20', 'C15', 'C17', 'C49', 'C50'].map((c) => [(n, m) => `${n} custa ${m}.`, c]), // reações que servem para qualquer item
+    falta: [[(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C06'], [(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C22'], [(n, m, f) => `${n} custa ${m}, e ${f}.`, 'C51']],
     tem: [(n) => `${n} já é seu. Está em Emotes e itens.`, 'C07'],
-    comprou: [[(n) => `${n} é seu! Está em Emotes e itens.`, 'C08'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C09'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C21']],
+    comprou: [[(n) => `${n} é seu! Está em Emotes e itens.`, 'C08'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C09'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C21'], [(n) => `${n} é seu! Está em Emotes e itens.`, 'C52']],
     tchau: [null, 'C10'], espera: [null, 'C20'], // sem balão: só tocam se houver gravação
   },
 };
@@ -243,7 +240,6 @@ function aproximar(c, t, vista, desde) {
 //          usar(onde, { parte: valor, ou null para tirar }) -> deu certo?
 export function criarLoja(ganchos) {
   const janela = $('loja'), lista = $('loja-itens'), botao = $('loja-comprar'), conjunto = $('conjunto');
-  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let loja = COMODA, vista = null, desde = 0, falaAte = 0, cartoes = [], ocupado = false;
   // o que está escolhido: { parte do corpo: id }. Fora do conjunto, só cabe um.
   let provando = {}, jaJuntou = false, mexeu = 0, esperou = false, saldoNaTela = 0, abertura = 0;
@@ -301,6 +297,7 @@ export function criarLoja(ganchos) {
       return li;
     }));
   }
+  const comentadas = new Set(); // itens de que o vendedor já falou nesta visita
   function largar(parte) { delete provando[parte]; vista = null; tocar(loja.sons.tira); pintarEstado(); falarJa(loja.falas.menos); }
 
   function escolher(id) {
@@ -312,7 +309,7 @@ export function criarLoja(ganchos) {
     if (meu) falarJa(falas.tem, nome);
     else if (falta && muitos && k.saldo >= preco) falarJa(falas.apertou);
     else if (k.saldo < preco) falarJa(falas.falta, nome, moedas(preco), preco - k.saldo === 1 ? 'falta 1' : `faltam ${preco - k.saldo}`);
-    else if (falas.sobre?.[id]) falarJa(falas.sobre[id], nome, moedas(preco));
+    else if (falas.sobre?.[id] && !comentadas.has(id)) { comentadas.add(id); falarJa(falas.sobre[id], nome, moedas(preco)); } // o comentário próprio vem uma vez por visita
     else if (muitos && !jaJuntou) { jaJuntou = true; falarJa(falas.juntou, nome, moedas(preco)); }
     else falarJa(falas.oferece, nome, moedas(preco));
   }
@@ -355,7 +352,7 @@ export function criarLoja(ganchos) {
     // soMeus: mostra só o que já comprei (é o botão "Decorar" de dentro de casa)
     abrir(qual, soMeus = false) {
       loja = LOJAS[qual]; prepararVozes(loja.letra);
-      const k = ganchos.carteira(); provando = {}; vista = null; ficha = ''; dica = soMeus ? DICA_CASA : DICA; $('loja-fala').textContent = dica; jaJuntou = false; saldoNaTela = k.saldo;
+      const k = ganchos.carteira(); provando = {}; vista = null; ficha = ''; dica = soMeus ? DICA_CASA : DICA; $('loja-fala').textContent = dica; jaJuntou = false; comentadas.clear(); saldoNaTela = k.saldo;
       $('loja-saldo').textContent = moedas(k.saldo); conjunto.hidden = !loja.conjunto;
       $('loja-titulo').textContent = soMeus ? 'Decorar minha casa' : loja.titulo; $('loja-referencias').replaceChildren(...botoesDasReliquias());
       cartoes = Object.keys(k.precos).filter((id) => loja.vende(id) && (!soMeus || k.itens.has(id))).sort((a, b) => k.precos[a] - k.precos[b]).map((id) => {

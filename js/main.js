@@ -24,6 +24,7 @@ import { volumes, mudarVolume, tocar } from './som.js';
 import { controles, noToque } from './controles.js';
 import { criarJogos, JOGOS } from './jogos.js';
 import { criarTabuleiro } from './tabuleiro.js';
+import { calma, vaiAvisar, mudarCalma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CHAT = 120;
@@ -467,6 +468,7 @@ async function abrirVila() {
       if (vila && !presente && eu.mao) segurar(null);
     },
     aoMudarArvore: atualizarArvore,
+    abrirTabuleiro: () => vila.tabuleiro.comecar(),
   });
   cenario.mamulengo.hora = vila.noite.agora;
   vila.jogos = criarJogos({
@@ -481,9 +483,9 @@ async function abrirVila() {
     token: () => sessao.token, eu: () => sessao.eu, JOGOS, cenario: () => cenario, jogos: () => vila.jogos,
     online: () => [...mundo.pessoas.values()].map(({ id, nome }) => ({ id, nome })),
     enviar(tipo, dados) { vila?.orcamento.gastar(-99); rede.enviar(tipo, dados); },
-    podeAbrir: podeAbrirJogo, aoMudar: aoMudarJogo,
+    podeAbrir: podeAbrirJogo, aoMudar: aoMudarJogo, aoGanhar: carregarCarteira,
   });
-  vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden, jogando, emNeve: (x, y) => temNeve(mapa, x, y) });
+  vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden && !vila.noite.rolando(), jogando, emNeve: (x, y) => temNeve(mapa, x, y) });
   try { cenario.mamulengo.luz = sessionStorage.getItem('vila-lamparina') === String(eu.id); } catch { /* começa sem luz */ }
   rede.entrar(cartao());
   atualizarArvore();
@@ -493,6 +495,7 @@ async function abrirVila() {
   vila.relogio = setInterval(() => { mandarMovimento(); conferirPresenca(); }, 1000);
   $('carregando').hidden = true;
   convidarADeitar();
+  if (vaiAvisar()) { mudarCalma(false); avisar('Este aparelho pede menos animações, mas a vila fica melhor com elas. Se preferir parado, há um botão no menu.'); } // uma vez só
   let antes = performance.now(), voava = false;
   const quadro = (agora) => {
     if (!vila) return;
@@ -506,7 +509,7 @@ async function abrirVila() {
     if (vila.contarMamulengo && vila.orcamento.gastar()) { vila.contarMamulengo = false; rede.enviar('mexer', { id: sessao.eu.id, o: 'mamulengo' }); }
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
     colherMoedas();
-    if (vila.lugar !== cenario || !$('palco').hidden || jogando()) cenario.falantes.filosofo.calar(); // ele não fala por cima da festa
+    if (vila.lugar !== cenario || !$('palco').hidden || jogando()) { cenario.falantes.filosofo.calar(); cenario.falantes.danca.calar(); } // eles não falam por cima da festa
     vila.sonoplastia.quadro(agora);
     if (!$('palco').hidden) { if (loja.aberta()) loja.fechar(); mural.fechar(); } // a premiação começou
     if (vila.jogos.aberto()) vila.jogos.quadro(agora); // o mapa descansa enquanto o jogo está na frente
@@ -572,6 +575,7 @@ function receber(tipo, d) {
   if (tipo === 'mexer') {
     const o = String(d.o), quem = mundo.pessoas.get(id);
     if (o === 'mamulengo') { if (vila.cenario.mamulengo.achado(quem?.nome ?? 'você')) registrar(null, `${quem?.nome ?? 'Alguém'} achou o Mamulengo!`); return; }
+    if (o === SO_MEU) return; // veio de uma versão antiga da vila
     if (o === 'armando' || o === 'pinguim' || Object.hasOwn(ATRACOES, o) || /^p\d{1,3}$/.test(o)) vila.cenario.mexer(o, quem, mundo);
     return;
   }
@@ -699,11 +703,14 @@ function irPara(ponto) {
 }
 
 // Mexe numa atração. Todos veem; pela rede vai só o nome dela.
+// Os fogos são a exceção: tomam a tela inteira e fazem barulho, então cada um solta e vê só os seus.
+const SO_MEU = 'fogos';
 let ultimoToque = 0;
 function mexer(nome) {
   if (!vila.cenario.livre(nome)) { avisar(nome === 'rena' ? 'O trenó está passeando. Já volta!' : 'Espere o céu clarear para soltar mais.'); return; }
   avisar('');
   vila.cenario.mexer(nome, vila.eu, vila.mundo);
+  if (nome === SO_MEU) return;
   if (performance.now() - ultimoToque < 900 || !vila.orcamento.gastar()) return;
   ultimoToque = performance.now();
   vila.rede.enviar('mexer', { id: sessao.eu.id, o: nome });
@@ -788,7 +795,7 @@ const virarPara = (x) => { if (x !== vila.eu.x) vila.eu.dir = x > vila.eu.x ? 1 
 // Nas referências do mapa: ou o personagem puxa assunto, ou quem clicou pensa alto.
 let pensamento = 0;
 function ouvir(nome, { pensa }) {
-  vila.cenario.falantes[nome]?.puxar();
+  if (nome !== 'danca') vila.cenario.falantes[nome]?.puxar(); // ele já respondeu ao toque (cenario.js), e duas vezes pularia uma fala
   if (pensa) vila.mundo.falar(vila.eu, pensa[pensamento++ % pensa.length]);
 }
 
@@ -1007,6 +1014,11 @@ for (const [id, k] of [['som-musica', 'musica'], ['som-sons', 'sons']]) {
 }
 $('som').onclick = $('som-mudo').onclick = () => { mudarVolume({ mudo: !volumes.mudo }); pintarSom(); };
 pintarSom();
+
+// ---------- animações ----------
+const pintarCalma = () => { $('animacoes').textContent = calma ? 'Ligar animações' : 'Reduzir animações'; };
+$('animacoes').onclick = () => { mudarCalma(!calma); pintarCalma(); };
+pintarCalma();
 
 // ---------- tamanho da tela ----------
 // visualViewport é a parte realmente visível: encolhe quando o teclado do

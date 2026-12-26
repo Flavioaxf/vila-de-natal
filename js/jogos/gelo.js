@@ -25,6 +25,7 @@ export const RODADAS = 7;
 const MIRAR = 5000, ESPERAR = 2500, DESLIZAR = 2600, BOLAS = 1500, VOLTA = MIRAR + ESPERAR + DESLIZAR + BOLAS;
 const LARG = 900, ALT = 560, ACHATA = 0.62;            // o gelo é visto de cima, meio de lado
 const RAIO = 25, FORTE = 540, ATRITO = 420, PUXAO = 170; // PUXAO: arrastar isto dá a força máxima
+const PERTO = 0.9; // no celular, o menor tamanho em que o gelo ainda se enxerga bem
 const HEX = 66, FILA = 57, PASSO = 1 / 120, POR_QUADRO = 2, QUADROS = Math.floor(DESLIZAR / 1000 / PASSO / POR_QUADRO);
 const VALE_RODADA = 10, VALE_TOMBO = 5, VALE_ULTIMO = 20, MINIMO = 4; // com menos de 4 pessoas, bonecos completam
 const SOBRA = [0.88, 0.75, 0.61, 0.47, 0.34, 0.23, 0.14]; // quanto do gelo resta depois de cada rodada
@@ -111,7 +112,7 @@ export const gelo = {
   criar(arena) {
     const n = arena.jogadores.length, mesa = criarMesa(arena.sorteador(), n), textos = arena.jogadores.map(() => ''), { eu } = arena;
     const elenco = [...arena.jogadores, ...CONVIDADOS.slice(0, Math.max(0, mesa.total - n)).map(([nome, av]) => ({ nome, avatar: normalizarAvatar(av), cor: '#5b6b66' }))];
-    let conta = jogar(mesa, textos, 0), mira = { x: 0, y: 0 }, mirando = false, segurou = 0, fechada = -1, repetir = 0, feitas = 0, aberta = 0, etapaAntes = '', ouvi = 0, area = null, agora = 0, placarAte = 0;
+    let conta = jogar(mesa, textos, 0), mira = { x: 0, y: 0 }, mirando = false, segurou = 0, fechada = -1, repetir = 0, feitas = 0, aberta = 0, etapaAntes = '', ouvi = 0, area = null, agora = 0, placarAte = 0, camera = null, cameraEm = 0;
     const etapaEm = (t) => { const r = Math.min(RODADAS - 1, Math.floor(Math.max(0, t) / VOLTA)), s = Math.max(0, t) - r * VOLTA; return [r, s, s < MIRAR ? 'mirar' : s < MIRAR + ESPERAR ? 'esperar' : s < MIRAR + ESPERAR + DESLIZAR ? 'deslizar' : 'bolas']; };
     const caiuAntes = (i, r) => conta.gente[i].caiu >= 0 && conta.gente[i].caiu < r;
     const noFim = (t) => conta.fim >= 0 && t >= (conta.fim + 1) * VOLTA - 300;
@@ -157,9 +158,9 @@ export const gelo = {
       todosFora: () => noFim(agora),
 
       desenhar(c, L, A, t) {
-        const e = arena.espaco(), m = encaixar(L, A, LARG, ALT, { esq: e.recorteE, dir: e.recorteD }, A < 450 ? 62 : 34), [r, s, etapa] = etapaEm(t), q = s - MIRAR - ESPERAR, f = conta.filmes[r], parou = conta.fim >= 0 && conta.fim < r;
-        area = { x: m.x + (LARG / 2) * m.z, y: m.y + (ALT / 2 + 12) * m.z, z: m.z }; mar(c, L, A, t);
-        c.save(); c.translate(area.x, area.y); c.scale(m.z, m.z);
+        const e = arena.espaco(), m = encaixar(L, A, LARG, ALT, { esq: e.recorteE, dir: e.recorteD }, A < 450 ? 62 : 34), perto = A < 480 && m.z < PERTO, [r, s, etapa] = etapaEm(t), q = s - MIRAR - ESPERAR, f = conta.filmes[r], parou = conta.fim >= 0 && conta.fim < r;
+        area = { x: m.x + (LARG / 2) * m.z, y: m.y + (ALT / 2 + 12) * m.z, z: m.z }; if (perto) area = acompanhar(L, A, e, m, r, q, parou, t); mar(c, L, A, t);
+        c.save(); c.translate(area.x, area.y); c.scale(area.z, area.z);
         const caindo = q - DESLIZAR, quebrou = !parou && caindo > 600, rr = parou ? conta.fim + 1 : r + (quebrou ? 1 : 0);
         pintarGelo(c, mesa.casas, rr);
         if (!parou && !quebrou) for (const b of mesa.casas) if (b.cai === r) { c.fillStyle = `rgba(214,48,58,${0.56 + 0.16 * Math.sin(t / 170)})`; hexagono(c, b.x, b.y, 0.88); c.fill(); }
@@ -171,8 +172,8 @@ export const gelo = {
           const y = p.y * ACHATA, anda = f && q > 0 && q < DESLIZAR ? f.daVez[i] : null, k = Math.max(0, queda) / 700;
           c.save(); c.translate(p.x, y + k * 46); c.globalAlpha = 1 - k;
           if (k === 0) { c.fillStyle = 'rgba(20,60,90,.25)'; c.beginPath(); c.ellipse(0, 2, 24, 9, 0, 0, 7); c.fill(); if (i === eu) { c.strokeStyle = '#ffd75e'; c.lineWidth = 3.5; c.beginPath(); c.ellipse(0, 2, 30, 13, 0, 0, 7); c.stroke(); } }
-          c.scale(0.5, 0.5); desenharAvatar(c, j.avatar, 0, 0, { t: arena.calma ? 0 : t, semente: i, escala: m.z, sombra: false, dir: anda?.x < 0 ? -1 : 1, inclina: anda ? Math.min(0.35, Math.abs(anda.x) * 0.4) * Math.max(0, 1 - q / 1300) : k * 1.2, emote: k ? { nome: 'comemorar', ms: 300 } : null }); c.restore();
-          if (!k) nomes.push(() => escrever(c, j.nome.slice(0, 12), p.x, y + 17, Math.max(11, 10 / m.z), '#fff', { borda: j.cor }));
+          c.scale(0.5, 0.5); desenharAvatar(c, j.avatar, 0, 0, { t: arena.calma ? 0 : t, semente: i, escala: area.z, sombra: false, dir: anda?.x < 0 ? -1 : 1, inclina: anda ? Math.min(0.35, Math.abs(anda.x) * 0.4) * Math.max(0, 1 - q / 1300) : k * 1.2, emote: k ? { nome: 'comemorar', ms: 300 } : null }); c.restore();
+          if (!k) nomes.push(() => escrever(c, j.nome.slice(0, 12), p.x, y + 17, Math.max(11, 10 / area.z), '#fff', { borda: j.cor }));
           if (g.caiu >= 0 && queda >= 0 && queda < 700) { c.strokeStyle = `rgba(230,247,255,${1 - k})`; c.lineWidth = 4; for (const o of [0.6, 1]) { c.beginPath(); c.ellipse(p.x, y + 16, 60 * k * o + 8, 24 * k * o + 4, 0, 0, 7); c.stroke(); } }
         }
         nomes.forEach((x) => x());
@@ -191,6 +192,19 @@ export const gelo = {
         if (etapa === 'mirar') { const w = Math.min(300, L * 0.4), k = 1 - s / MIRAR; c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.roundRect(L / 2 - w / 2, 72, w, 8, 4); c.fill(); c.fillStyle = k < 0.3 ? '#ff7a6b' : '#ffd75e'; c.beginPath(); c.roundRect(L / 2 - w / 2, 72, Math.max(8, w * k), 8, 4); c.fill(); }
       },
     };
+    // Tela pequena: em vez de mostrar o gelo todo de longe, a câmera chega perto e
+    // vai com a pessoa. Mostra tudo na contagem do começo, depois que ela cai e no fim.
+    function acompanhar(L, A, e, m, r, q, parou, t) {
+      const resta = mesa.casas.filter((b) => b.cai >= r), lado = Math.max(...resta.map((b) => Math.abs(b.x))) + 40, alto = Math.max(...resta.map((b) => Math.abs(b.y))) * ACHATA;
+      const longe = t <= 0 || parou || caiuAntes(eu, r) || meuTombo(t), p = lugar(eu, r, q), topo = 70, meio = (e.recorteE + L - e.recorteD - 84) / 2; // 84: o placar, à direita
+      const z = longe ? m.z : PERTO, meia = (A - topo) / 2 / z;
+      // não passeia além da beirada; se o gelo couber inteiro, fica no meio dele
+      const prende = (v, de, ate) => (de > ate ? (de + ate) / 2 : Math.max(de, Math.min(ate, v)));
+      const alvo = longe ? { x: -42 / z, y: 0, z } : { x: prende(p.x, meio / z - lado, lado - meio / z), y: prende(p.y * ACHATA - 20, meia - alto - 75, alto + 42 - meia), z };
+      const k = camera ? 1 - Math.exp(-Math.min(100, Math.max(0, t - cameraEm)) / 160) : 1; cameraEm = t; camera ??= { ...alvo };
+      for (const c of ['x', 'y', 'z']) camera[c] += (alvo[c] - camera[c]) * k;
+      return { z: camera.z, x: meio - camera.x * camera.z, y: topo + (A - topo) / 2 - camera.y * camera.z };
+    }
     // O placar é pedido a cada quadro: refaz a conta só quando algo mudou.
     function jogarAte(ate) { const chave = `${ate}|${textos.join()}`; if (jogarAte.chave !== chave) { jogarAte.chave = chave; jogarAte.conta = jogar(mesa, textos, ate); } return jogarAte.conta; }
   },

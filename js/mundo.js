@@ -7,6 +7,7 @@ import { rotaDoTreno } from './atracoes.js';
 import { emoteDe } from './emotes.js';
 import { batuque, DURA as BATUQUE } from './batuque.js';
 import { usoDe, criarEfeito, desenharEfeitos, chegadaDaBola } from './utensilios.js';
+import { calma } from './calma.js';
 
 export const VELOCIDADE = 200; // pixels do mundo por segundo
 const PEGADA = 3500; // quanto tempo uma marca dura na neve
@@ -211,6 +212,7 @@ function comprimento(pontos) {
 
 // ---------- câmera e desenho ----------
 export class Tela {
+  get calma() { return calma; }
   // medida(): { width, height }. O tabuleiro usa, porque pode estar girado na página.
   constructor(canvas, medida = () => canvas.getBoundingClientRect()) {
     this.canvas = canvas; this.medida = medida;
@@ -220,7 +222,6 @@ export class Tela {
     this.foco = null; // { x, y, perto }: a câmera larga a pessoa e se aproxima deste ponto
     this.perto = 1;
     this.coberto = () => 0; // no celular em pé: altura do canto direito tapada pelos botões
-    this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.nevasca = criarNevasca(innerWidth < 700 ? 45 : 90);
     this.qualidade = 1; this.ritmo = 16; this.quadros = 0;
     this.ajustar();

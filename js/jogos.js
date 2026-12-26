@@ -31,6 +31,7 @@ import { fuga } from './jogos/fuga.js';
 import { desenho } from './jogos/desenho.js';
 import { presentes } from './jogos/presentes.js';
 import { gelo } from './jogos/gelo.js';
+import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
 export const JOGOS = Object.fromEntries([corrida, pintura, memoria, basquete, fuga, desenho, presentes, gelo].map((j) => [j.id, j]));
@@ -45,7 +46,6 @@ export function sorteador(semente) {
 // ganchos: token(), eu() -> {id, nome, avatar}, online() -> [{id, nome}], enviar(tipo, dados),
 //   podeAbrir(), aoMudar(aberto), noTabuleiro() -> esta partida faz parte do tabuleiro?, aoMudarFase()
 export function criarJogos(ganchos) {
-  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let e = null, vivo = true, diferenca = 0, semBanco = false, emCurso = null, repetir = false, perguntou = 0;
   let partida = null;   // o que está rodando neste aparelho
   let vista = null;     // 'regras' | 'jogo' | 'espera' | 'placar' | null = fechado

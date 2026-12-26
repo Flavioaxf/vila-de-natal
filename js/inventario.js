@@ -9,6 +9,7 @@ import { prepararCanvas } from './opcoes.js';
 import { EMOTES } from './emotes.js';
 import { UTENSILIOS } from './utensilios.js';
 import { tocar, calar } from './som.js';
+import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
 const L = 360, A = 300;
@@ -25,7 +26,6 @@ const salta = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; // passa um po
 // item: { embrulho, onde: 'dentro' | 'mao' | 'arvore' } ou null
 export function abrirInventario(avatar, item, acoes, compras = []) {
   const janela = $('inventario'), canvas = $('inventario-tela');
-  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const madeira = OPCOES.madeira[avatar.madeira];
   luva = (OPCOES.cor[avatar.cor] ?? OPCOES.cor.classica).luva;
   const naMao = item?.onde === 'mao';

@@ -8,7 +8,7 @@
 // Se um aviso se perder, uma pergunta a cada 15 s põe todos em dia.
 
 import { api } from './api.js';
-import { Palco, VENCEU, EMPATE } from './palco.js';
+import { Palco, VENCEU, EMPATE, FINAL } from './palco.js';
 import { criarEditor } from './premios.js';
 import { carregar } from './imagem.js';
 import { normalizarAvatar } from './avatar.js';
@@ -16,18 +16,23 @@ import { normalizarEmbrulho } from './presente.js';
 import { tocar } from './som.js';
 
 const $ = (id) => document.getElementById(id);
-const ETAPAS = { chegada: 'Chegada', premiacao: 'Premiação', sorteio: 'Sorteio na árvore', embrulho: 'Hora de embrulhar', abertura: 'Abertura dos presentes', festa: 'Festa livre' };
+const ETAPAS = { chegada: 'Chegada', sorteio: 'Sorteio na árvore', embrulho: 'Hora de embrulhar', abertura: 'Abertura dos presentes', premiacao: 'Premiação', creditos: 'Créditos e tabuleiro', festa: 'Festa livre' };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 // ganchos (o que a noite pede ao main.js):
 //   token(), nomes() -> apelidos cadastrados, online() -> [{id, nome}], avisarTodos(versao), irPara('casa' | 'arvore' | 'levar'),
-//   emCasa(), presenteOnde() -> null | 'dentro' | 'mao' | 'arvore', aoMudarSorteio(), aoMudarArvore()
+//   emCasa(), presenteOnde() -> null | 'dentro' | 'mao' | 'arvore', aoMudarSorteio(), aoMudarArvore(),
+//   abrirTabuleiro() -> true se abriu
+const EQUIPE = [['Apresentação', 'Armando'], ['Objetos de cena', 'Dona Cômoda'], ['Figurino', 'Seu Cabideiro'], ['Conforto da plateia', 'Tia Poltrona'],
+  ['Dublê de gelo', 'O pinguim'], ['Reflexões', 'Alguém embaixo de uma árvore'], ['Luzes que apagaram sozinhas', 'Não foi o Mamulengo'], ['Vozes e música', 'Gente desta vila']];
+
 export function criarNoite(ganchos) {
   const palco = new Palco();
   let ultimoSegundo = -1, jaCorria = false; // para o tique-taque do fim do tempo
   let e = null, vivo = true, emCurso = null, repetir = false, diferenca = 0;
   let fechado = null;           // cena que a pessoa preferiu esconder
   let tirei = null, abertura = null, cartela = null, ocupado = false;
+  let creditos = null, conduzo = false, fimDosCreditos = 0; // conduzo: fui eu que apertei o botão dos créditos
 
   // ===================== estado =====================
   // Pedidos que chegam durante uma pergunta viram mais uma volta no fim dela.
@@ -49,10 +54,11 @@ export function criarNoite(ganchos) {
 
   function aplicar(novo) {
     const antes = e; e = novo;
-    if (antes && antes.etapa !== e.etapa && e.etapa !== 'premiacao') tocar('anuncio'); // a premiação já tem a sua fanfarra
+    if (antes && antes.etapa !== e.etapa && !['premiacao', 'creditos'].includes(e.etapa)) tocar('anuncio'); // esses dois já têm a sua fanfarra
     diferenca = novo.agora - Date.now(); // relógio do servidor menos o deste aparelho
     if (antes && (antes.sorteio_n !== e.sorteio_n || (e.mudou && !antes.mudou))) { tirei = null; ganchos.aoMudarSorteio(); }
     if (antes && (antes.abertos !== e.abertos || antes.na_arvore !== e.na_arvore || antes.sorteio_n !== e.sorteio_n)) ganchos.aoMudarArvore();
+    if (antes?.etapa === 'creditos' && e.etapa !== 'creditos') { creditos = null; conduzo = false; clearTimeout(fimDosCreditos); }
     // só anima o que aconteceu com a pessoa olhando
     pintar(!!antes && antes.versao !== e.versao);
   }
@@ -83,6 +89,10 @@ export function criarNoite(ganchos) {
       return { ...base, chave: `p${p.n}r`, tipo: 'vencedor', discurso: true, vencedores, legenda: 'E o Armário vai para...',
         depois: empate ? [{ ms: VENCEU, legenda: 'Deu empate!', destaque: true }, { ms: VENCEU + EMPATE, legenda: nomes, destaque: true, juntos: true }] : [{ ms: VENCEU, legenda: nomes, destaque: true }] };
     }
+    if (e.etapa === 'creditos') {
+      if (!creditos) { buscarCreditos(); return { chave: 'creditos0', tipo: 'creditos', discurso: true, linhas: [], rola: 1e9 }; }
+      return { chave: 'creditos', tipo: 'creditos', discurso: true, semPular: true, ...creditos };
+    }
     if (e.etapa === 'sorteio' && e.sorteados) {
       const base = { chave: `s${e.sorteio_n}`, tipo: 'gorro', nomes: ganchos.online().map((p) => p.nome).slice(0, 14), titulo: 'Sorteio do amigo secreto' };
       if (!e.participo) return { ...base, chave: `${base.chave}fora`, legenda: 'Você ficou fora deste sorteio. Fale com um organizador.', aoMostrar: () => { $('palco-acao').hidden = true; } };
@@ -95,7 +105,7 @@ export function criarNoite(ganchos) {
     if (e.etapa === 'abertura') {
       const v = e.vez, sobre = `${e.abertos} de ${plural(e.sorteados, 'presente aberto', 'presentes abertos')}`;
       if (!v) return e.abertos === e.sorteados
-        ? { chave: 'fim', tipo: 'espera', sobre, titulo: 'Todos os presentes foram abertos!', legenda: 'Feliz Natal!' }
+        ? { chave: 'fim', tipo: 'espera', sobre, titulo: 'Todos os presentes foram abertos!', legenda: 'Feliz Natal! E a noite ainda não acabou...' }
         : { chave: 'inicio', tipo: 'espera', titulo: 'Hora de abrir os presentes', legenda: `${e.na_arvore === e.sorteados ? 'Todos os presentes chegaram! ' : ''}Quem entrega dá as dicas, e a galera adivinha para quem é.` };
       const base = { tipo: 'abertura', sobre, de: normalizarAvatar(v.avatar), emb: v.embrulho && normalizarEmbrulho(v.embrulho) };
       if (!v.aberta) return { ...base, chave: `v${v.id}`, titulo: `${v.nome} vai entregar um presente`, legenda: v.embrulho ? 'Para quem será? Dê as dicas no Discord!' : 'O embrulho não ficou pronto, mas as dicas valem! Para quem será?' };
@@ -122,6 +132,33 @@ export function criarNoite(ganchos) {
     if (!vivo) return;
     if (nova?.v === v) { cartela = nova; pintar(true); }
     else setTimeout(() => { if (vivo) atualizar(); }, 1500); // falhou ou a categoria mudou no meio
+  }
+
+  // Os créditos: quem venceu cada categoria, quem está na vila e a "equipe". No fim
+  // deles, o navegador de quem apertou o botão abre o tabuleiro para todo mundo.
+  let buscandoCreditos = false;
+  async function buscarCreditos() {
+    if (buscandoCreditos) return;
+    buscandoCreditos = true;
+    let premios = [];
+    try { premios = (await api.creditosDaNoite(ganchos.token())) ?? []; } catch (erro) { console.warn('Créditos sem os vencedores:', erro.message); }
+    buscandoCreditos = false;
+    if (!vivo || e.etapa !== 'creditos') return;
+    const juntar = new Intl.ListFormat('pt-BR'), cargo = (papel, ...nomes) => [{ papel }, ...nomes.map((nome) => ({ nome }))];
+    const linhas = [{ titulo: 'Armário Awards' },
+      ...premios.filter((p) => p.nomes?.length).flatMap((p) => cargo(p.categoria, juntar.format(p.nomes))),
+      { titulo: 'Elenco' }, ...ganchos.nomes().map((nome) => ({ nome })),
+      { titulo: 'Equipe' }, ...EQUIPE.flatMap(([papel, nome]) => cargo(papel, nome)),
+      { papel: 'Nenhum armário foi arrastado durante a cerimônia.' }];
+    creditos = { linhas, rola: Math.min(50000, 14000 + linhas.length * 480) }; // ms até a última linha sumir
+    pintar(true);
+    if (conduzo) fimDosCreditos = setTimeout(abrirTabuleiro, creditos.rola + FINAL.fim);
+  }
+  // O palco fecha e, em seguida, o tabuleiro chama todos.
+  async function abrirTabuleiro() {
+    clearTimeout(fimDosCreditos);
+    if (!vivo || e.etapa !== 'creditos' || !await agir('etapa', { etapa: 'festa' })) return;
+    if (!await ganchos.abrirTabuleiro()) dizer('O tabuleiro não abriu. Abra pelo Moderador.');
   }
 
   let buscandoAberto = 0;
@@ -179,15 +216,16 @@ export function criarNoite(ganchos) {
   function proximoPasso() {
     const p = e.premio, v = e.vez;
     switch (e.etapa) {
-      case 'chegada': return ['Começar a premiação', 'etapa', { etapa: 'premiacao' }];
+      case 'chegada': return ['Ir para o sorteio', 'etapa', { etapa: 'sorteio' }];
       case 'premiacao':
         if (p && !p.revelado) return ['Revelar vencedor', 'premio_revelar'];
-        return (p?.n ?? 0) < e.premios ? ['Próxima categoria', 'premio_proximo'] : ['Ir para o sorteio', 'etapa', { etapa: 'sorteio' }];
+        return (p?.n ?? 0) < e.premios ? ['Próxima categoria', 'premio_proximo'] : ['Passar os créditos', 'etapa', { etapa: 'creditos' }];
+      case 'creditos': return ['Abrir o tabuleiro', 'tabuleiro'];
       case 'sorteio': return e.sorteados ? ['Hora de embrulhar', 'etapa', { etapa: 'embrulho' }] : ['Sortear...', 'abrir_painel'];
       case 'embrulho': return ['Começar a abertura', 'etapa', { etapa: 'abertura' }];
       case 'abertura':
         if (v && !v.aberta) return ['Abrir o presente', 'vez_abrir'];
-        return e.abertos < e.sorteados ? ['Chamar o próximo', 'vez_proxima'] : ['Liberar a festa', 'etapa', { etapa: 'festa' }];
+        return e.abertos < e.sorteados ? ['Chamar o próximo', 'vez_proxima'] : ['Começar a premiação', 'etapa', { etapa: 'premiacao' }];
       default: return null;
     }
   }
@@ -208,8 +246,8 @@ export function criarNoite(ganchos) {
     for (const b of document.querySelectorAll('#controle button, #painel button')) b.disabled = true;
     try {
       const r = await api.noiteAcao(ganchos.token(), e.versao, acao, dados);
-      if (r.ok) ganchos.avisarTodos();
-      else dizer(r.erro === 'desatualizado' ? 'A noite mudou neste instante. Confira e aperte de novo.' : r.erro);
+      if (r.ok) { ganchos.avisarTodos(); conduzo = dados.etapa === 'creditos'; }
+      else dizer(r.erro === 'Etapa inválida' ? 'Falta rodar o 09_final.sql no Supabase.' : r.erro === 'desatualizado' ? 'A noite mudou neste instante. Confira e aperte de novo.' : r.erro);
       await atualizar();
       // segura os botões até o nome aparecer: um clique a mais pularia o discurso
       if (r.ok && acao === 'premio_revelar') await new Promise((ok) => setTimeout(ok, VENCEU + 1000));
@@ -222,6 +260,7 @@ export function criarNoite(ganchos) {
   $('controle-seguir').onclick = () => {
     const [, acao, dados] = proximoPasso() ?? [];
     if (acao === 'abrir_painel') { abrirPainel(); return; }
+    if (acao === 'tabuleiro') { abrirTabuleiro(); return; }
     if (e.etapa === 'embrulho') {
       const faltam = (e.pessoas ?? []).filter((p) => !p.na_arvore).map((p) => p.nome);
       if (faltam.length && !confirm(`Ainda faltam na árvore: ${faltam.join(', ')}.\n\nComeçar mesmo assim?`)) return;
@@ -330,9 +369,10 @@ export function criarNoite(ganchos) {
 
   return {
     atualizar,
+    rolando: () => !!creditos && palco.cena?.tipo === 'creditos' && palco.tempo < creditos.rola, // a música toca enquanto os nomes passam
     agora: () => Date.now() + diferenca, // o relógio do servidor, igual para todos
     fechar() {
-      vivo = false; clearInterval(segundo); clearInterval(ronda); document.removeEventListener('visibilitychange', aoVoltar);
+      vivo = false; clearTimeout(fimDosCreditos); clearInterval(segundo); clearInterval(ronda); document.removeEventListener('visibilitychange', aoVoltar);
       palco.esconder(); $('painel').close();
       for (const id of ['faixa', 'controle', 'abrir-palco', 'teste-aviso']) $(id).hidden = true;
     },

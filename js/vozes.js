@@ -1,4 +1,4 @@
-// VOZES — as falas dos lojistas e do filósofo, gravadas por gente do grupo.
+// VOZES — as falas dos lojistas, do filósofo e do dançarino, gravadas por gente do grupo.
 //
 // Cada fala tem um código (S01, C05, T12...), o mesmo do documento de dublagem.
 // Para uma gravação entrar no jogo:
@@ -12,7 +12,9 @@
 import { baixarVoz, tocarVoz, conversar, tocar, calar } from './som.js';
 
 const GRAVADAS = ('F01 F02 F03 F04 F05 F06 F07 '
+  + 'Q01 Q01b Q02 Q02b '
   + 'C01 C02 C03 C04 C05 C06 C07 C07b C08 C09 C09b C10 C11 C11b C12 C13 C13b C13c C14 C14b C14c C15 C15b C16 C16b C17 C17b C18 C18b C19 C19b C19c C20 C21 C21b C22 C22b '
+  + 'C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C33b C34 C35 C36 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47 C47b C48 C49 C50 C51 C52 '
   + 'S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28 S29 S30 S31 S32 S33 S34 S35 S36 '
   + 'T01 T02 T03 T04 T05 T06 T07 T08 T09 T10 T11 T12 T13 T14 T15 T15b T16 T16b T17 T17b T18 T18b T19 T20 T21 T22 T23 T24 T25 T26 T27 T28 T29 T30 T31 T32 T33 T34 T35 T36 T37 T38 T39 T40 T41 T42 T43 T44 T45 T46 T47 T48 T49 T50 T51').split(' ').filter(Boolean);
 
@@ -27,6 +29,10 @@ export const prepararVozes = (letra) => { for (const x of GRAVADAS) if (x[0] ===
 // O que é dito em cada gravação, palavra por palavra: [segundo em que começa, frase].
 // Para corrigir uma legenda, basta mudar o texto aqui.
 const LEGENDAS = {
+  Q01: [[0, 'Várias queixas.']],
+  Q01b: [[0, 'Várias queixas.']],
+  Q02: [[0, 'Várias queixas...'], [1.5, 'de você.']],
+  Q02b: [[0, 'Várias queixas...'], [1.5, 'de você.']],
   F01: [[0, 'Veja você:'], [2.3, 'entregaram a coisa mais poderosa do mundo'], [4.9, 'a um sujeitinho descalço,'], [7.6, 'e tudo o que ele queria era voltar para a horta.'], [11.8, 'Isso,'], [13.2, 'meu caro,'], [14.5, 'é liberdade.']],
   F02: [[0, 'Porque livre não é quem pode tudo.'], [3.2, 'Quem pode tudo vira empregado daquilo que pode.'], [7.1, 'Repare que o senhor da torre'], [8.7, 'nunca tirou um dia de férias.']],
   F03: [[0, 'Já o jardineiro,'], [2.3, 'que não era dono de nada,'], [4.4, 'carregou o amigo nas costas,'], [6.7, 'montanha acima,'], [8.6, 'sem ninguém mandar.'], [10.8, 'Só é livre quem poderia ter ficado em casa.']],
@@ -71,6 +77,38 @@ const LEGENDAS = {
   C21b: [[0, 'Ahá!']],
   C22: [[0, 'Ih...'], [1.3, 'Faltou moeda, bem.']],
   C22b: [[0, 'Ih, hoje não vai dar pra levar nada não, bem.']],
+  C23: [[0, 'Apareceu hoje cedo, bem.'], [2.5, 'Não vi quem deixou,'], [4.2, 'mas eu vi que tava cheio de agulha de pinheiro.']],
+  C24: [[0, 'É leitura puxada, bem.'], [2.5, 'Quem começa é bom começar com um copo de água do lado.']],
+  C25: [[0, 'Olha como ela tá linda!'], [2.5, 'Tão os dois se casando.'], [4.2, 'Ele tá uma fofura'], [6.4, 'e bem nervoso.'], [8.4, '(risadinha)']],
+  C26: [[0, 'Esse eu não vendo não, bem.'], [1.9, 'Dá ruim pra mim!']],
+  C27: [[0, 'Bem, o turno começava às seis,'], [3.3, 'mas largaram ali'], [5.2, 'e nunca mais vieram buscar.']],
+  C28: [[0, 'Bem, nessas bolas só encosta craque.'], [3.5, 'Eu só tiro o pó,'], [5.2, 'com muito respeito.']],
+  C29: [[0, 'Ah, tem alguma coisa estranha nesse refrigerante.'], [4.2, 'Eu dei uma cheirada...'], [5.7, 'Não, não gostei.'], [7, 'Fechei, e eu também não faço mais perguntas.']],
+  C30: [[0, 'Eu só vi voando uma vez,'], [2.6, 'e com uma pontaria que ninguém mais esperava,'], [6.2, 'nem mesmo quem tava na frente.']],
+  C31: [[0, 'Isso aí ajuda a pagar o almoço, bem,'], [2.9, 'mas a fila é por sua conta.']],
+  C32: [[0, 'Ah, isso eu uso todo dia depois do almoço, bem.']],
+  C33: [[0, 'Cuidado pra quem você mandar isso, bem!']],
+  C33b: [[0, 'Cuidado para quem você manda isso, bem!']],
+  C34: [[0, 'Ô, bem, você pode chorar à vontade.'], [3.7, 'Pode chorar,'], [5.1, 'só não molha o balcão, por favor.']],
+  C35: [[0, 'Ah, quando eu tinha sua idade, bem,'], [2.8, 'eu também fazia essas coisas.'], [4.9, 'Hoje, só de olhar, eu fico tonta.'], [7.6, '(risadinha)']],
+  C36: [[0, 'É lindo, bem,'], [1.8, 'mas depois quem varre sou eu.'], [4.4, 'Ai, ai.']],
+  C37: [[0, 'Por favor, longe dos ouvidos dessa veinha.']],
+  C38: [[0, 'Ah, com essa aí,'], [1.6, 'todo mundo vai saber qual é seu time de coração.']],
+  C39: [[0, 'É só ficar bem paradinho assim, bem.'], [3.1, 'Confia na velhinha.'], [4.5, 'Eu não sei por quê, mas os jovens adoram.']],
+  C40: [[0, 'Uma vez me disseram que braço pra trás corria mais.'], [3.9, 'É mentira,'], [4.9, 'mas eu acho tão engraçado essas coisas que jovem acredita.']],
+  C41: [[0, 'Uma mão no chapéu e a outra apontando?'], [3, 'Nossa!'], [4.1, 'Quem vê já toma o aviso!']],
+  C42: [[0, 'Eu não sei de onde é que vem esse barulho,'], [2.2, 'mas todo mundo que faz essa pose'], [4, 'sai esse sonzinho muito estranho.']],
+  C43: [[0, 'O último que tentou, bem, fazer essa pose'], [2.7, 'ficou assim até hoje.']],
+  C44: [[0, 'Ah, bem, essa pose faz sucesso quando você usa uma capa.'], [5, 'Infelizmente a veinha aqui não vende,'], [7.1, 'mas o meu primo, o Seu Criado-Mudo, vende.']],
+  C45: [[0, 'Essa pose é tão linda,'], [2.1, 'mas só de ver meu joelho dói!']],
+  C46: [[0, 'Ai, meu Deus, essa pose...'], [1.8, 'Essas fitas grudam em tudo!'], [4.1, 'E depois quem tem que arrumar sou eu!']],
+  C47: [[0, 'Vê só, você junta bastante ar'], [3.2, 'e você vai soltar um grito muito comprido.'], [7, 'Só não aponta pra loja, por favor, pra não quebrar nada.']],
+  C47b: [[0, 'Precisa juntar bastante ar'], [2.6, 'e soltar um grito bem comprido.'], [5.8, 'Só não aponta pra loja!']],
+  C48: [[0, 'Costumam dizer que demora uns três episódios,'], [3.3, 'mas a véia aqui consegue fazer em segundos.']],
+  C49: [[0, 'Gostei!'], [1.4, 'Tem bom gosto.']],
+  C50: [[0, 'Ah, mas isso aí sai bastante também, bem.']],
+  C51: [[0, 'Ah, falta um pouquinho de moeda,'], [2.4, 'mas você junta mais um pouquinho, que logo dá.']],
+  C52: [[0, 'É todinho seu, bem.'], [2.1, 'Depois você vai contar pra véia o que você achou.']],
   S01: [[0, 'Oh là là...'], [1.5, 'Dá pra salvar, mon ami.'], [3.3, 'Escolha uma peça e olhe no espelho.']],
   S02: [[0, 'Entre, mon amour, entre.'], [2.1, 'Alguém precisa cuidar desse visual.']],
   S03: [[0, 'Já vi armários piores, chéri.'], [2.8, 'Não muitos.']],

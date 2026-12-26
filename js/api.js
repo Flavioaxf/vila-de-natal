@@ -40,6 +40,7 @@ const real = {
   presentesDaArvore: (token) => rpc('presentes_da_arvore', { p_token: token }),
   noiteEstado: (token) => rpc('noite_estado', { p_token: token }),
   presenteAberto: (token) => rpc('presente_aberto', { p_token: token }),
+  creditosDaNoite: (token) => rpc('creditos_da_noite', { p_token: token }),
   noiteAcao: (token, versao, acao, dados) => rpc('noite_acao', { p_token: token, p_versao: versao, p_acao: acao, p_dados: dados }),
   listarPremios: (token) => rpc('listar_premios', { p_token: token }),
   salvarPremio: (token, ordem, premio) => rpc('salvar_premio', { p_token: token, p_ordem: ordem, p_premio: premio }),
@@ -65,6 +66,7 @@ const real = {
   tabJogar: (token, n, rodada, rumo) => rpc('tabuleiro_jogar', { p_token: token, p_n: n, p_rodada: rodada, p_rumo: rumo }),
   tabConferir: (token) => rpc('tabuleiro_conferir', { p_token: token }),
   tabPassar: (token, n, passo, estado, jogo) => rpc('tabuleiro_passar', { p_token: token, p_n: n, p_passo: passo, p_estado: estado, p_jogo: jogo }),
+  tabPremiar: (token, n, lugares) => rpc('tabuleiro_premiar', { p_token: token, p_n: n, p_lugares: lugares }),
   tabAcao: (token, acao, dados) => rpc('tabuleiro_acao', { p_token: token, p_acao: acao, p_dados: dados }),
 };
 

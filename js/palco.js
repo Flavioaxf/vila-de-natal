@@ -12,6 +12,7 @@ import { desenharPresente, EMBRULHO } from './presente.js';
 import { prepararCanvas } from './opcoes.js';
 import { desenharTrofeu } from './trofeu.js';
 import { tocar, calar } from './som.js';
+import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
 const FIM = 1e7;
@@ -21,11 +22,14 @@ const suave = (k) => k * k * (3 - 2 * k);
 const quique = (k) => (k >= 1 ? 1 : 1 + 2 ** (-9 * k) * Math.sin((k * 9 - 0.75) * 2.1));
 export const VENCEU = 2600; // em que momento da cena o envelope revela o nome
 export const EMPATE = 1900; // no empate, quanto tempo o suspense dura a mais
+// Depois que os créditos somem: tela preta, a promessa, preto de novo, e a surpresa. Em ms.
+export const FINAL = { promessa: 1300, some: 5000, agora: 6300, fim: 9600 };
 const CORES = ['#c8323a', '#e8b23a', '#f6ecd8', '#3b8a5a', '#5ab4dc'];
 
 // Os sons de cada cena, já no tempo da animação: [ms, som, opções].
-function trilhaDaCena({ tipo, vencedores = [], indicados = [], aberto, tirou, fecharCortina, chave }, calma) {
+function trilhaDaCena({ tipo, vencedores = [], indicados = [], aberto, tirou, fecharCortina, chave, rola }, calma) {
   const empate = vencedores.length > 1, fim = calma ? 0 : VENCEU + (empate ? EMPATE : 0);
+  if (tipo === 'creditos') return rola > 1e6 ? [] : [[0, 'fanfarra', { vol: 0.7 }], [rola + FINAL.promessa, 'suspense', { vol: 0.8 }], [rola + FINAL.agora, 'impacto'], [rola + FINAL.agora, 'explosao', { vol: 0.8 }], [rola + FINAL.agora + 500, 'fanfarra'], [rola + FINAL.agora + 1100, 'aplausos']];
   if (tipo === 'mestre') return [[0, 'cortina'], [900, 'fanfarra', { vol: 0.8 }], [2600, 'aplausos', { vol: 0.7 }]];
   if (tipo === 'vazio') return fecharCortina ? [[0, 'cortina'], [700, 'cortina', { vol: 0.8 }], ...indicados.map((_, i) => [calma ? 0 : 1300 + i * (indicados.length > 5 ? 500 : 900), 'balao', { vol: 1, tom: 1 + i * 0.06 }])] : [];
   if (tipo === 'vencedor') return [...(calma ? [] : [[0, 'rufo', { dura: VENCEU / 1000 - 0.1 }]]), ...(empate && !calma ? [[VENCEU, 'suspense']] : []), [fim, 'fanfarra'], [fim + 900, 'aplausos']];
@@ -36,8 +40,8 @@ function trilhaDaCena({ tipo, vencedores = [], indicados = [], aberto, tirou, fe
 
 export class Palco {
   cena = null; #t0 = 0; #abriu = 0; #cortina = 0; #fechando = false; #antes = 0; #espera = []; #quadro = 0; #sons = [];
+  get calma() { return calma; }
   constructor() {
-    this.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
     new ResizeObserver(() => this.#medir()).observe($('palco-tela'));
   }
   get tempo() { return performance.now() - this.#t0; }
@@ -46,9 +50,9 @@ export class Palco {
   mostrar(cena, animar = true) {
     const nova = cena.chave !== this.cena?.chave;
     if (!this.cena) { this.#abriu = this.#antes = performance.now(); this.#cortina = 0; }
-    this.cena = cena;
+    this.cena = cena; $('palco').dataset.tipo = cena.tipo;
     if (nova) {
-      this.#t0 = performance.now() - (animar && !this.calma ? 0 : FIM);
+      this.#t0 = performance.now() - (animar && (!this.calma || cena.semPular) ? 0 : FIM); // semPular: a cena é só leitura, roda mesmo com menos movimento
       this.#espera.forEach(clearTimeout);
       this.#textos(cena);
       this.#indicados(cena, animar && !this.calma);
@@ -94,6 +98,7 @@ export class Palco {
     this.#quadro = requestAnimationFrame(this.#pintar);
     if (!this.c || !this.cena || $('vila').hidden) return;
     const { c, larg, alt } = this, t = agora - this.#t0;
+    if (this.cena.tipo === 'creditos') { rolarCreditos(c, larg, alt, t, this.cena, this.calma); return; }
     // a área livre entre os textos é medida no HTML; a cena se encaixa nela
     const area = $('palco-cena').getBoundingClientRect(), base = $('palco').getBoundingClientRect();
     const z = Math.min(area.width / 360, area.height / 265, 2.1), chao = area.bottom - base.top - 12;
@@ -140,6 +145,47 @@ function retrato({ imagem, avatar }) {
   const cv = document.createElement('canvas'), c = prepararCanvas(cv, 150, 150);
   if (avatar) boneco(c, avatar, 75, 142, 1.12); else desenharTrofeu(c, 75, 132, 0.68);
   return cv;
+}
+
+// ---------- créditos ----------
+// A lista sobe de uma vez e, no preto que sobra, vem o recado final em duas batidas.
+const TITULO = '"Crimson Text", serif', TEXTO = '"DM Sans", sans-serif';
+function rolarCreditos(c, larg, alt, t, { linhas, rola }, calma) {
+  c.fillStyle = '#060807'; c.fillRect(0, 0, larg, alt);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const x = larg / 2, cabe = larg * 0.88;
+  if (t < rola) {
+    const z = Math.min(1.35, Math.max(0.62, alt / 720)), altura = (l) => (l.titulo ? 132 : l.papel ? 50 : 36) * z;
+    const total = linhas.reduce((s, l) => s + altura(l), 0);
+    let y = alt - (t / rola) * (total + alt);
+    for (const l of linhas) {
+      const h = altura(l), base = y + h - 18 * z; y += h;
+      if (base < -40 || base > alt + 40) continue;
+      c.globalAlpha = Math.min(1, Math.max(0, Math.min(base, alt - base) / (alt * 0.14))); // some perto das bordas
+      if (l.titulo) { c.fillStyle = '#f2cc5c'; c.font = `600 ${52 * z}px ${TITULO}`; }
+      else if (l.papel) { c.fillStyle = '#d9a9a0'; c.font = `500 ${17 * z}px ${TEXTO}`; }
+      else { c.fillStyle = '#f6ecd8'; c.font = `700 ${25 * z}px ${TEXTO}`; }
+      c.fillText(l.titulo ?? l.papel ?? l.nome, x, base, cabe);
+    }
+    c.globalAlpha = 1;
+    return;
+  }
+  const q = t - rola, letra = Math.min(76, larg * 0.07, alt * 0.14);
+  if (q > FINAL.promessa && q < FINAL.some + 700) {
+    c.globalAlpha = Math.min(suave(trecho(q, FINAL.promessa, 900)), 1 - trecho(q, FINAL.some, 700));
+    c.fillStyle = '#f6ecd8'; c.font = `600 ${letra}px ${TITULO}`; c.fillText('Armário Awards retornará...', x, alt / 2, cabe); c.globalAlpha = 1;
+  }
+  if (q < FINAL.agora) return;
+  const d = q - FINAL.agora, bate = calma ? 1 : suave(trecho(d, 0, 170)), treme = calma || d > 700 ? 0 : (1 - d / 700) * 9;
+  c.save(); c.translate(x + Math.sin(d / 17) * treme, alt / 2 + Math.cos(d / 13) * treme);
+  const raio = Math.hypot(larg, alt), luz = c.createRadialGradient(0, 0, 0, 0, 0, raio * 0.6); luz.addColorStop(0, '#c8323a'); luz.addColorStop(1, '#3a0d14');
+  c.fillStyle = luz; c.fillRect(-larg, -alt, larg * 2, alt * 2);
+  c.fillStyle = 'rgba(242,204,92,.14)'; // raios que saem do meio
+  for (let i = 0; i < 14; i++) { const a = (i * Math.PI) / 7 + (calma ? 0 : d / 9000); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * raio, Math.sin(a) * raio); c.lineTo(Math.cos(a + 0.2) * raio, Math.sin(a + 0.2) * raio); c.fill(); }
+  c.fillStyle = '#f6ecd8'; c.font = `600 ${letra * 0.9}px ${TITULO}`; c.fillText('...e será', 0, -letra * 1.25, cabe);
+  const k = 2.6 - 1.6 * bate; c.scale(k, k); c.font = `700 ${letra * 2.3}px ${TITULO}`; c.lineJoin = 'round'; c.lineWidth = letra * 0.22; c.strokeStyle = '#4a0f16'; c.strokeText('AGORA!', 0, letra * 0.45, cabe); c.fillStyle = '#f7cf63'; c.fillText('AGORA!', 0, letra * 0.45, cabe);
+  c.restore();
+  if (!calma && d < 260) { c.fillStyle = `rgba(255,246,220,${0.75 * (1 - d / 260)})`; c.fillRect(0, 0, larg, alt); }
 }
 
 // ---------- teatro ----------
@@ -202,9 +248,8 @@ function confete(c, t) {
     c.save(); c.translate(x, y); c.rotate(vai * 4 + i); c.fillStyle = CORES[i % 5]; c.fillRect(-3.5, -2, 7, 4 * Math.abs(Math.cos(vai * 5 + i)) + 0.5); c.restore();
   }
 }
-const CALMA = matchMedia('(prefers-reduced-motion: reduce)');
 function boneco(c, av, x, y, k, extra = {}) {
-  c.save(); c.translate(x, y); c.scale(k, k); desenharAvatar(c, av, 0, 0, { escala: 4, t: CALMA.matches ? 0 : performance.now(), semente: x / 50, ...extra }); c.restore();
+  c.save(); c.translate(x, y); c.scale(k, k); desenharAvatar(c, av, 0, 0, { escala: 4, t: calma ? 0 : performance.now(), semente: x / 50, ...extra }); c.restore();
 }
 function estrela(c, x, y, r) {
   c.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + (i * Math.PI) / 5; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }

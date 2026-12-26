@@ -88,10 +88,10 @@ function valeAlmoco(c) { // encostado num copo de talheres
 
 // ---------- quem guarda o quê ----------
 export const DA_COMODA = [ // na prateleira de baixo
-  { titulo: 'Bola de vôlei', x: 50, y: 186, desenhar: bolaDeVolei, fala: ['Só os craques encostam nesta bola. Eu apenas tiro o pó, e com muito respeito.', 'C14'] },
-  { titulo: 'Refrigerante', x: 116, y: 186, desenhar: refrigerante, fala: ['Tem algo diferente nesse refri. Eu cheirei, tampei de volta e não faço perguntas.', 'C13'] },
-  { titulo: 'Pedra arremessada', x: 418, y: 186, desenhar: pedra, fala: ['Voou uma vez só, e com uma pontaria que ninguém esperava. Nem quem estava na frente.', 'C18'] },
-  { titulo: 'Vale-almoço', x: 502, y: 186, desenhar: valeAlmoco, fala: ['Ajuda a pagar o almoço. A fila continua por sua conta.', 'C11'] },
+  { titulo: 'Bola de vôlei', x: 50, y: 186, desenhar: bolaDeVolei, fala: ['Uma bola de vôlei num suporte de campeão.', 'C28'] },
+  { titulo: 'Refrigerante', x: 116, y: 186, desenhar: refrigerante, fala: ['Uma garrafa sem marca, com a tampa bem apertada.', 'C29'] },
+  { titulo: 'Pedra arremessada', x: 418, y: 186, desenhar: pedra, fala: ['Uma pedra comum, guardada numa almofada.', 'C30'] },
+  { titulo: 'Vale-almoço', x: 502, y: 186, desenhar: valeAlmoco, fala: ['Um vale-almoço encostado num copo de talheres.', 'C31'] },
 ];
 export const DO_CABIDEIRO = [
   { titulo: 'Cueca de queijo', x: 52, y: 98, desenhar: cuecaDeQueijo, fala: ['Uma cueca amarela, cheia de furinhos, começando a derreter.', 'S35'] },

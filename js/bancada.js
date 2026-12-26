@@ -10,6 +10,7 @@ import { desenharGavetinha, desenharBraco } from './gavetinha.js';
 import { desenharAvatar } from './avatar.js';
 import { prepararImagem, carregar } from './imagem.js';
 import { tocar } from './som.js';
+import { calma } from './calma.js';
 
 const $ = (id) => document.getElementById(id);
 const PASSOS = [
@@ -27,7 +28,7 @@ const elastico = (k) => (k >= 1 ? 1 : 1 + 2 ** (-9 * k) * Math.sin((k * 9 - 0.75
 
 class Animador {
   #fila = [];
-  constructor(valores) { this.v = valores; this.rapido = matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  constructor(valores) { this.v = valores; this.rapido = calma; }
   por(nome, valor) { this.#fila = this.#fila.filter((a) => a.nome !== nome); this.v[nome] = valor; }
   // leva v[nome] até "alvo" em "ms", começando daqui a "espera"
   ir(nome, alvo, ms, espera = 0, curva = suave) {
