@@ -27,6 +27,7 @@ import { controles, noToque } from './controles.js';
 import { criarJogos, JOGOS } from './jogos.js';
 import { criarTabuleiro } from './tabuleiro.js';
 import { calma, vaiAvisar, mudarCalma } from './calma.js';
+import { criarEntrada } from './entrada.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CHAT = 120;
@@ -46,8 +47,9 @@ function mostrar(tela) {
 }
 
 // ===================== ENTRADA =====================
+const portas = criarEntrada();
 async function iniciar() {
-  mostrar('entrada');
+  mostrar('entrada'); portas.ligar();
   $('demo-dica').hidden = !modoDemo;
   $('entrada-erro').textContent = '';
   $('entrar').disabled = true;
@@ -79,8 +81,16 @@ $('form-entrada').addEventListener('submit', async (ev) => {
   $('entrar').disabled = true;
   try {
     const r = await api.entrar(Number($('nome').value), $('codigo').value);
-    if (r.ok) { $('codigo').value = ''; await aoEntrar(r); }
-    else { $('entrada-erro').textContent = ERROS[r.erro] ?? 'Não deu para entrar.'; $('codigo').select(); }
+    if (r.ok) {
+      await portas.abrir();
+      $('codigo').value = '';
+      const entrando = aoEntrar(r); // a tela seguinte já aparece aqui, por baixo do clarão
+      portas.fechar();
+      await entrando;
+    } else {
+      $('entrada-erro').textContent = ERROS[r.erro] ?? 'Não deu para entrar.';
+      $('codigo').select(); portas.errou(r.erro === 'codigo' ? 'Esse aí não abriu.' : 'Calma, espera um pouquinho.');
+    }
   } catch (e) {
     console.error(e);
     $('entrada-erro').textContent = 'A conexão falhou. Tente de novo.';
@@ -1177,5 +1187,4 @@ visualViewport?.addEventListener('resize', ajustarTela);
 ajustarTela();
 new ResizeObserver(() => { if (vila && !$('vila').hidden) vila.tela.ajustar(); }).observe($('tela'));
 
-pintar($('entrada-avatar'), 150, 190, 1.5, AVATAR_PADRAO);
 iniciar();

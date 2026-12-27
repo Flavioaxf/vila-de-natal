@@ -15,23 +15,41 @@
 </head>
 <body>
 
-  <!-- 1. Entrada -->
+  <!-- 1. Entrada: o armário na neve. O bilhete com o formulário fica preso nas portas -->
   <main id="entrada" class="cartaz">
-    <div class="pisca" aria-hidden="true"></div>
+    <canvas id="entrada-ceu" aria-hidden="true"></canvas>
     <div class="entrada-conteudo">
-      <canvas id="entrada-avatar" class="mascote" aria-hidden="true"></canvas>
-      <h1>Vila de Natal</h1>
-      <form id="form-entrada">
-        <label for="nome">Quem é você?</label>
-        <select id="nome" required><option value="">Carregando...</option></select>
-        <label for="codigo">Código de 4 dígitos</label>
-        <input id="codigo" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" title="4 números">
-        <p id="demo-dica" class="dica" hidden>Demonstração: o código é 0000. Abra outra aba para ver duas pessoas.</p>
-        <p id="entrada-erro" class="erro" role="alert"></p>
-        <button id="entrar" class="principal">Entrar na vila</button>
-      </form>
+      <div class="porteiro" aria-hidden="true">
+        <p id="entrada-fala">Boa noite! Quem chegou?</p>
+        <canvas id="entrada-avatar"></canvas>
+      </div>
+      <div class="guarda-roupa">
+        <div class="gr-topo"><h1>Vila de Natal</h1></div>
+        <div class="gr-vao">
+          <canvas id="entrada-dentro" aria-hidden="true"></canvas>
+          <div class="gr-porta" aria-hidden="true"></div>
+          <div class="gr-porta" aria-hidden="true"></div>
+          <form id="form-entrada">
+            <div class="campo">
+              <label for="nome">Quem é você?</label>
+              <select id="nome" required><option value="">Carregando...</option></select>
+            </div>
+            <div class="campo">
+              <label for="codigo">Código de 4 dígitos</label>
+              <div class="codigo">
+                <input id="codigo" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" title="4 números">
+                <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+              </div>
+            </div>
+            <p id="demo-dica" class="dica" hidden>Demonstração: o código é 0000. Abra outra aba para ver duas pessoas.</p>
+            <p id="entrada-erro" class="erro" role="alert"></p>
+            <button id="entrar" class="principal">Entrar na vila</button>
+          </form>
+        </div>
+      </div>
     </div>
   </main>
+  <div id="clarao" aria-hidden="true"></div>
 
   <!-- 2. Montar o armário -->
   <main id="armario" class="cartaz" hidden>

@@ -145,6 +145,7 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/poses.js` | As poses de corpo inteiro que a Dona Cômoda vende |
 | `js/gestos.js` | Os emotes mais novos, que a Dona Cômoda vende (dedo do meio, subir de nível, travou...) |
 | `js/juntos.js` | Os emotes de dupla e trio: a pose de cada um e o que é desenhado entre eles |
+| `js/entrada.js` | A primeira tela: o cenário de noite, o Armando que reage e as portas que se abrem |
 | `js/silencio.js` | De quem, e se dos emotes, esta pessoa não quer ouvir o som |
 | `js/roupas.js` | O desenho das roupas do armário |
 | `js/premios.js` | O editor de categorias do Moderador |

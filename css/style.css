@@ -24,25 +24,86 @@ input, select { border: 0; background: var(--creme); color: var(--verde); paddin
 /* ---------- entrada, armário e aviso ---------- */
 .cartaz { height: var(--altura); overflow-y: auto; display: grid; padding: 48px 20px 32px;
   background: radial-gradient(120% 60px at 50% 100%, #e8f0ec 98%, transparent) no-repeat bottom / 100% 60px local, var(--verde); }
-.entrada-conteudo { width: min(100%, 340px); margin: auto; display: grid; gap: 18px; text-align: center; }
-.mascote { width: 150px; height: 190px; margin: 0 auto -6px; }
-#form-entrada { display: grid; gap: 8px; text-align: left; }
-#form-entrada label { font-weight: 500; }
-#form-entrada select { margin-bottom: 8px; }
-#codigo { font-size: 1.5rem; letter-spacing: .5em; text-align: center; font-weight: 700; padding-left: .5em; }
-#entrar { margin-top: 8px; }
+
+/* a entrada: --movel é a largura do armário; --armando, o tamanho do boneco */
+#entrada { --movel: 440px; --armando: 1; position: relative; overflow-x: hidden; grid-template-columns: minmax(0, 1fr); padding: 56px 16px 74px; background: linear-gradient(#06140f, #123829 45%, #3b7560 78%, #f4faf7 78%); }
+#entrada-ceu { position: fixed; inset: 0 0 auto; width: 100%; pointer-events: none; }
+.entrada-conteudo { position: relative; width: min(100%, var(--movel)); margin: auto auto 0; }
+.porteiro { position: absolute; right: calc(100% + 6px); bottom: -22px; width: calc(220px * var(--armando)); z-index: 1; }
+#entrada-avatar { display: block; width: 100%; aspect-ratio: 220 / 240; }
+#entrada-fala { position: relative; width: max-content; max-width: 236px; margin: 0 auto 2px; padding: 9px 15px; border-radius: 16px; background: var(--creme); color: var(--verde); font-weight: 700; line-height: 1.25; text-align: center; box-shadow: 0 6px 18px rgb(4 16 11 / .35); }
+#entrada-fala::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 16px; height: 16px; margin-left: -8px; background: inherit; rotate: 45deg; border-radius: 0 0 4px 0; }
+
+/* o armário: cornija com a placa, vão com as duas portas e os pés */
+.guarda-roupa { position: relative; padding: 0 12px 14px; border-radius: 8px 8px 4px 4px; background: linear-gradient(90deg, #6a3f22, #8a5630 6%, #8a5630 94%, #5e371d); box-shadow: 0 24px 50px rgb(4 16 11 / .45); }
+.guarda-roupa::before, .guarda-roupa::after { content: ""; position: absolute; bottom: -14px; width: 46px; height: 16px; background: #4a2b16; border-radius: 0 0 10px 10px; }
+.guarda-roupa::before { left: 14px; } .guarda-roupa::after { right: 14px; }
+.gr-topo { position: relative; margin: 0 -26px; padding: 20px 18px 16px; text-align: center; border-radius: 16px 16px 6px 6px; background: linear-gradient(#a56a3e, #7b4a2a 82%, #5a3820 82%); }
+.gr-topo::before { content: ""; position: absolute; inset: -17px -8px auto; height: 36px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 36' preserveAspectRatio='none'%3E%3Cpath d='M4 20C2 10 12 9 26 8 60 2 96 3 130 6c40-7 86-6 122-2 44-5 92-3 126 3 34-3 66-2 82 3 14 1 18 5 16 12-4 8-14 6-22 4-12 0-14 9-28 9s-16-10-32-10-22 3-40 3-20 8-34 7-16-9-36-9-34 3-52 2-20 8-36 8-18-9-38-9-30 2-46 2-18 7-32 6-16-8-34-7-18 9-32 8-14-3-12-8z' fill='%23dcebe4'/%3E%3Cpath d='M4 17C2 8 12 7 26 6 60 0 96 1 130 4c40-7 86-6 122-2 44-5 92-3 126 3 34-3 66-2 82 3 14 1 18 5 16 11-4 7-14 5-22 3-12 0-14 9-28 9s-16-10-32-10-22 3-40 3-20 8-34 7-16-9-36-9-34 3-52 2-20 8-36 8-18-9-38-9-30 2-46 2-18 7-32 6-16-8-34-7-18 9-32 8-14-3-12-8z' fill='%23fff'/%3E%3C/svg%3E") 0 0 / 100% 100%; }
+.gr-topo h1 { font-size: 3.5rem; color: var(--creme); text-shadow: 0 2px 0 #4a2b16; white-space: nowrap; }
+.gr-vao { position: relative; margin-top: 10px; padding: 34px 44px 38px; perspective: 1300px; background: #1c1008; }
+#entrada-dentro { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gr-porta { position: absolute; inset: 0 50% 0 0; transform-origin: left;
+  background: linear-gradient(#0000, #0000) padding-box, linear-gradient(100deg, #b37748, #9a6238); box-shadow: inset -2px 0 0 #5a3820, inset 0 0 0 1px rgb(60 30 12 / .4); }
+.gr-porta::before { content: ""; position: absolute; inset: 14px; border-radius: 6px; border: 3px solid #7b4a2a; box-shadow: inset 0 3px 8px rgb(60 30 12 / .45), 0 1px 0 rgb(255 220 170 / .25); background: linear-gradient(#0000 49.4%, #7b4a2a 49.4% 50.6%, #0000 50.6%), rgb(70 36 14 / .16); }
+.gr-porta::after { content: ""; position: absolute; right: 7px; top: 47%; width: 9px; height: 34px; border-radius: 5px; background: linear-gradient(90deg, #f2cc5c, #b98420); box-shadow: 0 2px 3px rgb(40 20 8 / .5); }
+.gr-porta + .gr-porta { inset: 0 0 0 50%; transform-origin: right; box-shadow: inset 1px 0 0 #c98a58, inset 0 0 0 1px rgb(60 30 12 / .4); }
+.gr-porta + .gr-porta::after { right: auto; left: 7px; }
+
+/* o bilhete, preso por uma tachinha */
+#form-entrada { position: relative; display: grid; gap: 16px; padding: 30px 24px 24px; border-radius: 6px; background: #fbf4e6; color: var(--verde); box-shadow: 0 1px 0 #fff inset, 0 10px 24px rgb(40 18 6 / .5); transform-origin: 50% 0; }
+#form-entrada::before { content: ""; position: absolute; left: 50%; top: 9px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f08a86, var(--vermelho) 45%, #8f1f27); box-shadow: 0 3px 4px rgb(40 18 6 / .4); }
+.campo { display: grid; gap: 6px; min-width: 0; }
+.campo label { font-weight: 700; }
+#nome, .codigo span { background: #fff; border: 2px solid #cdb891; border-radius: 10px; }
+#nome { appearance: none; min-height: 50px; padding: 0 40px 0 14px; font-weight: 500; text-overflow: ellipsis; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23123829' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center / 12px; }
+#nome:hover, .codigo:hover span { border-color: #a98d5c; }
+#nome:focus-visible, .codigo span.vez { outline: 0; border-color: var(--verde); box-shadow: 0 0 0 3px rgb(232 178 58 / .65); }
+.codigo { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.codigo span { display: grid; place-items: center; height: 56px; font: 600 2rem/1 var(--titulo); }
+#codigo { position: absolute; inset: 0; z-index: 1; height: 100%; opacity: 0; cursor: text; }
+#form-entrada .erro { color: #a11d27; font-weight: 500; }
+#form-entrada .dica { color: #6b4a2a; }
+#entrar { min-height: 52px; font-size: 1.08rem; box-shadow: 0 4px 0 #8f1f27; }
+#entrar:active:not(:disabled) { translate: 0 3px; box-shadow: 0 1px 0 #8f1f27; }
+
+/* código certo: o bilhete cai, as portas abrem e a tela entra pela luz (1,5 s ao todo) */
+#clarao { position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; background: #fff3d2; transition: opacity .7s; }
+#clarao.cheio { opacity: 1; transition: opacity .45s 1.05s ease-in; }
+#entrada.abrindo { overflow: hidden; pointer-events: none; }
+.abrindo #form-entrada { animation: bilhete-cai .55s cubic-bezier(.5, 0, .9, .5) forwards; }
+.abrindo .gr-porta { transform: rotateY(-128deg); transition: transform .8s .3s cubic-bezier(.4, 0, .2, 1); }
+.abrindo .gr-porta + .gr-porta { transform: rotateY(128deg); }
+.abrindo .guarda-roupa { scale: 2.4; transition: scale .95s .62s cubic-bezier(.7, 0, .9, .6); transform-origin: 50% 62%; }
+.abrindo .porteiro { opacity: 0; transition: opacity .3s .85s; }
+@keyframes bilhete-cai { 15% { transform: rotate(-5deg); opacity: 1; } to { transform: translateY(120%) rotate(16deg); opacity: 0; } }
+
+@media (max-width: 960px), (max-height: 620px) { #entrada { --movel: 400px; --armando: .75; } }
+@media (max-width: 820px) and (orientation: portrait) { /* celular em pé: o Armando sobe no armário */
+  #entrada { --movel: 372px; --armando: .56; padding: 26px 24px 46px; }
+  .porteiro { position: relative; right: auto; bottom: -5px; display: flex; align-items: center; width: auto; margin-left: -8px; }
+  #entrada-avatar { flex: none; width: calc(220px * var(--armando)); }
+  #entrada-fala { order: 1; flex: 0 1 auto; width: auto; margin: 0 0 18px; font-size: .95rem; }
+  #entrada-fala::after { left: -6px; bottom: 50%; margin: 0 0 -8px; border-radius: 0 0 0 4px; }
+  .guarda-roupa { padding: 0 8px 10px; }
+  .gr-topo { margin: 0 -14px; padding: 16px 8px 12px; } .gr-topo h1 { font-size: 2.6rem; }
+  .gr-vao { padding: 22px 20px 26px; }
+  #form-entrada { padding: 28px 18px 18px; gap: 13px; }
+}
+@media (orientation: landscape) and (max-height: 520px) { /* celular deitado: os dois campos lado a lado */
+  #entrada { --movel: 520px; --armando: .62; padding: 24px 16px 30px; }
+  .entrada-conteudo { translate: min(66px, (100vw - var(--movel)) / 2 - 24px) 0; }
+  .porteiro { right: calc(100% + 2px); bottom: -14px; } #entrada-fala { max-width: 140px; font-size: .9rem; padding: 6px 11px; }
+  .gr-topo { padding: 14px 8px 9px; } .gr-topo::before { height: 26px; } .gr-topo h1 { font-size: 2rem; }
+  .gr-vao { margin-top: 6px; padding: 14px 26px 16px; }
+  #form-entrada { grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 24px 18px 14px; } #form-entrada > :not(.campo) { grid-column: 1 / -1; }
+  #nome, .codigo span { height: 46px; min-height: 46px; } #entrar { min-height: 44px; }
+}
 
 textarea { display: block; width: 100%; margin-top: 6px; border: 0; padding: 10px 14px; background: var(--creme); color: var(--verde); resize: vertical; }
 .alerta { background: var(--dourado); color: #2a1d14; font-weight: 500; padding: 10px 14px; border-radius: 10px; }
-
-/* fio de pisca-pisca: quatro bolinhas repetidas */
-.pisca { position: fixed; inset: 0 0 auto; height: 26px;
-  background:
-    radial-gradient(circle at 25px 15px, #ff5a5a 6px, transparent 6.5px) 0 0 / 200px 26px,
-    radial-gradient(circle at 75px 15px, #ffd24a 6px, transparent 6.5px) 0 0 / 200px 26px,
-    radial-gradient(circle at 125px 15px, #5ad0ff 6px, transparent 6.5px) 0 0 / 200px 26px,
-    radial-gradient(circle at 175px 15px, #7dff8a 6px, transparent 6.5px) 0 0 / 200px 26px,
-    linear-gradient(#0b2419, #0b2419) 0 9px / 100% 2px no-repeat; }
 
 .armario-conteudo { width: min(100%, 860px); margin: auto; display: grid; gap: 28px; grid-template-columns: 240px 1fr; align-items: center; padding-bottom: 40px; }
 .armario-previa { display: grid; justify-items: center; text-align: center; align-content: center; gap: 12px; }
