@@ -24,7 +24,11 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 //   emCasa(), presenteOnde() -> null | 'dentro' | 'mao' | 'arvore', aoMudarSorteio(), aoMudarArvore(),
 //   abrirTabuleiro() -> true se abriu
 const EQUIPE = [['Apresentação', 'Armando'], ['Objetos de cena', 'Dona Cômoda'], ['Figurino', 'Seu Cabideiro'], ['Conforto da plateia', 'Tia Poltrona'],
-  ['Dublê de gelo', 'O pinguim'], ['Reflexões', 'Alguém embaixo de uma árvore'], ['Luzes que apagaram sozinhas', 'Não foi o Mamulengo'], ['Vozes e música', 'Gente desta vila']];
+  ['Dublê de gelo', 'O pinguim'], ['Reflexões', 'Alguém embaixo de uma árvore'], ['Luzes que apagaram sozinhas', 'Não foi o Mamulengo']];
+// Quem emprestou a voz e quem fez a música: [personagem ou papel, nome]. Com o nome
+// vazio (''), a linha não aparece nos créditos.
+const VOZES = [['Dona Cômoda', 'Marina Ívina'], ['Seu Cabideiro', 'Alan Vicente'], ['Tia Poltrona', 'Júlia Isabela'], ['O Filósofo', 'Hígor Vinícius'], ['O dançarino', 'Ian Sarinho']];
+const MUSICA = [['Tema da vila', 'Vinicius Gomes']];
 
 export function criarNoite(ganchos) {
   const palco = new Palco();
@@ -145,12 +149,13 @@ export function criarNoite(ganchos) {
     buscandoCreditos = false;
     if (!vivo || e.etapa !== 'creditos') return;
     const juntar = new Intl.ListFormat('pt-BR'), cargo = (papel, ...nomes) => [{ papel }, ...nomes.map((nome) => ({ nome }))];
+    const parte = (titulo, lista) => [{ titulo }, ...lista.filter(([, nome]) => nome).flatMap(([papel, nome]) => cargo(papel, nome))];
     const linhas = [{ titulo: 'Armário Awards' },
       ...premios.filter((p) => p.nomes?.length).flatMap((p) => cargo(p.categoria, juntar.format(p.nomes))),
       { titulo: 'Elenco' }, ...ganchos.nomes().map((nome) => ({ nome })),
-      { titulo: 'Equipe' }, ...EQUIPE.flatMap(([papel, nome]) => cargo(papel, nome)),
+      ...parte('Vozes', VOZES), ...parte('Música original', MUSICA), ...parte('Equipe', EQUIPE),
       { papel: 'Nenhum armário foi arrastado durante a cerimônia.' }];
-    creditos = { linhas, rola: Math.min(50000, 14000 + linhas.length * 480) }; // ms até a última linha sumir
+    creditos = { linhas, rola: Math.min(60000, 14000 + linhas.length * 480) }; // ms até a última linha sumir
     pintar(true);
     if (conduzo) fimDosCreditos = setTimeout(abrirTabuleiro, creditos.rola + FINAL.fim);
   }
