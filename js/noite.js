@@ -8,12 +8,12 @@
 // Se um aviso se perder, uma pergunta a cada 15 s põe todos em dia.
 
 import { api } from './api.js';
-import { Palco, VENCEU, EMPATE, FINAL } from './palco.js';
+import { Palco, VENCEU, EMPATE, CARTAO, FINAL } from './palco.js';
 import { criarEditor } from './premios.js';
 import { carregar } from './imagem.js';
 import { normalizarAvatar } from './avatar.js';
 import { normalizarEmbrulho } from './presente.js';
-import { tocar } from './som.js';
+import { tocar, SOME_NOS_CREDITOS } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 const ETAPAS = { chegada: 'Chegada', sorteio: 'Sorteio na árvore', embrulho: 'Hora de embrulhar', abertura: 'Abertura dos presentes', premiacao: 'Premiação', creditos: 'Créditos e tabuleiro', festa: 'Festa livre' };
@@ -255,7 +255,7 @@ export function criarNoite(ganchos) {
       else dizer(r.erro === 'Etapa inválida' ? 'Falta rodar o 09_final.sql no Supabase.' : r.erro === 'desatualizado' ? 'A noite mudou neste instante. Confira e aperte de novo.' : r.erro);
       await atualizar();
       // segura os botões até o nome aparecer: um clique a mais pularia o discurso
-      if (r.ok && acao === 'premio_revelar') await new Promise((ok) => setTimeout(ok, VENCEU + 1000));
+      if (r.ok && acao === 'premio_revelar') await new Promise((ok) => setTimeout(ok, VENCEU + CARTAO + 800));
       return r.ok;
     } catch (erro) { console.error(erro); dizer('A conexão falhou. Tente de novo.'); return false; }
     finally { ocupado = false; for (const b of document.querySelectorAll('#controle button, #painel button')) b.disabled = false; }
@@ -374,7 +374,7 @@ export function criarNoite(ganchos) {
 
   return {
     atualizar,
-    rolando: () => !!creditos && palco.cena?.tipo === 'creditos' && palco.tempo < creditos.rola, // a música toca enquanto os nomes passam
+    rolando: () => !!creditos && palco.cena?.tipo === 'creditos' && palco.tempo < creditos.rola - SOME_NOS_CREDITOS, // a música toca enquanto os nomes passam e some junto com os últimos
     agora: () => Date.now() + diferenca, // o relógio do servidor, igual para todos
     fechar() {
       vivo = false; clearTimeout(fimDosCreditos); clearInterval(segundo); clearInterval(ronda); document.removeEventListener('visibilitychange', aoVoltar);

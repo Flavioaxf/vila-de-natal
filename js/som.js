@@ -53,6 +53,12 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (!ctx) return; girarDisco(); if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {}); });
   document.addEventListener('click', (ev) => { if (ev.isTrusted && ev.target.closest?.('button, summary, .opcao, .botao') && !ev.target.closest('#loja-itens, #conjunto')) tocar('clique'); }); // as peças das lojas têm som próprio
 }
+// Leva o volume em linha reta de um valor a outro, em "dura" segundos: é a subida e a descida
+// das músicas. O "de" vem de quem chama porque nem todo navegador sabe dizer o valor de agora.
+function rampa(param, de, valor, dura, espera = 0) {
+  const t = ctx.currentTime; param.cancelScheduledValues(t);
+  param.setValueAtTime(de, t); param.setValueAtTime(de, t + espera); param.linearRampToValueAtTime(valor, t + espera + dura);
+}
 function suave(param, valor, s = 0.4) { param.cancelScheduledValues(ctx.currentTime); param.setTargetAtTime(valor, ctx.currentTime, s / 3); }
 function aplicarVolumes() { if (!ctx) return; suave(saida.gain, volumes.mudo ? 0 : 1, 0.1); suave(efeitos.gain, volumes.sons ** 1.5, 0.1); suave(trilha.gain, volumes.musica ** 1.5 * 0.8, 0.1); }
 export function mudarVolume(o) { Object.assign(volumes, o); try { localStorage.setItem('vila-som', JSON.stringify(volumes)); } catch { /* vale até recarregar */ } aplicarVolumes(); girarDisco(); }
@@ -200,7 +206,7 @@ function gravacao(t, url, vol) {
 }
 
 // ---------- tocar ----------
-const LONGOS = { corneta: 3, dramatica: 4.4, rufo: 3, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4, brisa: 2.6 }; // segundos até poder desmontar
+const LONGOS = { corneta: 3, dramatica: 4.4, rufo: 5, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4, brisa: 2.6 }; // segundos até poder desmontar
 const ultimos = new Map(); let soando = 0;
 // Devolve o canal do som, para quem precisar interromper com calar().
 export function tocar(nome, { vol = 1, pan = 0, em = 0, tom: altura = 1, dura } = {}) {
@@ -264,7 +270,7 @@ function girarDisco() {
     if (!disco) criarDisco();
     clearTimeout(parando); parando = 0;
     if (disco.paused) disco.play().then(() => { destravado = true; }, () => {}); // recusado? O próximo toque na tela tenta de novo
-  } else if (disco && !disco.paused && !parando) parando = setTimeout(() => { parando = 0; disco.pause(); }, document.hidden ? 0 : 1200); // dá tempo de o volume descer
+  } else if (disco && !disco.paused && !parando) parando = setTimeout(() => { parando = 0; disco.pause(); }, document.hidden ? 0 : descida * 1000 + 300); // dá tempo de o volume descer
 }
 function criarDisco() {
   disco = new Audio(MUSICA); disco.loop = true; disco.preload = 'auto';
@@ -300,25 +306,36 @@ function notinha(t, n) { // n: a contagem de notinhas desde o começo
   if (i % 4 === 0) tom(t, 120, 0.14, { vol: 0.4, ate: 45, sobe: 0.002 });
   if (i % 8 === 4 || (c === 7 && i > 11)) chiado(t, 0.09, { f: 1900, q: 0.7, vol: 0.16, sobe: 0.002 });
 }
-let correria = null; // { g, relogio, fim } enquanto toca
+// Ela chega crescendo e vai embora diminuindo: além do volume, um filtro abre os agudos
+// na chegada e os fecha na saída, como se a banda se aproximasse e depois se afastasse.
+const CHEGA = 1.8, VAI = 3.6;
+let correria = null; // { g, filtro, relogio, fim } enquanto toca
 export function frenesi(sim) {
   if (!sim) {
-    if (!correria) return; const { g, relogio, fim } = correria; correria = null; clearInterval(relogio); clearTimeout(fim);
-    suave(g.gain, 0, 0.7); setTimeout(() => g.disconnect(), 1500); return;
+    if (!correria) return; const { g, filtro, relogio, fim, forte, desde } = correria; correria = null; clearTimeout(fim);
+    rampa(g.gain, forte * min(1, (ctx.currentTime - desde) / CHEGA), 0, VAI); filtro.frequency.cancelScheduledValues(ctx.currentTime); filtro.frequency.setTargetAtTime(500, ctx.currentTime, VAI / 3);
+    setTimeout(() => { clearInterval(relogio); g.disconnect(); }, VAI * 1000 + 200); // as notas continuam até o volume chegar a zero
+    entrada = { espera: VAI * 0.5, dura: 4 }; return; // a música da vila entra quando esta já está indo embora
   }
   if (correria || !ligado()) return;
-  const g = ctx.createGain(); g.gain.value = volumes.musica ** 1.5 * 1.6; g.connect(saida);
+  const g = ctx.createGain(), filtro = ctx.createBiquadFilter(); g.gain.value = 0; filtro.type = 'lowpass'; filtro.frequency.value = 500; filtro.connect(g).connect(saida);
+  const forte = volumes.musica ** 1.5 * 1.6; rampa(g.gain, 0, forte, CHEGA); filtro.frequency.setTargetAtTime(18000, ctx.currentTime, CHEGA / 2);
   let n = 0, t = ctx.currentTime + 0.05;
-  const tocarMais = () => { const antes = canal; canal = g; if (t < ctx.currentTime) t = ctx.currentTime + 0.05; for (; t < ctx.currentTime + 0.35; t += BATIDA) notinha(t, n++); canal = antes; };
-  correria = { g, relogio: setInterval(tocarMais, 120), fim: setTimeout(() => frenesi(false), 40000) }; tocarMais(); // nunca passa de 40 s, mesmo que o tabuleiro não abra
+  const tocarMais = () => { const antes = canal; canal = filtro; if (t < ctx.currentTime) t = ctx.currentTime + 0.05; for (; t < ctx.currentTime + 0.35; t += BATIDA) notinha(t, n++); canal = antes; };
+  correria = { g, filtro, forte, desde: ctx.currentTime, relogio: setInterval(tocarMais, 120), fim: setTimeout(() => frenesi(false), 40000) }; tocarMais(); // nunca passa de 40 s, mesmo que o tabuleiro não abra
 }
 
+export const SOME_NOS_CREDITOS = 4000; // em ms: quanto a música leva para sumir no fim dos nomes
 // O clima do lugar: [volume da música, abafado em quantos Hz, vento]
-const CLIMAS = { vila: [1, 18000, 0.1], casa: [0.75, 1500, 0.012], cabana: [0, 700, 0.2], palco: [0, 18000, 0], jogo: [1, 18000, 0], mudo: [0, 18000, 0] };
+const CLIMAS = { vila: [1, 18000, 0.1], casa: [0.75, 1500, 0.012], cabana: [0, 700, 0.2], creditos: [1, 18000, 0], palco: [0, 18000, 0], jogo: [1, 18000, 0], mudo: [0, 18000, 0] };
 let clima = 'mudo', aplicado = '', tocandoTrilha = false;
+let entrada = null, descida = 0.9; // entrada: { espera, dura } de uma subida especial, em segundos
 export function mudarClima(novo) {
-  clima = novo; if (correria) novo = 'mudo'; if (!ctx || aplicado === novo) return; aplicado = novo; // a correria toca sozinha
-  const [vol, corte, v] = CLIMAS[novo]; tocandoTrilha = vol > 0;
-  suave(climaDaTrilha.gain, vol, 0.9); suave(filtroDaTrilha.frequency, corte, 0.7); suave(vento.gain, v, 1);
+  clima = novo; if (correria) novo = 'mudo'; if (!ctx || aplicado === novo) return; // a correria toca sozinha
+  const creditos = novo === 'creditos' || aplicado === 'creditos', de = CLIMAS[aplicado]?.[0] ?? 0; aplicado = novo; // nos créditos, a música chega e sai bem devagar
+  const [vol, corte, v] = CLIMAS[novo]; tocandoTrilha = vol > 0; descida = creditos ? SOME_NOS_CREDITOS / 1000 : 0.9;
+  if (vol && entrada) rampa(climaDaTrilha.gain, de, vol, entrada.dura, entrada.espera); else if (creditos) rampa(climaDaTrilha.gain, de, vol, descida); else suave(climaDaTrilha.gain, vol, 0.9);
+  if (vol) entrada = null;
+  suave(filtroDaTrilha.frequency, corte, 0.7); suave(vento.gain, v, 1);
   girarDisco();
 }

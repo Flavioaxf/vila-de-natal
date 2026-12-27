@@ -591,7 +591,7 @@ export function criarTabuleiro(ganchos) {
     const passeio = t < 900 ? 1 : t < 7200 ? 0.5 + 0.5 * Math.cos(((t - 900) / 6300) * Math.PI * 2) : 1; // da largada até o topo, e de volta
     tela.foco = t < 7000 ? { x: campo.largura / 2, y: TERRENO.y - 1150 * (1 - passeio), perto: cheio } : { x: TERRENO.x, y: TERRENO.y - 30, perto: 1 };
     const casas = CASAS.filter((_, i) => quandoCasa(i) <= t).length; if (casas !== obra.n) { obra.n = casas; if (casas % 2) tocar('madeira', { vol: 0.22, tom: 0.8 + casas * 0.012 }); }
-    if (t > 7300 && !obra.gente) { obra.gente = true; avisar('Todos na largada!', 'Depois de sair, ninguém volta.'); tocar('fanfarra', { vol: 0.8 }); pintarAcoes(); }
+    if (t > 7300 && !obra.gente) { obra.gente = true; avisar('Todos na largada!', 'Depois de sair, ninguém volta.'); tocar('fanfarra', { vol: 0.8 }); pintarAcoes(); frenesi(false); } // a música some enquanto o povo aparece
     if (obra.gente) ids().forEach((id, i) => { const p = mundo.pessoas.get(id); if (p?.oculto && t > 7300 + i * 90) { p.oculto = false; voando.push({ neve: true, x: p.x, y: p.y, t0: agora }); tocar('balao', { vol: 0.3, tom: 0.9 + i * 0.05 }); } });
     if (t > OBRA.fim) { acabarObra(); arrumar(true); }
   }

@@ -90,6 +90,8 @@ No fim saem três prêmios surpresa, cada um valendo uma estrela, e o pódio. Qu
 
 - **Som novo:** acrescente em `SONS`, em `js/som.js`. Para tocá-lo num gesto, ponha uma linha em `GESTOS`, `USOS` ou `TOQUES`, em `js/sonoplastia.js`: `[quando em ms, 'nome do som', { vol, tom }]`.
 - **Trocar a música:** ponha outro mp3 no lugar de `assets/musica/vila.mp3`. Se ela ficar alta ou baixa demais, mude `FORCA`, em `js/som.js`.
+- **Passagem entre as músicas:** `CHEGA` e `VAI`, em `js/som.js`, são os segundos que a música frenética leva para crescer e para sumir. `SOME_NOS_CREDITOS` é a descida da música no fim dos créditos.
+- **Tempo do envelope:** em `js/palco.js`, `VENCEU` é quando o cartão mostra o nome e `CARTAO`, quanto ele fica na tela. `LACRE`, `ABA`, `SAI` e `VIRA` são os passos da abertura.
 - **Trocar o grito da corneta:** ponha outro mp3 no lugar de `assets/sons/corneta.mp3`, com até 3 segundos e sem silêncio no começo. O volume dele é o `0.5` em `corneta`, em `js/som.js`.
 - **Trocar a música da pose dramática:** ponha outro mp3 no lugar de `assets/sons/pose-dramatica.mp3`, com 4,2 segundos, o tempo da pose. O volume é o `0.55` em `dramatica`, em `js/som.js`. Ela para se a pessoa andar.
 - **Volumes de fábrica:** `PADRAO`, em `js/som.js`. Cada pessoa muda os seus no menu, e a escolha fica guardada no navegador dela.

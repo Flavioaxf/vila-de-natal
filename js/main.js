@@ -485,7 +485,7 @@ async function abrirVila() {
     enviar(tipo, dados) { vila?.orcamento.gastar(-99); rede.enviar(tipo, dados); },
     podeAbrir: podeAbrirJogo, aoMudar: aoMudarJogo, aoGanhar: carregarCarteira,
   });
-  vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden && !vila.noite.rolando(), jogando, emNeve: (x, y) => temNeve(mapa, x, y) });
+  vila.sonoplastia = criarSonoplastia({ mundo, eu, cenario, lugar: () => vila.lugar, palcoAberto: () => !$('palco').hidden, rolando: () => vila.noite.rolando(), jogando, emNeve: (x, y) => temNeve(mapa, x, y) });
   try { cenario.mamulengo.luz = sessionStorage.getItem('vila-lamparina') === String(eu.id); } catch { /* começa sem luz */ }
   rede.entrar(cartao());
   atualizarArvore();

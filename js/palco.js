@@ -20,8 +20,9 @@ const FIM = 1e7;
 const trecho = (t, de, dura) => Math.min(1, Math.max(0, (t - de) / dura));
 const suave = (k) => k * k * (3 - 2 * k);
 const quique = (k) => (k >= 1 ? 1 : 1 + 2 ** (-9 * k) * Math.sin((k * 9 - 0.75) * 2.1));
-export const VENCEU = 2600; // em que momento da cena o envelope revela o nome
-export const EMPATE = 1900; // no empate, quanto tempo o suspense dura a mais
+export const VENCEU = 4600; // em que momento da cena o cartão do envelope mostra o nome
+export const CARTAO = 1700; // quanto tempo o nome fica no cartão antes de a pessoa subir ao palco
+export const EMPATE = 1900; // no empate, quanto tempo o cartão fica (é o suspense)
 // Depois que os créditos somem, em ms: tela preta, a promessa pedaço por pedaço, um
 // preto mais comprido e a surpresa, com a música que só para quando o tabuleiro está pronto.
 export const FINAL = { some: 8400, agora: 12000, fim: 15400 };
@@ -34,7 +35,7 @@ function trilhaDaCena({ tipo, vencedores = [], indicados = [], aberto, tirou, fe
   if (tipo === 'creditos') return rola > 1e6 ? [] : [[0, 'fanfarra', { vol: 0.7 }], ...PROMESSA.map(([em, texto]) => (texto === '.' ? [rola + em, 'tique', { vol: 0.9, tom: 0.6 }] : [rola + em, 'baque', { vol: 0.8 }])), [rola + FINAL.agora, 'baque'], [rola + FINAL.agora, 'impacto'], [rola + FINAL.agora, 'explosao', { vol: 0.8 }]];
   if (tipo === 'mestre') return [[0, 'cortina'], [900, 'fanfarra', { vol: 0.8 }], [2600, 'aplausos', { vol: 0.7 }]];
   if (tipo === 'vazio') return fecharCortina ? [[0, 'cortina'], [700, 'cortina', { vol: 0.8 }], ...indicados.map((_, i) => [calma ? 0 : 1300 + i * (indicados.length > 5 ? 500 : 900), 'balao', { vol: 1, tom: 1 + i * 0.06 }])] : [];
-  if (tipo === 'vencedor') return [...(calma ? [] : [[0, 'rufo', { dura: VENCEU / 1000 - 0.1 }]]), ...(empate && !calma ? [[VENCEU, 'suspense']] : []), [fim, 'fanfarra'], [fim + 900, 'aplausos']];
+  if (tipo === 'vencedor') return [...(calma ? [] : [[0, 'rufo', { dura: VENCEU / 1000 - 0.1 }], [LACRE, 'estouro', { vol: 0.45 }], [ABA, 'papel'], [SAI, 'pano', { vol: 0.8 }], [VIRA, 'sopro']]), ...(empate && !calma ? [[VENCEU, 'suspense']] : []), [fim, 'fanfarra'], [fim + 900, 'aplausos']];
   if (tipo === 'gorro') return tirou ? [[0, 'papel'], [calma ? 0 : 700, 'achado', { vol: 0.8 }]] : /fora$/.test(chave) ? [] : [[0, 'cortina', { vol: 0.5 }], ...[900, 1700, 2500, 3300].map((em) => [em, 'papel']), [4600, 'brilho']];
   if (tipo === 'abertura') return aberto ? [[0, 'rasgar'], [600, 'papel'], [calma ? 0 : 2400, 'fanfarra', { vol: 0.8 }], [calma ? 900 : 3300, 'aplausos', { vol: 0.8 }]] : [[0, 'guizo'], [220, 'guizo'], [440, 'brilho']];
   return [[0, 'brilho']];
@@ -63,7 +64,7 @@ export class Palco {
       this.#fechando = !!cena.fecharCortina && animar && !this.calma;
       // "depois" troca o texto na hora certa da animação, para não dar spoiler
       this.#espera = [cena.depois ?? []].flat().map((d) => setTimeout(() => this.#textos({ ...cena, ...d }), Math.max(0, d.ms - this.tempo)));
-      // a música frenética entra logo depois do estrondo, e o tabuleiro a desliga quando fica pronto
+      // a música frenética entra logo depois do estrondo, e o tabuleiro a faz sumir quando fica pronto
       if (animar && cena.tipo === 'creditos' && cena.rola < 1e6) this.#espera.push(setTimeout(() => frenesi(true), cena.rola + FINAL.agora + 260));
     }
     if ($('palco').hidden) { $('palco').hidden = false; this.#medir(); }
@@ -302,6 +303,74 @@ function empatados(c, t, gente, agora, largura) {
   });
 }
 
+// ---------- o envelope ----------
+// Em ms desde o começo da cena: o lacre quebra, a aba gira para trás, o envelope desce
+// e deixa o cartão no ar, e o cartão vira. O nome fica de frente em VENCEU.
+const LACRE = 1500, ABA = 1800, SAI = 2500, VIRA = VENCEU - 280;
+const EW = 190, EH = 122, CW = 168, CH = 104; // tamanho do envelope e do cartão
+const forma = (c, cor, ...pontos) => { c.beginPath(); for (const [x, y] of pontos) c.lineTo(x, y); c.closePath(); c.fillStyle = cor; c.fill(); };
+// Escreve no maior tamanho que couber; nome comprido vira duas linhas.
+function nomeNoCartao(c, nome) {
+  const medida = (texto, corpo) => { c.font = `700 ${corpo}px ${TITULO}`; return c.measureText(texto).width; };
+  let linhas = [nome]; const cabe = CW - 34, palavras = nome.split(' ');
+  if (medida(nome, 24) > cabe && palavras.length > 1) { // corta onde as duas linhas ficam mais parecidas
+    const cortes = palavras.slice(1).map((_, i) => [palavras.slice(0, i + 1).join(' '), palavras.slice(i + 1).join(' ')]);
+    linhas = cortes.reduce((a, b) => (Math.max(...b.map((l) => medida(l, 24))) < Math.max(...a.map((l) => medida(l, 24))) ? b : a));
+  }
+  const maior = Math.max(...linhas.map((l) => medida(l, 24))), corpo = Math.max(11, Math.min(linhas.length > 1 ? 27 : 34, (24 * cabe) / maior));
+  c.font = `700 ${corpo}px ${TITULO}`; c.fillStyle = '#123829'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  linhas.forEach((l, i) => c.fillText(l, 0, (i - (linhas.length - 1) / 2) * corpo * 1.05 + 1, cabe));
+}
+function envelope(c, t, nome, some) {
+  const aba = suave(trecho(t, ABA, 650)), desce = suave(trecho(t, SAI, 900)), vira = suave(trecho(t, VIRA, 560));
+  const chega = quique(trecho(t, 0, 600)), nervoso = t < LACRE ? Math.sin(t / 22) * Math.min(3.5, t / 380) : 0;
+  const fora = suave(trecho(t, some - 260, 260)); // o cartão sai de cena
+  c.save(); c.translate(nervoso, -112); c.rotate(nervoso * 0.008); c.scale(chega, chega);
+
+  // O envelope tem quatro camadas: a aba aberta e o forro ficam ATRÁS do cartão; o bolso
+  // da frente e a aba fechada, na FRENTE. É isso que faz o cartão parecer estar dentro.
+  const caido = desce * desce * 150, some1 = 1 - trecho(t, SAI + 350, 500);
+  // a aba gira na dobra: a altura vai de 1 (fechada) a -1 (aberta), e passa por 0 de perfil
+  const giro = Math.cos(aba * Math.PI), desenharAba = () => {
+    const ponta = -EH / 2 + 74 * giro * (giro < 0 ? 0.92 : 1);
+    forma(c, giro > 0 ? '#f2cc5c' : '#a3212d', [-EW / 2, -EH / 2], [EW / 2, -EH / 2], [9, ponta - 5 * giro], [-9, ponta - 5 * giro]);
+    if (giro > 0) { c.fillStyle = `rgba(90,56,10,${0.35 * (1 - giro)})`; c.fill(); }
+    c.strokeStyle = '#b8892e'; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+  };
+  const camada = (faz) => { if (some1 <= 0) return; c.save(); c.globalAlpha = some1; c.translate(0, caido); c.rotate(desce * 0.1); faz(); c.restore(); };
+  camada(() => {
+    if (giro <= 0) desenharAba();
+    c.fillStyle = '#8f1c27'; c.beginPath(); c.roundRect(-EW / 2, -EH / 2, EW, EH, 5); c.fill(); // o forro
+  });
+
+  // o cartão: parado no ar enquanto o envelope desce; cresce, treme e vira
+  if (aba > 0.3) {
+    const perto = suave(trecho(t, SAI + 500, 700)), k = (1 + 0.32 * perto) * (1 - fora), lado = Math.cos(vira * Math.PI);
+    const ansia = t > SAI + 1200 && t < VIRA ? Math.sin(t / 20) * 1.6 : 0;
+    c.save(); c.translate(ansia, 4 - 16 * desce - 90 * fora); c.scale(k * Math.max(0.02, Math.abs(lado)), k);
+    if (perto) { c.fillStyle = `rgba(0,0,0,${0.22 * perto})`; c.beginPath(); c.roundRect(-CW / 2 + 4, -CH / 2 + 6, CW, CH, 5); c.fill(); }
+    c.fillStyle = lado > 0 ? '#1d5a41' : '#fff8e8'; c.beginPath(); c.roundRect(-CW / 2, -CH / 2, CW, CH, 5); c.fill();
+    c.strokeStyle = '#e8b23a'; c.lineWidth = 2; c.strokeRect(-CW / 2 + 7, -CH / 2 + 7, CW - 14, CH - 14);
+    if (lado > 0) desenharTrofeu(c, 0, 36, 0.5); else nomeNoCartao(c, nome);
+    c.restore();
+  }
+
+  camada(() => {
+    forma(c, '#e8b23a', [-EW / 2, -EH / 2], [0, 6], [EW / 2, -EH / 2], [EW / 2, EH / 2], [-EW / 2, EH / 2]); // o bolso
+    c.strokeStyle = '#b8892e'; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+    c.beginPath(); c.moveTo(-EW / 2, EH / 2); c.lineTo(-8, 2); c.moveTo(EW / 2, EH / 2); c.lineTo(8, 2); c.stroke();
+    if (giro > 0) desenharAba();
+  });
+  // o lacre de cera: inteiro, depois duas metades que caem para os lados
+  const q = trecho(t, LACRE, 800);
+  if (q < 1) for (const s of [-1, 1]) {
+    c.save(); c.globalAlpha = 1 - q * q; c.translate(s * 46 * q, 12 - 34 * q + 130 * q * q); c.rotate(s * q * 2.4);
+    forma(c, '#c8323a', ...Array.from({ length: 13 }, (_, i) => { const a = -Math.PI / 2 + (i / 12) * Math.PI, r = 15 + (i % 2) * 1.6; return [s * Math.cos(a) * r, Math.sin(a) * r]; }), [3, 8], [-3, 2], [3, -6]); // a rachadura é a mesma dos dois lados: juntas, as metades se encaixam
+    c.restore();
+  }
+  c.restore();
+}
+
 // ---------- as cenas ----------
 const CENAS = {
   // Só o Armando esperando.
@@ -312,25 +381,15 @@ const CENAS = {
   // O Armando abre a cerimônia com o troféu na mão.
   mestre(c, t, cena, agora) { boneco(c, AVATAR_PADRAO, 0, Math.abs(Math.sin(agora / 900)) * -2, 1.75, { trofeu: true }); },
 
-  // O envelope treme e abre; quem venceu sobe ao palco com o troféu e fica ali,
-  // no microfone, pelo tempo que o discurso durar. No empate, o papel do envelope
-  // segura o suspense por mais um instante e cada um entra na sua vez.
+  // O envelope se abre, o cartão vira e mostra o nome; aí quem venceu sobe ao palco
+  // com o troféu e fica ali, no microfone, pelo tempo que o discurso durar. No empate,
+  // o cartão segura o suspense e cada um entra na sua vez.
   vencedor(c, t, { vencedores }, agora, largura) {
-    const n = vencedores.length, inicio = VENCEU + (n > 1 ? EMPATE : 0);
-    if (t < inicio) {
-      const abre = suave(trecho(t, VENCEU - 700, 600)), treme = t < VENCEU - 700 ? Math.sin(t / 22) * Math.min(4, t / 350) : 0;
-      const sobe = quique(trecho(t, VENCEU, 700));
-      c.save(); c.translate(treme, -118); c.rotate(treme * 0.008); c.scale(1.25, 1.25);
-      if (n > 1 && t > VENCEU) papel(c, 0, -14 - 34 * sobe, 96, 62, 'EMPATE!'); else { c.fillStyle = '#fff8e8'; c.fillRect(-46, -10 - 46 * abre, 92, 60); }
-      c.fillStyle = '#e8b23a'; c.beginPath(); c.roundRect(-58, -18, 116, 76, 4); c.fill();
-      c.strokeStyle = '#b8892e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-58, 56); c.lineTo(0, 14); c.lineTo(58, 56); c.stroke();
-      if (!(n > 1 && t > VENCEU)) { c.fillStyle = '#f2cc5c'; c.beginPath(); c.moveTo(-58, -17); c.lineTo(58, -17); c.lineTo(0, -17 + 44 * (1 - 2 * abre)); c.fill(); c.stroke(); }
-      if (abre < 0.4) { c.fillStyle = '#c8323a'; c.beginPath(); c.arc(0, 24, 9, 0, Math.PI * 2); c.fill(); }
-      c.restore();
-      return;
-    }
+    const n = vencedores.length, inicio = VENCEU + (n > 1 ? EMPATE : CARTAO);
+    const festa = () => confete(c, t - (n > 1 ? inicio : VENCEU));
+    if (t < inicio) { festa(); envelope(c, t, n > 1 ? 'EMPATE!' : vencedores[0].nome, inicio); return; } // o confete passa por trás do cartão, para dar para ler
     if (n > 1) empatados(c, t - inicio, vencedores, agora, largura); else sozinho(c, t - inicio, vencedores[0], agora);
-    confete(c, t - inicio);
+    festa();
   },
 
   // Os nomes giram e caem no gorro; ele chacoalha; sobe um papel dobrado.
