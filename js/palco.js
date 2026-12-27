@@ -168,7 +168,7 @@ function rolarCreditos(c, larg, alt, t, { linhas, rola }, calma) {
     const total = linhas.reduce((s, l) => s + altura(l), 0);
     let y = alt - (t / rola) * (total + alt);
     for (const l of linhas) {
-      const h = altura(l), base = y + h - 18 * z; y += h;
+      const h = altura(l), base = y + h - (l.titulo ? 30 : 18) * z; y += h; // o título fica um pouco mais longe dos nomes
       if (base < -40 || base > alt + 40) continue;
       c.globalAlpha = Math.min(1, Math.max(0, Math.min(base, alt - base) / (alt * 0.14))); // some perto das bordas
       if (l.titulo) { c.fillStyle = '#f2cc5c'; c.font = `600 ${52 * z}px ${TITULO}`; }

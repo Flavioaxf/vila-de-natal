@@ -25,6 +25,7 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 //   abrirTabuleiro() -> true se abriu
 const EQUIPE = [['Apresentação', 'Armando'], ['Objetos de cena', 'Dona Cômoda'], ['Figurino', 'Seu Cabideiro'], ['Conforto da plateia', 'Tia Poltrona'],
   ['Dublê de gelo', 'O pinguim'], ['Reflexões', 'Alguém embaixo de uma árvore'], ['Luzes que apagaram sozinhas', 'Não foi o Mamulengo']];
+const ORGANIZACAO = ['Flávio de Aguiar', 'Ian Sarinho'];
 // Quem emprestou a voz e quem fez a música: [personagem ou papel, nome]. Com o nome
 // vazio (''), a linha não aparece nos créditos.
 const VOZES = [['Dona Cômoda', 'Marina Ívina'], ['Seu Cabideiro', 'Alan Vicente'], ['Tia Poltrona', 'Júlia Isabela'], ['O Filósofo', 'Hígor Vinícius'], ['O dançarino', 'Ian Sarinho']];
@@ -155,6 +156,7 @@ export function criarNoite(ganchos) {
     const parte = (titulo, lista) => [{ titulo }, ...lista.filter(([, nome]) => nome).flatMap(([papel, nome]) => cargo(papel, nome))];
     const linhas = [{ titulo: 'Armário Awards' },
       ...premios.filter((p) => p.nomes?.length).flatMap((p) => cargo(p.categoria, juntar.format(p.nomes))),
+      { titulo: 'Organização' }, ...ORGANIZACAO.map((nome) => ({ nome })),
       { titulo: 'Elenco' }, ...ganchos.nomes().map((nome) => ({ nome })),
       ...parte('Vozes', VOZES), ...parte('Música original', MUSICA), ...parte('Equipe', EQUIPE),
       { papel: 'Nenhum armário foi arrastado durante a cerimônia.' }];
