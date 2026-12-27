@@ -652,7 +652,7 @@ function corpoPronto(av, escala) {
 //   susto: 0 a 1, o pulinho de quem ouviu a corneta
 //   tocando: o batuque do tambor (ver batuque.js). Aqui sai o corpo, sem os braços;
 //     desenharBatida os põe depois, por cima do tambor
-//   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço
+//   mao:  embrulho que está segurando; trofeu: ergue o troféu com o outro braço (true, ou o tipo de um troféu especial)
 export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, dir = 1, inclina = passada * 0.05, t = 0, semente = 0, escala = 1, porta = 0, remexer = 0, mao = null, trofeu = false, patina = 0, assado = -1, nevado = 0, emote = null, item = null, uso = -1, susto = 0, tocando = null, soBracos = false, sombra = true } = {}) {
   const { luva, bota } = OPCOES.cor[av.cor] ?? OPCOES.cor.classica, membro = OPCOES.madeira[av.madeira].braco ?? '#5a3820';
   // Todo braço passa por aqui. O caminho começa no ombro: a manga curta é um
@@ -798,7 +798,7 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     }
     if (trofeu) {
       riscarBraco(() => { c.moveTo(26, -45); c.quadraticCurveTo(40, -52, 42, -70); });
-      desenharTrofeu(c, 42, -73, 0.27); mostrarMao(1, 42, -72, 5, 4.5, 40, -52);
+      desenharTrofeu(c, 42, -73, trofeu === true ? 0.27 : 0.32, trofeu); mostrarMao(1, 42, -72, 5, 4.5, 40, -52);
     }
   }
   if (!gesto?.atras) maosDoGesto(); // sempre na frente, menos nas poses de braço para trás

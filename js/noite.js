@@ -30,6 +30,9 @@ const EQUIPE = [['Apresentação', 'Armando'], ['Objetos de cena', 'Dona Cômoda
 const VOZES = [['Dona Cômoda', 'Marina Ívina'], ['Seu Cabideiro', 'Alan Vicente'], ['Tia Poltrona', 'Júlia Isabela'], ['O Filósofo', 'Hígor Vinícius'], ['O dançarino', 'Ian Sarinho']];
 const MUSICA = [['Tema da vila', 'Vinicius Gomes']];
 
+// Categorias com um troféu só delas: [um pedaço do nome da categoria, tipo do troféu em trofeu.js].
+const ESPECIAIS = [[/funcion[aá]rio do ano/i, 'protecao']];
+
 export function criarNoite(ganchos) {
   const palco = new Palco();
   let ultimoSegundo = -1, jaCorria = false; // para o tique-taque do fim do tempo
@@ -90,7 +93,7 @@ export function criarNoite(ganchos) {
       // mais de um vencedor = empate: primeiro o susto, depois sobem todos
       const vencedores = (p.vencedores ?? [{ nome: p.vencedor, avatar: p.avatar }]).map((v) => ({ nome: v.nome, avatar: v.avatar && normalizarAvatar(v.avatar), foto: cartela.lista.find((x) => x.nome === v.nome)?.foto }));
       const empate = vencedores.length > 1, nomes = new Intl.ListFormat('pt-BR').format(vencedores.map((v) => v.nome));
-      return { ...base, chave: `p${p.n}r`, tipo: 'vencedor', discurso: true, vencedores, legenda: 'E o Armário vai para...',
+      return { ...base, chave: `p${p.n}r`, tipo: 'vencedor', discurso: true, vencedores, trofeu: ESPECIAIS.find(([nome]) => nome.test(p.categoria))?.[1], legenda: 'E o Armário vai para...',
         depois: empate ? [{ ms: VENCEU, legenda: 'Deu empate!', destaque: true }, { ms: VENCEU + EMPATE, legenda: nomes, destaque: true, juntos: true }] : [{ ms: VENCEU, legenda: nomes, destaque: true }] };
     }
     if (e.etapa === 'creditos') {

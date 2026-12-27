@@ -278,28 +278,28 @@ function papel(c, x, y, w, h, texto, giro = 0) {
 }
 
 // ---------- quem venceu ----------
-function pedestal(c, x, k, brota) { // vencedor que não é da vila (um meme, uma dupla)
+function pedestal(c, x, k, brota, trofeu) { // vencedor que não é da vila (um meme, uma dupla)
   c.save(); c.translate(x, 0); c.scale(k, k);
   c.fillStyle = '#7b4a2a'; c.fillRect(-34, -62, 68, 62); c.fillStyle = '#9a6238'; c.fillRect(-40, -70, 80, 10);
-  desenharTrofeu(c, 0, -70, 0.85 * brota); c.restore();
+  desenharTrofeu(c, 0, -70, 0.85 * brota, trofeu); c.restore();
 }
 const naBeira = (agora, i = 0) => Math.abs(Math.sin(agora / 420 + i)) * -3; // o balancinho de quem está feliz
-function sozinho(c, t, { avatar, foto }, agora) {
+function sozinho(c, t, { avatar, foto }, agora, trofeu) {
   const k = quique(trecho(t, 0, 900)), anda = trecho(t, 0, 1000), px = foto ? 74 : 0;
   if (foto) { c.save(); c.translate(avatar ? -78 : -62, -132); c.scale(k, k); quadro(c, foto, 0, 0, avatar ? 138 : 165); c.restore(); }
-  if (!avatar) { pedestal(c, px + 22, 1, k); return; }
-  boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? naBeira(agora) : 0, 1.6, { trofeu: true, fase: anda < 1 ? agora / 90 : 0 });
+  if (!avatar) { pedestal(c, px + 22, 1, k, trofeu); return; }
+  boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? naBeira(agora) : 0, 1.6, { trofeu, fase: anda < 1 ? agora / 90 : 0 });
   microfone(c, px - 34, -78);
 }
 // Lado a lado, cada um com a sua foto em cima. largura: quanto cabe na tela.
-function empatados(c, t, gente, agora, largura) {
+function empatados(c, t, gente, agora, largura, trofeu) {
   const n = gente.length, vaga = Math.min(largura / n, 190), k = Math.min(1.12, vaga / 118), lado = Math.min(vaga - 20, 98);
   gente.forEach(({ avatar, foto }, i) => {
     const x = (i - (n - 1) / 2) * vaga, dt = t - i * 450, brota = quique(trecho(dt, 0, 900)), anda = trecho(dt, 0, 1000); if (dt < 0) return;
     if (foto) { c.save(); c.translate(x, -112 * k - 14 - lado / 2); c.scale(brota, brota); quadro(c, foto, 0, 0, lado); c.restore(); }
     const px = x - 6 * k; // o troféu erguido pesa para a direita
-    if (avatar) boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? naBeira(agora, i) : 0, k, { trofeu: true, fase: anda < 1 ? agora / 90 : 0 });
-    else pedestal(c, x, k * 0.72, brota);
+    if (avatar) boneco(c, avatar, px + (1 - suave(anda)) * 190, anda === 1 ? naBeira(agora, i) : 0, k, { trofeu, fase: anda < 1 ? agora / 90 : 0 });
+    else pedestal(c, x, k * 0.72, brota, trofeu);
   });
 }
 
@@ -321,7 +321,7 @@ function nomeNoCartao(c, nome) {
   c.font = `700 ${corpo}px ${TITULO}`; c.fillStyle = '#123829'; c.textAlign = 'center'; c.textBaseline = 'middle';
   linhas.forEach((l, i) => c.fillText(l, 0, (i - (linhas.length - 1) / 2) * corpo * 1.05 + 1, cabe));
 }
-function envelope(c, t, nome, some) {
+function envelope(c, t, nome, some, trofeu) {
   const aba = suave(trecho(t, ABA, 650)), desce = suave(trecho(t, SAI, 900)), vira = suave(trecho(t, VIRA, 560));
   const chega = quique(trecho(t, 0, 600)), nervoso = t < LACRE ? Math.sin(t / 22) * Math.min(3.5, t / 380) : 0;
   const fora = suave(trecho(t, some - 260, 260)); // o cartão sai de cena
@@ -351,7 +351,7 @@ function envelope(c, t, nome, some) {
     if (perto) { c.fillStyle = `rgba(0,0,0,${0.22 * perto})`; c.beginPath(); c.roundRect(-CW / 2 + 4, -CH / 2 + 6, CW, CH, 5); c.fill(); }
     c.fillStyle = lado > 0 ? '#1d5a41' : '#fff8e8'; c.beginPath(); c.roundRect(-CW / 2, -CH / 2, CW, CH, 5); c.fill();
     c.strokeStyle = '#e8b23a'; c.lineWidth = 2; c.strokeRect(-CW / 2 + 7, -CH / 2 + 7, CW - 14, CH - 14);
-    if (lado > 0) desenharTrofeu(c, 0, 36, 0.5); else nomeNoCartao(c, nome);
+    if (lado > 0) desenharTrofeu(c, 0, 36, 0.5, trofeu); else nomeNoCartao(c, nome);
     c.restore();
   }
 
@@ -384,11 +384,11 @@ const CENAS = {
   // O envelope se abre, o cartão vira e mostra o nome; aí quem venceu sobe ao palco
   // com o troféu e fica ali, no microfone, pelo tempo que o discurso durar. No empate,
   // o cartão segura o suspense e cada um entra na sua vez.
-  vencedor(c, t, { vencedores }, agora, largura) {
+  vencedor(c, t, { vencedores, trofeu = true }, agora, largura) {
     const n = vencedores.length, inicio = VENCEU + (n > 1 ? EMPATE : CARTAO);
     const festa = () => confete(c, t - (n > 1 ? inicio : VENCEU));
-    if (t < inicio) { festa(); envelope(c, t, n > 1 ? 'EMPATE!' : vencedores[0].nome, inicio); return; } // o confete passa por trás do cartão, para dar para ler
-    if (n > 1) empatados(c, t - inicio, vencedores, agora, largura); else sozinho(c, t - inicio, vencedores[0], agora);
+    if (t < inicio) { festa(); envelope(c, t, n > 1 ? 'EMPATE!' : vencedores[0].nome, inicio, trofeu); return; } // o confete passa por trás do cartão, para dar para ler
+    if (n > 1) empatados(c, t - inicio, vencedores, agora, largura, trofeu); else sozinho(c, t - inicio, vencedores[0], agora, trofeu);
     festa();
   },
 
