@@ -79,6 +79,14 @@ function chiado(t, dura, { f = 1000, ate = f, q = 1, vol = 0.3, sobe = 0.004, ti
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + sobe); g.gain.exponentialRampToValueAtTime(0.0006, t + max(dura, sobe + 0.02));
   o.connect(filtro).connect(g).connect(canal); o.start(t, random() * 1.5); o.stop(t + max(dura, sobe + 0.02) + 0.03);
 }
+// Corta os agudos do que passar por ele (use em "por"): tira a aspereza e deixa o som redondo.
+const abafado = (f, q = 1) => { const filtro = ctx.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = f * afina; filtro.Q.value = q; filtro.connect(canal); return filtro; };
+// Uma nota que não morre aos poucos: segue igual, respirando devagar, até o fim.
+function sustenta(t, f, dura, vol, { tipo = 'sine', por = canal } = {}) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), v = ctx.createOscillator(), q = ctx.createGain(); o.type = tipo; o.frequency.value = f * afina; v.frequency.value = 3.1; q.gain.value = vol * 0.16;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.25); g.gain.setValueAtTime(vol, t + dura - 0.25); g.gain.linearRampToValueAtTime(0.0001, t + dura);
+  v.connect(q).connect(g.gain); o.connect(g).connect(por); for (const x of [o, v]) { x.start(t); x.stop(t + dura - 0.02); }
+}
 // Um sino tem notas que não combinam direito entre si: é isso que soa a metal.
 const sino = (t, f, dura, vol) => [[0.5, 0.5, 1], [1, 1, 0.8], [1.19, 0.5, 0.6], [2, 0.45, 0.45], [2.74, 0.28, 0.3], [4.07, 0.15, 0.2]].forEach(([k, v, d]) => tom(t, f * k, dura * d, { vol: vol * v }));
 // Voz de boneco: uma onda áspera com uma nota só, curtinha.
@@ -152,6 +160,29 @@ const SONS = {
   ha: (t) => { silaba(t, 370, 0.1, 0.2); chiado(t, 0.05, { f: 1600, vol: 0.05 }); silaba(t + 0.15, 330, 0.1, 0.18); silaba(t + 0.3, 295, 0.11, 0.15); },
   viva: (t) => { tom(t, 330, 0.42, { tipo: 'triangle', vol: 0.2, ate: 720, sobe: 0.05 }); [784, 988, 1175].forEach((f, i) => tom(t + 0.3 + i * 0.05, f, 0.35, { tipo: 'triangle', vol: 0.1 })); },
   brilho: (t) => [1047, 1319, 1568, 2093].forEach((f, i) => tom(t + i * 0.09, f, 0.5, { vol: 0.09 })),
+  // espada de luz: acende, zumbe na mão, corta o ar, bate, trava na outra e apaga
+  luzAcende: (t) => { const f = abafado(1500, 1.4); chiado(t, 0.07, { f: 3400, ate: 1500, q: 0.9, vol: 0.2, sobe: 0.002 }); chiado(t, 0.42, { f: 500, ate: 2600, q: 1.3, vol: 0.11, sobe: 0.1 }); for (const k of [1, 1.012]) tom(t, 44 * k, 0.5, { tipo: 'sawtooth', vol: 0.2, ate: 98 * k, sobe: 0.16, por: f }); tom(t, 180, 0.4, { vol: 0.07, ate: 392, sobe: 0.14 }); },
+  luzZumbe: (t) => { const f = abafado(560, 1); for (const [k, v] of [[98, 0.042], [99.4, 0.042], [147.5, 0.022], [196, 0.024]]) sustenta(t, k, 4.5, v, { tipo: 'sawtooth', por: f }); },
+  luzCorta: (t) => { const f = abafado(1100, 1.6); for (const k of [1, 1.015]) { tom(t, 96 * k, 0.17, { tipo: 'sawtooth', vol: 0.12, ate: 172 * k, sobe: 0.12, por: f }); tom(t + 0.15, 172 * k, 0.2, { tipo: 'sawtooth', vol: 0.12, ate: 84 * k, sobe: 0.015, por: f }); } chiado(t, 0.3, { f: 500, ate: 1300, q: 1.4, vol: 0.07, sobe: 0.14 }); },
+  luzBate: (t) => { const f = abafado(2600, 0.8); chiado(t, 0.05, { f: 2900, q: 0.6, vol: 0.3, sobe: 0.001 }); chiado(t, 0.36, { f: 2100, ate: 800, q: 0.8, vol: 0.2, sobe: 0.003 }); tom(t, 290, 0.34, { tipo: 'sawtooth', vol: 0.15, ate: 104, sobe: 0.002, por: f }); tom(t, 435, 0.22, { tipo: 'sawtooth', vol: 0.08, ate: 210, sobe: 0.002, por: f }); for (let i = 0; i < 6; i++) chiado(t + 0.04 + random() * 0.3, 0.024, { f: 2400 + random() * 2200, q: 2, vol: 0.13, sobe: 0.001 }); },
+  luzTrava: (t) => { SONS.luzBate(t); const f = abafado(1700, 1); for (const k of [118, 121, 177]) tom(t + 0.04, k, 1, { tipo: 'sawtooth', vol: 0.065, ate: k * 1.22, sobe: 0.12, treme: 0.03, por: f }); for (let i = 0; i < 26; i++) chiado(t + 0.08 + i * 0.034 + random() * 0.02, 0.028, { f: 1900 + random() * 2300, q: 1.6, vol: 0.05 + random() * 0.07, sobe: 0.001 }); },
+  luzApaga: (t) => { const f = abafado(1400, 1.4); for (const k of [1, 1.012]) tom(t, 104 * k, 0.4, { tipo: 'sawtooth', vol: 0.2, ate: 36 * k, sobe: 0.01, por: f }); chiado(t, 0.36, { f: 2300, ate: 380, q: 1.3, vol: 0.12, sobe: 0.03 }); },
+  // virar um só: os passinhos sobem a escada, os dedos se tocam, a luz cresce e estoura
+  passinho: (t) => { tom(t, 294, 0.16, { tipo: 'triangle', vol: 0.2 }); tom(t, 588, 0.1, { vol: 0.07 }); tom(t, 110, 0.07, { vol: 0.2, ate: 70, sobe: 0.002 }); },
+  toqueDeLuz: (t) => { [1175, 1760, 2349].forEach((f, i) => tom(t + i * 0.035, f, 1 - i * 0.15, { vol: 0.09 })); chiado(t, 0.5, { f: 3200, ate: 5200, q: 1.4, vol: 0.025, sobe: 0.02 }); },
+  luzCresce: (t) => { const f = abafado(1900, 0.7); [147, 220, 294, 370, 440].forEach((n, i) => { for (const k of [1, 1.007]) tom(t + i * 0.12, n * k, 1.5 - i * 0.12, { tipo: 'triangle', vol: 0.055, ate: n * 2 * k, sobe: 1.1 - i * 0.1, por: f }); }); chiado(t, 1.5, { f: 380, ate: 2600, q: 0.9, vol: 0.07, sobe: 1.3 }); for (let i = 0; i < 11; i++) tom(t + 0.15 + i * (0.17 - i * 0.006), 880 * 1.06 ** i, 0.09, { vol: 0.03 + i * 0.002 }); },
+  luzEstoura: (t) => { tom(t, 98, 0.8, { vol: 0.4, ate: 42, sobe: 0.003 }); chiado(t, 0.8, { f: 2200, ate: 380, q: 0.5, vol: 0.13, sobe: 0.004 }); for (const n of [294, 370, 440, 587, 740]) tom(t, n, 1.5, { tipo: 'triangle', vol: 0.075, sobe: 0.012 }); [2349, 1760, 1480, 1175, 1760, 2349].forEach((n, i) => tom(t + 0.16 + i * 0.09, n, 0.45, { vol: 0.045 })); },
+  // os outros gestos novos
+  tapa: (t) => { chiado(t, 0.09, { f: 1500, q: 0.8, vol: 0.42, sobe: 0.001 }); chiado(t + 0.006, 0.05, { f: 3000, q: 1, vol: 0.16, sobe: 0.001 }); tom(t, 240, 0.09, { vol: 0.3, ate: 110, sobe: 0.001 }); },
+  aconchego: (t) => { for (const [d, ns] of [[0, [262, 330, 392]], [0.75, [294, 349, 440, 523]]]) for (const n of ns) tom(t + d, n, 1.25, { tipo: 'triangle', vol: 0.07, sobe: 0.14 }); },
+  boing: (t) => { [250, 330, 235, 290, 240].forEach((n, i) => tom(t + i * 0.085, n, 0.13, { tipo: 'triangle', vol: 0.24 * 0.74 ** i, ate: n * (i % 2 ? 0.72 : 1.45), sobe: 0.006 })); },
+  fuem: (t) => { const f = abafado(900, 1.2); [[0, 233, 0.26], [0.3, 220, 0.26], [0.6, 208, 0.26], [0.9, 196, 0.8]].forEach(([d, n, q], i) => { for (const k of [1, 1.006]) tom(t + d, n * k, q, { tipo: 'sawtooth', vol: 0.12, ate: i === 3 ? n * 0.93 * k : n * k, sobe: 0.03, treme: i === 3 ? 0.018 : 0, por: f }); }); },
+  croc: (t) => { for (let i = 0; i < 5; i++) chiado(t + i * 0.024 + random() * 0.012, 0.022, { f: 1100 + random() * 1300, q: 1.2, vol: 0.2, sobe: 0.001 }); tom(t, 190, 0.05, { vol: 0.1, ate: 110, sobe: 0.002 }); },
+  falha: (t) => { [740, 370, 880, 330].forEach((n, i) => tom(t + i * 0.03, n, 0.028, { tipo: 'square', vol: 0.045, sobe: 0.001 })); },
+  perdeu: (t) => { [523, 494, 440, 392, 330, 262].forEach((n, i) => tom(t + i * 0.12, n, i === 5 ? 0.6 : 0.13, { tipo: 'triangle', vol: 0.2 })); },
+  placa: (t) => { tom(t, 880, 0.1, { tipo: 'triangle', vol: 0.2 }); tom(t + 0.07, 1319, 0.3, { tipo: 'triangle', vol: 0.18 }); chiado(t, 0.1, { f: 1500, ate: 3000, q: 1, vol: 0.09, sobe: 0.02 }); },
+  // um compasso de música de baile: baixo nas batidas e acordes no meio delas
+  ginga: (t) => { [110, 110, 165, 131].forEach((n, i) => tom(t + i * 0.25, n, 0.22, { tipo: 'triangle', vol: 0.3, sobe: 0.005 })); for (const d of [0.125, 0.625]) for (const n of [440, 523, 659]) tom(t + d, n, 0.12, { tipo: 'triangle', vol: 0.065, sobe: 0.006 }); [880, 1047, 988, 784].forEach((n, i) => tom(t + i * 0.25, n, 0.16, { vol: 0.055 })); },
   soluco: (t) => { tom(t, 560, 0.42, { tipo: 'triangle', vol: 0.15, ate: 330, sobe: 0.05, treme: 0.04 }); },
   apito: (t) => tom(t, 380, 0.75, { vol: 0.15, ate: 1250, sobe: 0.05 }),
   baque: (t) => { tom(t, 95, 0.24, { vol: 0.6, ate: 42, sobe: 0.002 }); chiado(t, 0.11, { f: 420, q: 0.7, vol: 0.28, sobe: 0.002 }); },
@@ -206,7 +237,7 @@ function gravacao(t, url, vol) {
 }
 
 // ---------- tocar ----------
-const LONGOS = { corneta: 3, dramatica: 4.4, rufo: 5, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, sino: 3.6, compra: 3, conjunto: 3.4, brisa: 2.6 }; // segundos até poder desmontar
+const LONGOS = { corneta: 3, dramatica: 4.4, rufo: 5, fanfarra: 3, aplausos: 5, raio: 2.5, carga: 2, luzZumbe: 5, luzCresce: 2.4, sino: 3.6, compra: 3, conjunto: 3.4, brisa: 2.6 }; // segundos até poder desmontar
 const ultimos = new Map(); let soando = 0;
 // Devolve o canal do som, para quem precisar interromper com calar().
 export function tocar(nome, { vol = 1, pan = 0, em = 0, tom: altura = 1, dura } = {}) {

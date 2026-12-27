@@ -133,6 +133,13 @@ body:has(#palco:not([hidden])) #saldo { visibility: hidden; }
 #quantos::after { content: ""; display: inline-block; margin-left: 9px; border: 5px solid transparent; border-top-color: currentColor; translate: 0 3px; }
 .menu-painel { position: absolute; right: 0; top: 50px; width: 220px; display: grid; gap: 8px; padding: 14px; border-radius: 10px; background: var(--verde); z-index: 3; }
 #presentes { list-style: none; padding: 0 0 6px; max-height: 38vh; overflow-y: auto; }
+#presentes li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+#presentes li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#presentes button { flex: none; width: 44px; min-height: 40px; padding: 0; display: grid; place-items: center; border-color: transparent; background: transparent; }
+#presentes button:hover { background: var(--verde-claro); }
+#presentes button[aria-pressed="true"] { color: #ff9c92; }
+#presentes svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+#presentes [aria-pressed="true"] .ondas, #presentes [aria-pressed="false"] .corte { display: none; }
 
 .chat { position: absolute; left: 0; bottom: 0; width: min(100%, 440px); display: grid; gap: 6px; pointer-events: none;
   padding: 0 calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }

@@ -8,10 +8,13 @@
 //          mão = [x, y] a partir do chão, ou null para deixar solta
 //   loja   true = precisa comprar na loja (o preço está no banco)
 //   solta  desenha o que sai do boneco (confete, notas...)
-// As poses de corpo inteiro ficam em poses.js e entram na mesma lista.
+// As poses de corpo inteiro ficam em poses.js; os gestos mais novos, em gestos.js; os de
+// dupla e trio, em juntos.js. Todos entram na mesma lista.
 
 import { UTENSILIOS, ehUtensilio, desenharConfete } from './utensilios.js';
 import { POSES } from './poses.js';
+import { GESTOS } from './gestos.js';
+import { JUNTOS, PAPEIS, esperaDe, desenharTurma } from './juntos.js';
 
 const { sin, cos, abs, min, max, PI } = Math;
 const CORES = ['#ff5a5a', '#ffd24a', '#5ad0ff', '#7dff8a', '#ff9ad5'];
@@ -108,14 +111,20 @@ export const EMOTES = {
     },
   },
   ...POSES,
+  ...GESTOS,
+  ...PAPEIS,
 };
-export const ehEmote = (nome) => Object.hasOwn(EMOTES, nome);
+// Pela rede aceitamos qualquer emote, menos entrar sozinho num papel de dupla ou de trio.
+export function ehEmote(nome) {
+  const espera = esperaDe(nome);
+  return Object.hasOwn(EMOTES, nome) && (espera ? espera.faltam === JUNTOS[espera.id].pessoas - 1 : !nome.includes('/'));
+}
 
-// O emote que a pessoa está fazendo agora: { nome, ms } ou null.
+// O emote que a pessoa está fazendo agora: { nome, ms, dado } ou null.
 export function emoteDe(p, agora) {
   if (p.acao?.tipo !== 'emote') return null;
   const ms = agora - p.acao.t0;
-  return ms < EMOTES[p.acao.nome].dura ? { nome: p.acao.nome, ms } : null;
+  return ms < EMOTES[p.acao.nome].dura ? { nome: p.acao.nome, ms, dado: p.acao.dado } : null;
 }
 
 // As partículas ficam fora do espelhamento do boneco: "HA" não sai ao contrário.
@@ -123,7 +132,7 @@ export function emoteDe(p, agora) {
 export function soltarEmote(c, emote, dir = 1, quando = 'solta') {
   const desenhar = EMOTES[emote.nome][quando];
   if (!desenhar) return;
-  c.save(); desenhar(c, emote.ms, dir < 0 ? -1 : 1); c.restore();
+  c.save(); desenhar(c, emote.ms, dir < 0 ? -1 : 1, emote.dado); c.restore();
 }
 
 // ---------- plateia ----------
@@ -165,10 +174,11 @@ export function criarPlateia(canvas, desenharAvatar) {
 // ---------- menu ----------
 // Emotes, poses e utensílios. Cada botão mostra o SEU boneco fazendo
 // aquilo. A animação só roda com o menu aberto.
+// chamar(id): convida para um emote de dupla ou trio; parceiros: quem aparece no desenho deles
 // preco(id): quanto custa, ou null se a pessoa já pode usar
-export function criarMenu({ avatar, item, preco, trancado, escolher, pegar, ficarAberto, desenharAvatar, preparar }) {
+export function criarMenu({ avatar, item, preco, trancado, escolher, chamar, parceiros, pegar, ficarAberto, desenharAvatar, preparar }) {
   const botao = document.getElementById('abrir-emotes'), menu = document.getElementById('emotes');
-  const TECLAS = [...Object.keys(EMOTES).filter((id) => !EMOTES[id].loja), ...Object.keys(UTENSILIOS)]; // 1 a 5 e 6 a 9
+  const TECLAS = [...Object.keys(EMOTES).filter((id) => !EMOTES[id].loja && !(id in GESTOS) && !(id in PAPEIS)), ...Object.keys(UTENSILIOS)]; // 1 a 5 e 6 a 9
   const criar = (lista, clicar, posePara) => Object.entries(lista).map(([id, e]) => {
     const b = document.createElement('button'), cv = document.createElement('canvas'), nome = document.createElement('span');
     const tecla = TECLAS.indexOf(id) + 1;
@@ -176,26 +186,31 @@ export function criarMenu({ avatar, item, preco, trancado, escolher, pegar, fica
     b.onclick = () => { if (preco(id)) { trancado(id); abrir(false); } else clicar(id); };
     return { id, b, cv, nome, e, posePara };
   });
-  const gestos = criar(EMOTES, (id) => { escolher(id); if (!ficarAberto()) abrir(false); }, (id, ms) => ({ emote: { nome: id, ms: ms % EMOTES[id].dura } }));
+  const gestos = criar(Object.fromEntries(Object.entries(EMOTES).filter(([id]) => !(id in PAPEIS))), (id) => { escolher(id); if (!ficarAberto()) abrir(false); }, (id, ms) => ({ emote: { nome: id, ms: ms % EMOTES[id].dura } }));
   const objetos = criar(UTENSILIOS, (id) => { pegar(item() === id ? null : id); abrir(false); }, (id, ms) => { const k = ms % (UTENSILIOS[id].dura + 900); return { item: id, uso: k < UTENSILIOS[id].dura ? k : -1 }; });
-  const telas = [...gestos, ...objetos];
+  const juntos = criar(JUNTOS, (id) => { abrir(false); chamar(id); });
+  const telas = [...gestos, ...juntos, ...objetos];
   const fileira = (titulo, lista) => { const h = document.createElement('h3'), div = document.createElement('div'); h.textContent = titulo; div.append(...lista.map((t) => t.b)); return [h, div]; };
   const ehPose = (t) => t.id in POSES;
-  menu.replaceChildren(...fileira('Emotes', gestos.filter((t) => !ehPose(t))), ...fileira('Para segurar', objetos), ...fileira('Poses', gestos.filter(ehPose)));
+  menu.replaceChildren(...fileira('Emotes', gestos.filter((t) => !ehPose(t))), ...fileira('Em dupla', juntos.filter((t) => t.e.pessoas === 2)), ...fileira('Em trio', juntos.filter((t) => t.e.pessoas === 3)), ...fileira('Para segurar', objetos), ...fileira('Poses', gestos.filter(ehPose)));
 
   function abrir(sim) {
     menu.hidden = !sim; botao.setAttribute('aria-expanded', sim);
     if (!sim) return;
     for (const t of objetos) { const meu = item() === t.id; t.b.setAttribute('aria-pressed', meu); t.nome.textContent = meu ? 'Guardar' : t.e.nome; }
-    for (const t of telas) { const p = preco(t.id); t.b.classList.toggle('trancado', !!p); if (p) { const n = document.createElement('b'); n.className = 'preco'; n.textContent = p; t.nome.replaceChildren(n); } else if (gestos.includes(t)) t.nome.textContent = t.e.nome; }
+    for (const t of telas) { const p = preco(t.id); t.b.classList.toggle('trancado', !!p); if (p) { const n = document.createElement('b'); n.className = 'preco'; n.textContent = p; t.nome.replaceChildren(n); } else if (!objetos.includes(t)) t.nome.textContent = t.e.nome; }
     const inicio = performance.now(), prontas = telas.map((t) => ({ ...t, c: preparar(t.cv, 64, 72) }));
+    const lugares = prontas.map(({ b }) => [b.offsetTop, b.offsetTop + b.offsetHeight]);
     let vez = 0;
     const quadro = (agora) => {
       if (menu.hidden) return;
       vez++;
-      for (const [i, { id, c, posePara }] of prontas.entries()) {
-        if (vez > 1 && (i + vez) % 2) continue; // metade por quadro: leve em celular
-        c.clearRect(0, 0, 64, 72); c.save(); c.translate(32, 66); c.scale(0.46, 0.46);
+      const topo = menu.scrollTop - 20, fim = menu.scrollTop + menu.clientHeight + 20;
+      for (const [i, { id, c, e, posePara }] of prontas.entries()) {
+        if (lugares[i][1] < topo || lugares[i][0] > fim || (vez > 1 && (i + vez) % 2)) continue; // só o que está à vista, e metade por quadro: leve em celular
+        c.clearRect(0, 0, 64, 72); c.save(); c.translate(32, 66);
+        if (e.pessoas) { desenharTurma(desenharAvatar, c, id, [avatar(), ...parceiros], Math.max(0, agora - inicio) % e.dura, agora); c.restore(); continue; }
+        const z = 0.46 * (e.previa ?? 1); c.scale(z, z);
         desenharAvatar(c, avatar(), 0, 0, { escala: 1, t: agora, ...posePara(id, Math.max(0, agora - inicio)) }); c.restore();
       }
       requestAnimationFrame(quadro);

@@ -647,7 +647,7 @@ function corpoPronto(av, escala) {
 //   porta: 0 fechada, 1 escancarada; remexer: número que cresce = mãos lá dentro
 //   patina: 0 a 1, braços abertos e um pé no ar; nevado: 1 coberto de neve, 0 limpo
 //   assado: sentado na fogueira com o marshmallow (0 cru, 1 dourado, 2 já comeu); -1 = em pé
-//   emote: { nome, ms } do gesto que está fazendo (ver emotes.js)
+//   emote: { nome, ms, dado } do gesto que está fazendo (ver emotes.js)
 //   item: utensílio na mão; uso: há quantos ms está sendo usado (-1 = não está)
 //   susto: 0 a 1, o pulinho de quem ouviu a corneta
 //   tocando: o batuque do tambor (ver batuque.js). Aqui sai o corpo, sem os braços;
@@ -687,12 +687,12 @@ export function desenharAvatar(c, av, x, y, { fase = 0, passada = fase ? 1 : 0, 
     });
     c.restore(); return;
   }
-  const gesto = emote ? EMOTES[emote.nome].pose(emote.ms) : tocando;
+  const gesto = emote ? EMOTES[emote.nome].pose(emote.ms, emote.dado) : tocando;
   if (tocando && !emote) inclina = tocando.inclina;
   if (emote) {
     // entra e sai do gesto aos poucos, para não dar tranco
     const k = Math.min(1, emote.ms / 160, (EMOTES[emote.nome].dura - emote.ms) / 200);
-    fase = gesto.fase ?? 0; passada = (gesto.passada ?? 0) * k; inclina = (gesto.inclina ?? 0) * k; x += (gesto.lado ?? 0) * k;
+    fase = gesto.fase ?? 0; passada = (gesto.passada ?? 0) * k; inclina = (gesto.inclina ?? 0) * k; x += ((gesto.lado ?? 0) + (gesto.avanca ?? 0) * Math.sign(dir)) * k; // lado: sempre à direita; avanca: para onde ele olha
     if (gesto.vira) dir *= gesto.vira >= 0 ? 1 : -1;
     gesto.pulo = (gesto.pulo ?? 0) * k;
     gesto.maos = gesto.maos.map((m, i) => { const solta = [(i ? 1 : -1) * 35, -25]; return m && [solta[0] + (m[0] - solta[0]) * k, solta[1] + (m[1] - solta[1]) * k]; });

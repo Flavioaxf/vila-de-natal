@@ -13,7 +13,7 @@ Abra http://localhost:5173. Sem o Supabase configurado, o jogo entra em **modo d
 ## Ligar o Supabase
 
 1. Crie o projeto em supabase.com (plano Free, região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql`, `supabase/05_jogos.sql`, `supabase/06_tabuleiro.sql`, `supabase/08_mural.sql` e `supabase/09_final.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida. Se rodar o 03, o 04 ou o 06 de novo, termine com o 09.
+2. Em **SQL Editor**, cole e rode `supabase/01_vila.sql`, `supabase/02_amigo_secreto.sql`, `supabase/03_noite.sql`, `supabase/04_loja.sql`, `supabase/05_jogos.sql`, `supabase/06_tabuleiro.sql`, `supabase/08_mural.sql`, `supabase/09_final.sql` e `supabase/10_emotes.sql`, nesta ordem. Se rodar o 02 de novo, rode o 03 em seguida. Se rodar o 03, o 04 ou o 06 de novo, termine com o 09.
 3. Copie `supabase/participantes.exemplo.sql` para `supabase/participantes.sql`, troque os nomes e rode. **O resultado mostra o código de cada pessoa uma única vez**: copie na hora.
 4. Em **Connect**, copie a URL e a *publishable key* para `js/config.js`. Nunca use a *secret key* no site.
 
@@ -88,6 +88,7 @@ No fim saem três prêmios surpresa, cada um valendo uma estrela, e o pódio. Qu
 
 `js/som.js` monta cada som na hora, com ondas e ruído. São gravados apenas as vozes dos personagens (`assets/vozes/`) e a música de fundo (`assets/musica/vila.mp3`), feitas por gente do grupo, o grito da corneta (`assets/sons/corneta.mp3`) e o trecho da pose dramática (`assets/sons/pose-dramatica.mp3`). O navegador só libera o som depois do primeiro clique ou toque. A música para durante a premiação, para não atrapalhar os discursos.
 
+- **Emote novo:** acrescente em `js/gestos.js` (sozinho) ou `js/juntos.js` (dupla e trio) e ponha o preço em `10_emotes.sql`. Sem `loja: true`, ele é de graça e não precisa do banco.
 - **Som novo:** acrescente em `SONS`, em `js/som.js`. Para tocá-lo num gesto, ponha uma linha em `GESTOS`, `USOS` ou `TOQUES`, em `js/sonoplastia.js`: `[quando em ms, 'nome do som', { vol, tom }]`.
 - **Trocar a música:** ponha outro mp3 no lugar de `assets/musica/vila.mp3`. Se ela ficar alta ou baixa demais, mude `FORCA`, em `js/som.js`.
 - **Passagem entre as músicas:** `CHEGA` e `VAI`, em `js/som.js`, são os segundos que a música frenética leva para crescer e para sumir. `SOME_NOS_CREDITOS` é a descida da música no fim dos créditos.
@@ -142,6 +143,9 @@ No plano grátis o repositório precisa ser **público**. Suba os arquivos e ati
 | `js/utensilios.js` | O que se segura e usa: confete, mão gigante, corneta e bola de neve |
 | `js/emotes.js` | Os gestos (acenar, rir, dançar...), o menu e a plateia que reage no palco |
 | `js/poses.js` | As poses de corpo inteiro que a Dona Cômoda vende |
+| `js/gestos.js` | Os emotes mais novos, que a Dona Cômoda vende (dedo do meio, subir de nível, travou...) |
+| `js/juntos.js` | Os emotes de dupla e trio: a pose de cada um e o que é desenhado entre eles |
+| `js/silencio.js` | De quem, e se dos emotes, esta pessoa não quer ouvir o som |
 | `js/roupas.js` | O desenho das roupas do armário |
 | `js/premios.js` | O editor de categorias do Moderador |
 | `js/trofeu.js`, `js/imagem.js` | Desenho do troféu; redução das imagens escolhidas |

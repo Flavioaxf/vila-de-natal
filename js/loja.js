@@ -7,8 +7,10 @@
 
 import { LOJA, MOEDAS } from './mapa.js';
 import { carimbo, carimbar, poligono, caixa, bola } from './cenario.js';
-import { desenharAvatar, peca, MANEQUIM } from './avatar.js';
+import { desenharAvatar, peca, MANEQUIM, AVATAR_PADRAO } from './avatar.js';
 import { EMOTES } from './emotes.js';
+import { GESTOS } from './gestos.js';
+import { JUNTOS, ehJunto, desenharTurma } from './juntos.js';
 import { UTENSILIOS } from './utensilios.js';
 import { prepararCanvas } from './opcoes.js';
 import { tocar } from './som.js';
@@ -194,11 +196,17 @@ function cenaDaLoja(c, t, falando) {
 }
 
 // Cada loja diz o que vende, como é por dentro e o que o vendedor fala.
+const daComoda = (id) => EMOTES[id] ?? JUNTOS[id] ?? UTENSILIOS[id];
+const turmasDe = (n) => Object.keys(JUNTOS).filter((id) => JUNTOS[id].pessoas === n);
+const TURMA = [MANEQUIM, { ...AVATAR_PADRAO, madeira: 'azul', gorro: 'verde' }, { ...AVATAR_PADRAO, gorro: 'rena' }]; // quem aparece nos cartões de dupla e trio
 const COMODA = {
   titulo: 'Loja da Dona Cômoda', referencias: REFERENCIAS, cena: cenaDaLoja,
-  vende: (id) => !!(EMOTES[id] ?? UTENSILIOS[id]), nome: (id) => (EMOTES[id] ?? UTENSILIOS[id]).nome,
-  miniatura(c, id, _, t, ms) { c.translate(ehEmote(id) ? 32 : 25, 66); c.scale(0.46, 0.46); desenharAvatar(c, MANEQUIM, 0, 0, { escala: 1, t, ...poseDe(id, ms) }); },
-  grupos: [['Gestos', ['amor', 'chorar', 'cambalhota', 'cochilar']], ['Poses', 'pose-'], ['Para segurar', ['confete', 'corneta', 'mao']]],
+  vende: (id) => !!daComoda(id), nome: (id) => daComoda(id).nome,
+  miniatura(c, id, _, t, ms) {
+    if (ehJunto(id)) { c.translate(32, 66); desenharTurma(desenharAvatar, c, id, TURMA, ms % (JUNTOS[id].dura + 700), t); return; }
+    const z = 0.46 * (daComoda(id).previa ?? 1); c.translate(ehEmote(id) ? 32 : 25, 66); c.scale(z, z); desenharAvatar(c, MANEQUIM, 0, 0, { escala: 1, t, ...poseDe(id, ms) });
+  },
+  grupos: [['Gestos', ['amor', 'chorar', 'cambalhota', 'cochilar', ...Object.keys(GESTOS)]], ['Em dupla', turmasDe(2)], ['Em trio', turmasDe(3)], ['Poses', 'pose-'], ['Para segurar', ['confete', 'corneta', 'mao']]],
   sons: { abre: 'sineta', escolhe: 'gaveta' },
   // [descrição embaixo da cena, código da gravação]. O que ela diz em voz alta
   // aparece na legenda (LEGENDAS, em vozes.js); a descrição só completa.
@@ -209,6 +217,10 @@ const COMODA = {
         'pose-t': 'C39', 'pose-ninja': 'C40', 'pose-apontar': 'C41', 'pose-dramatica': 'C42', 'pose-envergar': 'C43',
         'pose-pouso': 'C45', 'pose-teia': 'C46', 'pose-energia': 'C47', 'pose-poder': 'C48',
       }).map(([id, codigo]) => [id, [(n, m) => `${n}: ${m}.`, codigo]])),
+      // os que chegaram na última hora usam as falas dela que servem para tudo
+      ...Object.fromEntries(Object.entries({ dedo: 'C18', nivel: 'C49', travar: 'C13', fimdejogo: 'C16', quadril: 'C19' }).map(([id, codigo]) => [id, [(n, m) => `${n}: ${m}.`, codigo]])),
+      ...Object.fromEntries(Object.entries({ toca: 'C05', abraco: 'C50', duelo: 'C11', fusao: 'C17', maos: 'C14', esquadrao: 'C18', piramide: 'C16', ensaio: 'C15' })
+        .map(([id, codigo]) => [id, [(n, m) => `${n}: ${m}. É para ${JUNTOS[id].pessoas} pessoas, e só quem chama precisa ter.`, codigo]])),
       'pose-voar': [(n, m) => `${n}: ${m}. A capa é com o Seu Cabideiro.`, 'C44'],
     },
     ola: [[null, 'C01'], [null, 'C02']], volta: [[null, 'C03'], [null, 'C04']], // null: a legenda já diz tudo
@@ -361,7 +373,7 @@ export function criarLoja(ganchos) {
         return { id, b, preco, cv };
       });
       const grupos = (loja.grupos ?? [[null, '']]).flatMap(([titulo, comeco]) => {
-        const deste = cartoes.filter((x) => [].concat(comeco).some((p) => x.id.startsWith(p))).map((x) => x.b);
+        const deste = cartoes.filter((x) => [].concat(comeco).some((p) => (p && !p.endsWith('-') ? x.id === p : x.id.startsWith(p)))).map((x) => x.b);
         if (!titulo || !deste.length) return deste;
         const h = document.createElement('h3'); h.textContent = titulo; return [h, ...deste];
       });

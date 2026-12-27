@@ -297,7 +297,7 @@ function celulaLivre(g, i) {
 }
 
 // Dá para ir em linha reta de a até b sem bater em nada?
-function caminhoLivre(g, a, b) {
+export function caminhoLivre(g, a, b) {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4);
   for (let i = 1; i <= n; i++) {
     if (g.bloqueio[celulaDe(g, a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n)]) return false;

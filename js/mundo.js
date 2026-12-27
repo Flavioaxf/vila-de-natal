@@ -4,7 +4,7 @@ import { desenharAvatar } from './avatar.js';
 import { criarNevasca } from './cenario.js';
 import { noGelo } from './mapa.js';
 import { rotaDoTreno } from './atracoes.js';
-import { emoteDe } from './emotes.js';
+import { emoteDe, EMOTES } from './emotes.js';
 import { batuque, DURA as BATUQUE } from './batuque.js';
 import { usoDe, criarEfeito, desenharEfeitos, chegadaDaBola } from './utensilios.js';
 import { calma } from './calma.js';
@@ -86,6 +86,17 @@ export class Mundo {
     if (p.voo) p.acao = { ...acao, t0: performance.now() }; else p.fila = acao;
   }
 
+  // Emote de dupla ou trio: cada um vai para a sua marca, e todos começam no mesmo instante.
+  // gente[0] é quem chamou; vagas[i] é onde fica cada um; dado é o resultado sorteado.
+  comecarJuntos(id, gente, vagas, dado) {
+    const turma = { gente, ate: performance.now() + 2500, t0: null }, meio = gente.length === 2 ? null : vagas[0].x;
+    gente.forEach((p, i) => {
+      if (!p) return; // saiu bem agora: os outros seguem sem ela
+      const v = vagas[i]; p.vel = VELOCIDADE; p.caminho = Math.hypot(v.x - p.x, v.y - p.y) > 2 ? [v] : []; p.acao = null;
+      p.fila = { tipo: 'emote', nome: `${id}/${i}`, dado, turma, olhar: meio === null ? vagas[1 - i].x : i ? meio : meio + 1 };
+    });
+  }
+
   // ---------- utensílios ----------
   pegar(p, item) { p.item = item; p.uso = null; if (item && p.acao?.tipo === 'fogueira') p.acao = null; } // levanta do toco
 
@@ -135,7 +146,7 @@ export class Mundo {
     p.patina += ((patina && andando ? 1 : 0) - p.patina) * (1 - Math.exp(-dt * 7));
     if (patina) this.riscar(p, p.x, p.y, agora); else p.risco = null;
     if (andando) p.acao = null;
-    else if (p.fila) { p.acao = { ...p.fila, t0: agora }; if (p.fila.olhar) p.dir = p.fila.olhar > p.x ? 1 : -1; p.fila = null; }
+    else if (p.fila && !esperaTurma(p.fila.turma, agora)) { const { turma, ...acao } = p.fila; p.acao = { ...acao, t0: turma ? turma.t0 ??= agora : agora }; if (p.fila.olhar) p.dir = p.fila.olhar > p.x ? 1 : -1; p.fila = null; }
     if (p.acao?.tipo === 'tambor' && agora - p.acao.t0 > BATUQUE) p.acao = null;
     p.passada += ((andando && !patina ? 1 : 0) - p.passada) * (1 - Math.exp(-dt * (andando && !patina ? 14 : 10)));
     if ((!andando || patina) && p.passada < 0.02) p.passada = p.fase = 0;
@@ -161,6 +172,7 @@ export class Mundo {
     const [origem, ...resto] = pontos;
     if (!p.voo && Math.hypot(origem.x - p.x, origem.y - p.y) > 350) { p.x = origem.x; p.y = origem.y; }
     if (p.voo) return; // está no trenó: anda só depois de pousar
+    if (!resto.length && !p.caminho.length && Math.hypot(origem.x - p.x, origem.y - p.y) < 3) return; // já está ali, parada: não interrompe o que ela está fazendo
     p.caminho = resto.length ? resto : [origem]; p.fila = null;
     const dela = comprimento(pontos), minha = comprimento([p, ...p.caminho]);
     p.vel = dela > 1 ? VELOCIDADE * Math.min(2, Math.max(0.6, minha / dela)) : VELOCIDADE;
@@ -177,13 +189,16 @@ export class Mundo {
   }
 }
 
+// Alguém da turma ainda está a caminho da sua marca? (Quem demora demais fica para trás.)
+const esperaTurma = (turma, agora) => !!turma && turma.t0 === null && agora < turma.ate && turma.gente.some((q) => q?.caminho.length);
+
 // Em que ponto da vasculhada estamos: quanto a porta abriu, se as mãos estão
 // mexendo lá dentro e o que aparece na mão.
 export const DURACAO_GESTO = 2200;
 function pose(p, agora) {
   const extra = { patina: p.patina, nevado: agora > p.nevadoEm ? Math.max(0, 1 - (agora - p.nevadoEm) / 4500) : 0 };
   extra.emote = emoteDe(p, agora);
-  extra.item = p.item; extra.uso = usoDe(p, agora);
+  extra.item = extra.emote && EMOTES[extra.emote.nome].livre ? null : p.item; extra.uso = usoDe(p, agora); // nos gestos que usam as duas mãos, o que ela segurava some um instante
   const s = (agora - p.sustoEm) / 420; extra.susto = s > 0 && s < 1 ? s : 0;
   // 6 s assando, 3 s comendo, e pega outro
   if (p.acao?.tipo === 'fogueira') { const q = ((agora - p.acao.t0) % 9000) / 1000; extra.assado = q < 6 ? q / 6 : 1 + (q - 6) / 3; }

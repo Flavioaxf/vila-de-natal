@@ -12,6 +12,7 @@ import { tocar, calar, conversar, mudarClima } from './som.js';
 import { BATIDAS } from './batuque.js';
 import { FOGUETES, EMBARQUE } from './atracoes.js';
 import { FOGUEIRA } from './mapa.js';
+import { silencio, mudo } from './silencio.js';
 
 const { hypot, max, floor, PI, random } = Math;
 const varios = (de, ate, passo, som, o) => Array.from({ length: Math.ceil((ate - de) / passo) }, (_, i) => [de + i * passo, som, o]);
@@ -22,6 +23,17 @@ const GESTOS = {
   dancar: [...varios(0, 8800, 480, 'tum', { vol: 0.5 }), ...varios(240, 8800, 480, 'prato')],
   amor: [[100, 'brilho'], [1300, 'brilho', { tom: 1.12 }]], chorar: varios(100, 3300, 620, 'soluco'),
   cambalhota: [[80, 'apito'], [1500, 'baque', { vol: 0.6 }]], cochilar: varios(900, 6400, 1900, 'ronco'),
+  dedo: [[60, 'sopro'], [260, 'boing'], [900, 'boing', { vol: 0.35, tom: 1.2 }]], nivel: [[100, 'subida', { vol: 0.45 }], [420, 'anuncio'], [1100, 'brilho']],
+  travar: [...varios(200, 3700, 700, 'tique'), ...varios(390, 3700, 910, 'falha'), [3900, 'chegou']], fimdejogo: [[560, 'baque', { vol: 0.8 }], [700, 'perdeu', { vol: 0.8 }], ...varios(1600, 4000, 950, 'tique', { tom: 0.6 }), [4150, 'estrela', { vol: 0.7 }]],
+  decepcao: [[330, 'tapa', { vol: 0.35 }], [700, 'fuem', { vol: 0.9 }]], pipoca: [...varios(720, 6500, 1445, 'croc'), ...varios(300, 6500, 620, 'estalo', { vol: 0.8 })], quadril: [...varios(0, 5800, 518, 'tum', { vol: 0.45 }), ...varios(259, 5800, 518, 'prato'), ...varios(259, 5800, 1036, 'baqueta', { vol: 0.45 })],
+  // em dupla e em trio, quem chamou (o papel 0) faz o som de todos
+  'toca/0': [[400, 'sopro', { vol: 0.7 }], [640, 'tapa'], [760, 'estrela', { vol: 0.6 }]], 'abraco/0': [[450, 'almofada'], [600, 'aconchego'], [2300, 'aconchego', { vol: 0.7, tom: 1.122 }]],
+  'duelo/0': [[250, 'luzAcende'], [440, 'luzZumbe', { ate: 4950 }], ...[900, 1500, 2050, 2600].flatMap((g, i) => [[g - 230, 'luzCorta', { tom: 1 + (i % 2) * 0.12 }], [g, 'luzBate', { tom: [1, 1.14, 0.94, 1.08][i] }]]), [3270, 'luzCorta', { tom: 0.9 }], [3500, 'luzTrava'], [4470, 'luzCorta', { tom: 1.1 }], [4900, 'luzApaga']],
+  'fusao/0': [...[1, 1.122, 1.26, 1.5].map((tom, i) => [220 + i * 330, 'passinho', { tom }]), [1500, 'sopro', { tom: 0.7 }], [2100, 'sopro', { vol: 0.7 }], [2560, 'toqueDeLuz'], [2950, 'luzCresce'], [4450, 'luzEstoura']],
+  'maos/0': (dado) => [[320, 'ta'], [960, 'ta', { tom: 1.1 }], [1600, 'ta', { tom: 1.2 }], [2100, 'placa'], dado % 4 ? [3100, 'viva', { vol: 0.8 }] : [3100, 'boing', { vol: 0.7 }]], // 0, 4 e 8 são empate
+  'esquadrao/0': [[250, 'sopro'], [500, 'impacto', { vol: 0.5 }], [750, 'sopro'], [1000, 'impacto', { vol: 0.5, tom: 1.12 }], [1250, 'sopro'], [1500, 'impacto', { vol: 0.6, tom: 1.26 }], [1760, 'explosao'], [1900, 'fanfarra', { vol: 0.5 }]],
+  'piramide/0': [[500, 'apito'], [940, 'viva'], [2500, 'viva', { tom: 1.12, vol: 0.7 }], [5040, 'baque', { vol: 0.7 }]],
+  'ensaio/0': [...[1, 0.891, 1, 0.891, 1.122, 1, 0.891, 1].map((tom, i) => [i * 1000, 'ginga', { tom }]), ...varios(0, 7900, 500, 'tum', { vol: 0.26 }), ...varios(250, 7900, 500, 'prato'), ...varios(2000, 3900, 1000, 'viva', { vol: 0.5 })],
   'pose-t': [[0, 'negado', { vol: 0.8 }]], 'pose-ninja': [[0, 'sopro'], ...varios(150, 3000, 95, 'neve', { vol: 0.8, tom: 1.2 })],
   'pose-apontar': [[430, 'sopro'], [540, 'impacto']], 'pose-dramatica': [[0, 'dramatica', { ate: 4200 }]],
   'pose-envergar': [[200, 'rangido'], [720, 'impacto', { tom: 0.8 }]], 'pose-voar': [[380, 'subida']],
@@ -29,7 +41,11 @@ const GESTOS = {
   'pose-teia': [[280, 'fio'], [1730, 'fio', { tom: 1.1 }]], 'pose-energia': [[250, 'carga'], [1980, 'raio']],
   'pose-poder': [[0, 'carga', { tom: 0.8 }], [1450, 'impacto', { tom: 0.75 }], ...varios(1860, 4300, 620, 'faisca')],
 };
-const USOS = { confete: [[250, 'estouro']], corneta: [[60, 'corneta']], mao: [[0, 'borracha']], neve: [[180, 'sopro']] };
+const USOS = { confete: [[250, 'estouro']], corneta: [[60, 'corneta', { ate: 2600 }]], mao: [[0, 'borracha']], neve: [[180, 'sopro']] };
+// O roteiro pode depender do que foi sorteado (o jogo de mão): aí ele é uma função do dado.
+const roteiroDe = (nome, dado = 0) => (typeof GESTOS[nome] === 'function' ? GESTOS[nome](dado) : GESTOS[nome]);
+// Este emote ou item faz barulho? (Na premiação, só estes têm de esperar: main.js.)
+export const temSom = (id) => Object.hasOwn(GESTOS, id) || Object.hasOwn(USOS, id);
 const TOQUES = {
   sino: [[60, 'sino'], [530, 'sino', { vol: 0.6 }], [1000, 'sino', { vol: 0.32 }]], fogueira: [[0, 'labareda']], pinguim: [[0, 'pinguim'], [250, 'gelo']],
   neve: [[0, 'balao', { tom: 1.4 }], [260, 'sopro', { vol: 0.7 }], [770, 'floco']], rena: [[0, 'guizo'], [180, 'guizo'], [420, 'guizo']],
@@ -47,11 +63,12 @@ const ADIANTA = 90; // agenda um pouquinho antes: o relógio do som é mais firm
 
 export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, rolando, jogando, emNeve }) {
   const visto = new WeakMap(), tocados = new Map(), baloes = new Map(), naVila = new Set();
-  let cenas = [], local = eu.local, achou = cenario.mamulengo.emCasa, pinga = 0, inicio = performance.now(), guizo = 0, trote = -1, primeira = true;
+  let calados = silencio.versao, cenas = [], local = eu.local, achou = cenario.mamulengo.emCasa, pinga = 0, inicio = performance.now(), guizo = 0, trote = -1, primeira = true;
 
   // Quanto se ouve daqui o que acontece ali. null = não se ouve.
   function ouvir(p, alcance = 760) {
     if (p === eu) return { vol: 1, pan: 0 };
+    if (mudo(p.id)) return null; // silenciada por mim, no menu de pessoas
     const dx = p.x - eu.x, d = hypot(dx, (p.y - eu.y) * 1.2); if (d > alcance) return null;
     return { vol: (1 - d / alcance) ** 1.4 * 0.85, pan: dx / 650 };
   }
@@ -78,11 +95,11 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, rolan
     if (!v) { visto.set(p, (v = { acao: p.acao, uso: p.uso, gesto: p.gesto, nevado: p.nevadoEm, balao: p.balao, passo: 0, risco: 0 })); }
     const aqui = ali(p);
     if (p.acao !== v.acao) {
-      v.acao = p.acao; const a = p.acao;
-      if (a && aqui && a.tipo === 'emote') encenar(p, a.t0, GESTOS[a.nome], () => p.acao === a, ['rir', 'chorar'].includes(a.nome) ? timbre(p) : 1);
+      v.acao = p.acao; const a = silencio.emotes ? null : p.acao;
+      if (a && aqui && a.tipo === 'emote') encenar(p, a.t0, roteiroDe(a.nome, a.dado), () => p.acao === a, ['rir', 'chorar'].includes(a.nome) ? timbre(p) : 1);
       if (a && aqui && a.tipo === 'tambor') encenar(p, a.t0, BATUQUE, () => p.acao === a);
     }
-    if (p.uso !== v.uso) { v.uso = p.uso; if (p.uso && aqui) encenar(p, p.uso.t0, USOS[p.item]); }
+    if (p.uso !== v.uso) { v.uso = p.uso; if (p.uso && aqui && !silencio.emotes) encenar(p, p.uso.t0, USOS[p.item]); }
     if (p.gesto !== v.gesto) { v.gesto = p.gesto; if (p.gesto && aqui) encenar(p, p.gesto.t0, [[0, 'porta', { vol: 0.6 }], [600, 'papel', { vol: 0.6 }]]); }
     if (p.balao !== v.balao) { v.balao = p.balao; if (p.balao && aqui) soa(p, 'balao', { tom: timbre(p) }); }
     // passos: um a cada meia volta das pernas, com o som do chão que está pisando
@@ -100,6 +117,7 @@ export function criarSonoplastia({ mundo, eu, cenario, lugar, palcoAberto, rolan
     quadro(agora) {
       mudarClima(jogando() ? 'jogo' : rolando() ? 'creditos' : palcoAberto() ? 'palco' : !eu.local ? 'vila' : eu.local < 0 ? 'cabana' : 'casa');
       if (eu.local !== local) { local = eu.local; largar(); tocar('porta', { vol: 0.6 }); } // entrou ou saiu
+      if (calados !== silencio.versao) { calados = silencio.versao; largar(); } // acabou de silenciar: o que estava tocando para já
       for (const p of mundo.pessoas.values()) {
         pessoa(p, agora);
         if (!naVila.has(p.id)) { naVila.add(p.id); if (agora - inicio > 6000 && p !== eu) tocar('chegou', { vol: 0.6 }); }

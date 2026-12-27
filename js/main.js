@@ -2,7 +2,7 @@
 
 import { api, modoDemo } from './api.js';
 import { RedeSupabase, RedeDemo, Orcamento } from './rede.js';
-import { criarMapa, acharCaminho, seguirDirecao, temNeve, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA, MURAL } from './mapa.js';
+import { criarMapa, acharCaminho, caminhoLivre, seguirDirecao, temNeve, lugarDeChegada, ARMANDO, ARVORE, MUNDO, LOJA, ADERECOS, MOVEIS, CABANA, MURAL } from './mapa.js';
 import { criarCenario, porPresentes } from './cenario.js';
 import { criarCasa, BANCADA, TAPETE_SAIDA, ENTRADA_CASA } from './casa.js';
 import { CASA_PADRAO, normalizarCasa, pecaDaCasa } from './decoracao.js';
@@ -13,13 +13,15 @@ import { montarOpcoes, pintarOpcoes, prepararCanvas } from './opcoes.js';
 import { abrirBancada, fecharBancada } from './bancada.js';
 import { abrirInventario } from './inventario.js';
 import { ATRACOES } from './atracoes.js';
-import { EMOTES, ehEmote, criarMenu, criarPlateia } from './emotes.js';
+import { EMOTES, ehEmote, emoteDe, criarMenu, criarPlateia } from './emotes.js';
+import { JUNTOS, ehJunto, esperaDe, vagasDe } from './juntos.js';
+import { silencio, mudo, calarPessoa, calarEmotes } from './silencio.js';
 import { UTENSILIOS, ehUtensilio, ALCANCE } from './utensilios.js';
 import { criarLoja, criarMoedas } from './loja.js';
 import { criarMural } from './mural.js';
 import { criarCabana, falaDoMamulengo, falaDaCabanaVazia, LOCAL_CABANA, ENTRADA_CABANA, SAIDA_CABANA, CAVALETE, CANTINHO, LAMPARINA } from './mamulengo.js';
 import { criarNoite } from './noite.js';
-import { criarSonoplastia } from './sonoplastia.js';
+import { criarSonoplastia, temSom } from './sonoplastia.js';
 import { volumes, mudarVolume, tocar } from './som.js';
 import { controles, noToque } from './controles.js';
 import { criarJogos, JOGOS } from './jogos.js';
@@ -226,8 +228,9 @@ async function carregarCarteira(tentativas = 4) {
   }
 }
 const mostrarSaldo = () => { $('saldo').textContent = carteira.saldo; };
+const coisa = (id) => EMOTES[id] ?? JUNTOS[id] ?? UTENSILIOS[id];
 // Quanto falta pagar para usar isto; null = já pode.
-const precoDe = (id) => (carteira && (EMOTES[id] ?? UTENSILIOS[id])?.loja && !carteira.itens.has(id) ? carteira.precos[id] : null);
+const precoDe = (id) => (carteira && coisa(id)?.loja && !carteira.itens.has(id) ? carteira.precos[id] : null);
 
 // Passou por cima, é sua. A tela responde na hora; se o banco falhar, a moeda volta.
 let semPegarAte = 0;
@@ -508,7 +511,7 @@ async function abrirVila() {
     // recado importante: se não houver ficha agora, tenta de novo no próximo quadro
     if (vila.contarMamulengo && vila.orcamento.gastar()) { vila.contarMamulengo = false; rede.enviar('mexer', { id: sessao.eu.id, o: 'mamulengo' }); }
     if (vila.aoChegar && !eu.caminho.length) { const chegou = vila.aoChegar; vila.aoChegar = null; chegou(); }
-    colherMoedas();
+    colherMoedas(); cuidarDosChamados(agora);
     if (vila.lugar !== cenario || !$('palco').hidden || jogando()) { cenario.falantes.filosofo.calar(); cenario.falantes.danca.calar(); } // eles não falam por cima da festa
     vila.sonoplastia.quadro(agora);
     if (!$('palco').hidden) { if (loja.aberta()) loja.fechar(); mural.fechar(); } // a premiação começou
@@ -532,6 +535,7 @@ async function fecharVila() {
   fecharBancada(); controles.pintar({}); conversar(false); convidarADeitar();
   $('inventario').close(); loja.fechar(); mural.fechar();
   menuEmotes.fechar(); plateia.limpar(); atualizarUsar();
+  turma = []; entrando = null;
   clearInterval(relogio); clearTimeout(respostaMarcada); cancelAnimationFrame(quadro);
   await rede.sair();
 }
@@ -582,7 +586,7 @@ function receber(tipo, d) {
   vila.vistoEm.set(id, performance.now());
   let p = mundo.pessoas.get(id);
 
-  if (tipo === 'oi' || tipo === 'estado' || tipo === 'andar' || tipo === 'gesto' || tipo === 'usar') {
+  if (tipo === 'oi' || tipo === 'estado' || tipo === 'andar' || tipo === 'gesto' || tipo === 'usar' || tipo === 'junto' || tipo === 'juntos') {
     const rota = lerRota(d.p), local = Number(d.l) || 0;
     if (!rota) return;
     if (!p) {
@@ -606,6 +610,8 @@ function receber(tipo, d) {
       if (!$('palco').hidden && item !== 'neve') plateia.reagir(p, item);
     }
     if (tipo === 'gesto' && ehEmote(String(d.e))) mostrarEmote(p, String(d.e));
+    if (tipo === 'junto') entrarNaTurma(p, Number(d.com), String(d.e));
+    if (tipo === 'juntos') comecarTurma(p, d);
   } else if (tipo === 'visual' && p) {
     p.avatar = normalizarAvatar(d.avatar);
   } else if (tipo === 'item' && p) {
@@ -645,12 +651,20 @@ function conferirPresenca() {
 
 let ultimaLista = '';
 function atualizarPresentes() {
-  const nomes = [...vila.mundo.pessoas.values()].map((p) => p.nome).sort((a, b) => a.localeCompare(b));
-  const assinatura = nomes.join('\n');
+  const gente = [...vila.mundo.pessoas.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+  const assinatura = gente.map((p) => `${p.id} ${p.nome} ${mudo(p.id)}`).join('\n');
   if (assinatura === ultimaLista) return;
   ultimaLista = assinatura;
-  $('quantos').textContent = nomes.length === 1 ? '1 pessoa' : `${nomes.length} pessoas`;
-  $('presentes').replaceChildren(...nomes.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
+  $('quantos').textContent = gente.length === 1 ? '1 pessoa' : `${gente.length} pessoas`;
+  $('presentes').replaceChildren(...gente.map((p) => {
+    const li = document.createElement('li'), nome = document.createElement('span'); nome.textContent = p.nome; li.append(nome);
+    if (p === vila.eu) return li;
+    const b = document.createElement('button'), calada = mudo(p.id); // silencia só para mim, e só o som
+    b.type = 'button'; b.setAttribute('aria-pressed', calada); b.title = calada ? `Voltar a ouvir ${p.nome}` : `Silenciar ${p.nome}`; b.setAttribute('aria-label', b.title);
+    b.append(document.querySelector('#som svg').cloneNode(true)); li.append(b);
+    b.onclick = () => { calarPessoa(p.id, !mudo(p.id)); atualizarPresentes(); $('presentes').querySelector(`[data-id="${p.id}"]`)?.focus(); };
+    b.dataset.id = p.id; return li;
+  }));
 }
 
 async function outroLugar() {
@@ -684,6 +698,7 @@ $('tela').addEventListener('pointermove', (ev) => {
   if (!vila?.tela.camera || ev.pointerType !== 'mouse') return;
   const caixa = vila.tela.canvas.getBoundingClientRect();
   const ponto = vila.tela.paraMundo(ev.clientX - caixa.left, ev.clientY - caixa.top);
+  if (quemChamaEm(ponto)) { vila.tela.canvas.style.cursor = 'pointer'; return; }
   if (vila.eu.item === 'neve' && quemEstaEm(ponto)) { vila.tela.canvas.style.cursor = 'crosshair'; return; }
   const alvo = oQueHaEm(ponto);
   vila.tela.canvas.style.cursor = alvo.aoChegar ? 'pointer' : '';
@@ -695,8 +710,22 @@ function quemEstaEm({ x, y }) {
   return [...mundo.pessoas.values()].filter((p) => p !== eu && p.local === eu.local && !p.voo && Math.abs(p.x - x) < 34 && y > p.y - 108 && y < p.y + 30).sort((a, b) => b.y - a.y)[0];
 }
 
+// Clicou em alguém que espera companhia para um emote (ou no "+1" em cima da cabeça)?
+// Devolve quem chamou: no trio, clicar em quem já entrou também vale. Só conta quem está
+// esperando, então uma pessoa parada na frente não atrapalha.
+function quemChamaEm({ x, y }) {
+  const { eu, mundo } = vila; let melhor = null, perto = Infinity;
+  for (const p of mundo.pessoas.values()) {
+    if (p === eu || p.local !== eu.local || Math.abs(p.x - x) > (p.acao?.dado && y < p.y - 108 ? 74 : 34) || y < p.y - 164 || y > p.y + 30) continue;
+    const dono = esperandoCom(p) ? mundo.pessoas.get(esperandoCom(p)) : p;
+    if (dono && dono !== eu && !mudo(dono.id) && chamadoDe(dono) && Math.abs(p.x - x) < perto) { melhor = dono; perto = Math.abs(p.x - x); }
+  }
+  return melhor;
+}
+
 function irPara(ponto) {
   if (vila.eu.voo) return; // no trenó, só aproveitar a vista
+  const chama = quemChamaEm(ponto); if (chama) { participar(chama); return; } // não precisa ter comprado o emote
   if (vila.eu.item === 'neve') { const alvo = quemEstaEm(ponto); if (alvo) { usarItem(alvo); return; } }
   const { destino, aoChegar } = oQueHaEm(ponto);
   andarAte(destino, aoChegar);
@@ -720,17 +749,27 @@ const plateia = criarPlateia($('plateia'), desenharAvatar);
 const menuEmotes = criarMenu({
   avatar: () => sessao.eu.avatar, item: () => vila?.eu.item, desenharAvatar, preparar: prepararCanvas,
   ficarAberto: () => !$('palco').hidden, // no discurso, aplaudir várias vezes seguidas
-  escolher: fazerEmote, pegar: pegarItem, preco: precoDe,
-  trancado: (id) => avisar(`${(EMOTES[id] ?? UTENSILIOS[id]).nome} custa ${precoDe(id)} moedas na Dona Cômoda.`),
+  escolher: fazerEmote, chamar: chamarTurma, parceiros: [AVATAR_PADRAO, { ...AVATAR_PADRAO, madeira: 'azul', gorro: 'verde' }], pegar: pegarItem, preco: precoDe,
+  trancado: (id) => avisar(`${coisa(id).nome} custa ${precoDe(id)} moedas na Dona Cômoda.`),
 });
 let ultimoEmote = 0;
+// Na premiação, quem fez barulho espera um pouco para fazer outro: assim dá para ouvir
+// os discursos. Vale para emotes e itens com som, somados; os silenciosos estão liberados.
+const ESPERA_DO_SOM = 5000; let ultimoSom = -Infinity;
+function esperarSom(id) { // true = ainda não pode
+  if (!vila.noite.premiando() || !temSom(id)) return false;
+  const falta = Math.ceil((ultimoSom + ESPERA_DO_SOM - performance.now()) / 1000);
+  if (falta > 0) { avisar(`Durante a premiação, espere ${falta} s para fazer outro com som.`); return true; }
+  return false;
+}
+// Devolve true se deu para fazer.
 function fazerEmote(nome) {
   if (!vila || $('vila').hidden || vila.tela.foco) return;
   if (!$('estado').hidden) { avisar('Sem conexão. Espere voltar.'); return; }
-  if (performance.now() - ultimoEmote < 900) return;
+  if (performance.now() - ultimoEmote < 900 || esperarSom(nome)) return;
   // só até zerar: ficar devendo atrasaria o andar desta pessoa na tela dos outros
   if (!vila.orcamento.gastar()) { avisar('Calma! Espere um pouquinho para o próximo emote.'); return; }
-  ultimoEmote = performance.now();
+  ultimoEmote = performance.now(); if (temSom(nome)) ultimoSom = ultimoEmote;
   avisar('');
   const { eu, mundo } = vila;
   mundo.avancar();
@@ -738,11 +777,113 @@ function fazerEmote(nome) {
   mostrarEmote(eu, nome);
   // a posição vai junto: um recado só, e todos me veem parar no lugar certo
   vila.rede.enviar('gesto', { id: sessao.eu.id, e: nome, p: minhaRota(), l: eu.local });
+  return true;
 }
 function mostrarEmote(p, nome) {
   vila.mundo.gesticular(p, nome);
   if (!$('palco').hidden) plateia.reagir(p, nome);
 }
+// ---------- emotes de dupla e trio ----------
+// 1. Alguém chama: é um gesto comum, o de espera, e fica com um "+1" em cima da cabeça.
+// 2. Quem quer participar clica nela, anda até o lado e manda "junto".
+// 3. Quem chamou confere se ainda há vaga e, com a turma completa, manda "juntos", com a
+//    ordem, as marcas e o resultado sorteado. Só ela decide: se dois chegarem ao mesmo
+//    tempo, todos os navegadores veem a mesma pessoa entrar.
+const PERTO_DO_CHAMADO = 900;
+let turma = [], entrando = null; // turma: quem já entrou no MEU chamado; entrando: em qual pedi para entrar
+
+// Quem esta pessoa está chamando: { id, faltam } ou null. (Convidado esperando o terceiro não chama ninguém.)
+function chamadoDe(p) { const e = p && !p.acao?.com && emoteDe(p, performance.now()); return e ? esperaDe(e.nome) : null; }
+// No trio: em qual chamado (o id de quem chamou) esta pessoa já entrou e ainda espera o terceiro.
+function esperandoCom(p) { if (p.fila?.com) return p.fila.com; const e = p.acao?.com && emoteDe(p, performance.now()); return e && esperaDe(e.nome) ? p.acao.com : null; }
+// As marcas em volta de quem chamou, se couber todo mundo. Na dupla, tenta primeiro o lado de quem vem.
+function marcas(p, id, lado = 1) {
+  for (const l of JUNTOS[id].pessoas === 2 ? [lado, -lado] : [1]) {
+    const v = vagasDe(id, l).map(([dx, dy]) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) }));
+    if (v.slice(1).every((q) => caminhoLivre(vila.lugar.grade, p, q))) return v;
+  }
+  return null;
+}
+function chamarTurma(id) {
+  if (!vila || $('vila').hidden || vila.tela.foco) return;
+  const { eu, mundo } = vila;
+  if (!$('palco').hidden) { avisar('Em dupla e em trio, só na vila.'); return; }
+  if (eu.voo) { avisar('No trenó não há espaço para isso.'); return; }
+  if (eu.mao) { avisar('Suas mãos estão com o presente. Guarde-o no armário primeiro.'); return; }
+  const outro = chamados().find((p) => chamadoDe(p).id === id);
+  if (outro) { participar(outro); return; } // alguém já está chamando para o mesmo: entra direto
+  mundo.avancar();
+  if (!marcas(eu, id)) { avisar('Aqui está apertado. Chame de um lugar mais aberto.'); return; }
+  if (fazerEmote(`${id}?${JUNTOS[id].pessoas - 1}`)) { turma = []; entrando = null; }
+}
+// Quem está chamando por perto, do mais próximo ao mais longe.
+function chamados() {
+  const { eu, mundo } = vila, longe = (p) => Math.hypot(p.x - eu.x, p.y - eu.y);
+  return [...mundo.pessoas.values()].filter((p) => p !== eu && p.local === eu.local && !mudo(p.id) && longe(p) < PERTO_DO_CHAMADO && chamadoDe(p)).sort((a, b) => longe(a) - longe(b));
+}
+function participar(p) {
+  const { eu } = vila, chamado = chamadoDe(p);
+  if (!chamado || eu.voo || jogando() || esperandoCom(eu) === p.id) return; // já estou dentro: é só esperar
+  if (eu.mao) { avisar('Suas mãos estão com o presente. Guarde-o no armário primeiro.'); return; }
+  const v = marcas(p, chamado.id, eu.x < p.x ? -1 : 1);
+  if (!v) { avisar('Não há espaço ao lado de quem chamou.'); return; }
+  avisar('');
+  const vaga = v.slice(1).sort((a, b) => Math.abs(a.x - eu.x) - Math.abs(b.x - eu.x))[0];
+  andarAte(vaga, () => {
+    if (chamadoDe(p)?.id !== chamado.id) { avisar('Esse já começou. Chame você!'); return; }
+    entrando = { de: p.id, ate: performance.now() + 4000 };
+    vila.orcamento.gastar(-99); vila.movimentoPendente = false; // a rota já vai neste recado
+    vila.rede.enviar('junto', { id: sessao.eu.id, com: p.id, e: chamado.id, p: minhaRota(), l: eu.local });
+    entrarNaTurma(eu, p.id, chamado.id);
+  });
+}
+const continuaAqui = (q) => vila.mundo.pessoas.get(q.id) === q && (q.acao?.com ?? q.fila?.com) === vila.eu.id;
+// Alguém (talvez eu) entrou no chamado de outra pessoa.
+function entrarNaTurma(p, com, id) {
+  const { mundo, eu, orcamento, rede } = vila, dono = mundo.pessoas.get(com), chamado = chamadoDe(dono);
+  if (!dono || dono === p || dono.local !== p.local || chamado?.id !== id || esperandoCom(p) === com) return;
+  if (chamado.faltam > 1) { // trio: falta mais um, e quem chegou espera junto
+    const nome = `${id}?${chamado.faltam - 1}`;
+    dono.acao = { ...dono.acao, nome, t0: performance.now() }; mundo.gesticular(p, nome); p.fila.com = com;
+    if (dono === eu) turma.push(p);
+    return;
+  }
+  if (dono !== eu) return; // completou: quem chamou é que dá a largada
+  turma = turma.filter(continuaAqui);
+  if (turma.length < JUNTOS[id].pessoas - 2) return; // quem já esperava desistiu: cuidarDosChamados chama de novo
+  const gente = [eu, ...turma, p], v = marcas(eu, id, p.x < eu.x ? -1 : 1); turma = [];
+  if (!v) return;
+  if (gente.length === 3 && gente[1].x > gente[2].x) gente.push(gente.splice(1, 1)[0]); // cada um fica do lado em que já está
+  const dado = JUNTOS[id].sorteia ? Math.floor(Math.random() * JUNTOS[id].sorteia) : 0;
+  orcamento.gastar(-99);
+  rede.enviar('juntos', { id: eu.id, e: id, g: gente.map((q) => q.id), v: v.map((q) => [q.x, q.y]), d: dado, p: minhaRota(), l: eu.local });
+  mundo.comecarJuntos(id, gente, v, dado);
+}
+// Quem chamou deu a largada. p: quem chamou; d: o recado dela.
+function comecarTurma(p, d) {
+  const id = String(d.e), { mundo, eu } = vila;
+  if (!ehJunto(id) || !Array.isArray(d.g) || d.g.length !== JUNTOS[id].pessoas || Number(d.g[0]) !== p.id || new Set(d.g).size !== d.g.length) return;
+  const v = lerRota(d.v), gente = d.g.map((i) => mundo.pessoas.get(Number(i)));
+  if (v?.length !== gente.length || v.some((q) => Math.hypot(q.x - p.x, q.y - p.y) > 400)) return;
+  if (gente.includes(eu)) { // só começa comigo se eu pedi para entrar
+    if (entrando?.de !== p.id || performance.now() > entrando.ate + 15000 || eu.caminho.length) gente[gente.indexOf(eu)] = null;
+    else { vila.aoChegar = null; vila.movimentoPendente = false; }
+  } else if (entrando?.de === p.id) avisar('Alguém chegou antes. Chame você!');
+  if (entrando?.de === p.id) entrando = null;
+  mundo.comecarJuntos(id, gente.map((q) => (q && q.local === p.local && !q.voo ? q : null)), v, Math.abs(Number(d.d) | 0) % (JUNTOS[id].sorteia ?? 1));
+}
+// Cada pessoa que chama tem um balão com "+1" em cima da cabeça, e é nela que se clica.
+// Só o balão da que está mais perto de mim se abre e diz o nome do emote: assim, com
+// várias pessoas chamando ao mesmo tempo, os nomes não ficam uns por cima dos outros.
+const PERTO_PARA_LER = 420; let baloesEm = 0;
+function cuidarDosChamados(agora) {
+  if (agora - baloesEm < 200) return; baloesEm = agora;
+  const { eu, mundo } = vila, meu = emoteDe(eu, agora), minha = meu && esperaDe(meu.nome);
+  if (minha && turma.length && !eu.acao.com && !turma.every(continuaAqui) && fazerEmote(`${minha.id}?${JUNTOS[minha.id].pessoas - 1}`)) turma = []; // um convidado foi embora
+  const lista = chamados(), aberto = minha || !lista.length || Math.hypot(lista[0].x - eu.x, lista[0].y - eu.y) > PERTO_PARA_LER ? null : lista[0];
+  for (const p of mundo.pessoas.values()) if (p.acao?.tipo === 'emote' && esperaDe(p.acao.nome)) p.acao.dado = p === aberto ? 1 : 0;
+}
+
 // ---------- utensílios ----------
 function pegarItem(item) {
   if (!vila || $('vila').hidden || vila.tela.foco) return;
@@ -783,7 +924,9 @@ function usarItem(alvo = null) {
     ate = alvo ? mundo.mirar(eu, alvo) : { x: eu.x + eu.dir * 260, y: eu.y };
     ate = { x: Math.round(Math.min(MUNDO.largura, Math.max(0, ate.x))), y: Math.round(ate.y) };
   }
+  if (esperarSom(item)) return;
   if (!vila.orcamento.gastar()) { avisar('Calma! Espere um pouquinho.'); return; }
+  if (temSom(item)) ultimoSom = performance.now();
   avisar('');
   mundo.usar(eu, ate);
   if (noPalco) plateia.reagir(eu, item);
@@ -1014,6 +1157,9 @@ for (const [id, k] of [['som-musica', 'musica'], ['som-sons', 'sons']]) {
 }
 $('som').onclick = $('som-mudo').onclick = () => { mudarVolume({ mudo: !volumes.mudo }); pintarSom(); };
 pintarSom();
+const pintarEmotesMudos = () => { $('som-emotes').textContent = silencio.emotes ? 'Ouvir os emotes' : 'Silenciar emotes'; $('som-emotes').title = 'O som dos emotes, da corneta e dos outros itens, de todos'; $('som-emotes').setAttribute('aria-pressed', silencio.emotes); };
+$('som-emotes').onclick = () => { calarEmotes(!silencio.emotes); pintarEmotesMudos(); };
+pintarEmotesMudos();
 
 // ---------- animações ----------
 const pintarCalma = () => { $('animacoes').textContent = calma ? 'Ligar animações' : 'Reduzir animações'; };

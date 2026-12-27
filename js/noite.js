@@ -378,6 +378,7 @@ export function criarNoite(ganchos) {
   return {
     atualizar,
     rolando: () => !!creditos && palco.cena?.tipo === 'creditos' && palco.tempo < creditos.rola - SOME_NOS_CREDITOS, // a música toca enquanto os nomes passam e some junto com os últimos
+    premiando: () => e?.etapa === 'premiacao',
     agora: () => Date.now() + diferenca, // o relógio do servidor, igual para todos
     fechar() {
       vivo = false; clearTimeout(fimDosCreditos); clearInterval(segundo); clearInterval(ronda); document.removeEventListener('visibilitychange', aoVoltar);
